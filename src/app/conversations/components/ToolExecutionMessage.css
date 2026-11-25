@@ -1,6 +1,19 @@
-/* Layout lives in Tailwind classes; this keeps state styling that depends on [open] and media queries. */
 .tool-message {
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
+}
+
+.conversation-message-list > .tool-message {
+  border-block: 1px solid var(--pane-divider);
+  padding-block: 3px;
+}
+
+.tool-message > summary {
+  border-radius: var(--radius-item);
+  corner-shape: squircle;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tool-message > summary:hover { background: var(--hover); }
 }
 
 .tool-state {
@@ -11,7 +24,7 @@
 
 .tool-chevron {
   flex: none;
-  transition: transform 140ms ease;
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
 .tool-message[open] > summary > .tool-chevron {

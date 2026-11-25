@@ -14,7 +14,6 @@ export const importMetadataSchema = z.object({
   folderName: z.string().max(160).optional(),
   paper: z.boolean().optional(),
 });
-/** A folder containing this file is a typed material, e.g. `{"type":"paper","main":"paper.pdf"}`. */
 export const folderMarkerFile = 'research.json';
 export const folderMarkerSchema = z.object({
   type: z.string().min(1).max(40),
@@ -32,7 +31,7 @@ export const fileEntrySchema = z.object({
   kind: z.enum(['file', 'directory']),
   size: z.number(),
   modifiedAt: z.string(),
-  /** Present on folders with a valid marker; `main` is workspace-relative. */
+  /** The returned main path is relative to the workspace root. */
   marker: folderMarkerSchema.optional(),
 });
 export const readingContextSchema = z.object({

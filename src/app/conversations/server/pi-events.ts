@@ -24,7 +24,6 @@ function argsOf(value: unknown): Pick<ChatMessage, 'args'> {
   return value && typeof value === 'object' && !Array.isArray(value) ? { args: value as Record<string, unknown> } : {};
 }
 
-/** Arguments of each tool call in an assistant message, keyed by call id. */
 export function toolCallArgs(value: PiMessage): [string, Record<string, unknown>][] {
   if (value.role !== 'assistant' || typeof value.content === 'string') return [];
   return value.content.flatMap(item => item.type === 'toolCall' ? [[item.id, item.arguments] as [string, Record<string, unknown>]] : []);

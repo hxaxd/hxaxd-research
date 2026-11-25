@@ -1,4 +1,4 @@
-import { handleApiRequest, validatedIds } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import {
   getWorkspace,
   renameWorkspace,
@@ -25,7 +25,7 @@ export function PATCH(request: Request, context: Context) {
     return renameWorkspace(
       getAppRuntime().config.workspaceDir,
       workspaceId,
-      renameSchema.parse(await request.json()).name,
+      parseJsonInput(renameSchema, await request.text()).name,
     );
   });
 }

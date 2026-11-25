@@ -1,4 +1,9 @@
+.image-lightbox-overlay {
+  z-index: calc(var(--layer-menu) + 1);
+}
+
 .dialog-content.image-lightbox {
+  z-index: calc(var(--layer-menu) + 2);
   width: min(1000px, calc(var(--viewport-width) - 40px));
   max-width: none;
   max-height: calc(var(--viewport-height) - 40px);
@@ -28,7 +33,8 @@
   height: 32px;
   background: var(--paper);
   border-radius: 50%;
-  box-shadow: 0 1px 5px #0002;
+  corner-shape: round;
+  box-shadow: var(--control-shadow);
 }
 
 .image-attachment {
@@ -62,8 +68,10 @@
   font-size: 0.785714rem;
 }
 
-.image-attachment:hover {
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .image-attachment:hover {
+    border-color: var(--accent);
+  }
 }
 
 @media (pointer: coarse) {

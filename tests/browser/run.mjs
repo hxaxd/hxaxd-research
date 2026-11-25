@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { PassThrough } from 'node:stream';
+import { after, before, test } from 'node:test';
+import { chromium } from 'playwright-core';
+
+import { startModelServer } from '../support/model-server.ts';
+import { startWorkbenchServer } from '../support/workbench-server.mjs';
+import { checkConversationScroll } from './conversation-scroll.mjs';
+import { checkColors } from './workbench-colors.mjs';
+import { checkConcurrentFirstQuotes, checkConversationStreamRecovery, checkFirstConversationAfterGoingBack, checkReadingWorkflow } from './workbench-interactions.mjs';
+import { checkLayout } from './workbench-layout.mjs';
+
+const layoutOnly = process.argv[2] === '--layout';
+let url = layoutOnly ? process.argv[3] : undefined;
+let browser, server, model;
+const streamReply = new PassThrough({ objectMode: true });
+
+before(async () => {
+  browser = await chromium.launch();
+  if (url) return;
+  server = await startWorkbenchServer();
+  model = await startModelServer({ streamReply });
+  const workspace = await server.createWorkspace();
+  await writeFile(path.join(workspace.directory, 'notes.txt'), 'Study material for the reading workflow.');
+  await writeFile(path.join(server.dataDir, 'pi/models.json'), JSON.stringify(model.config));
+  const id = crypto.randomUUID();
+  const response = await server.api(workspace.resource + '/conversations', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, name: '阅读讨论' }),
+  });
+  assert.equal(response.status, 201, await response.text());
+  url = server.origin + workspace.resource + '?conversation=' + id;
+});
+after(async () => {
+  streamReply.end();
+  await browser?.close();
+  await server?.close();
+  await model?.close();
+});
+
+test('layout changes preserve the draft and keep settings usable', () => checkLayout(browser, url));
+if (!layoutOnly) {
+  test('going back before the first conversation was created keeps it available', () =>
+    checkFirstConversationAfterGoingBack(browser, server));
+  test('quoting two files while the first conversation is being created keeps both excerpts in one draft', () =>
+    checkConcurrentFirstQuotes(browser, server));
+  test('conversation streams recover missing revisions and stop on invalid data', () => checkConversationStreamRecovery(browser, url));
+  test('reading selections, model settings and search preserve the draft', () => checkReadingWorkflow(browser, url));
+  test('palette previews match the workbench and text remains legible', () => checkColors(browser, url));
+  test('streaming replies follow the bottom and preserve a reader’s position in history', () =>
+    checkConversationScroll(browser, url, streamReply));
+}

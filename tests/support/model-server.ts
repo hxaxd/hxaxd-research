@@ -1,10 +1,10 @@
-import { once } from 'node:events';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { listenOnLoopback } from './loopback.mjs';
 
-export async function startModelServer() {
+export async function startModelServer({ streamReply }: { streamReply?: AsyncIterable<string> } = {}) {
   const systemPrompts: string[] = [];
   const userPrompts: string[] = [];
+  const userTurns: string[] = [];
   const server = createServer(async (request, response) => {
     if (request.method === 'GET' && request.url === '/v1/models') {
       response.writeHead(200, { 'Content-Type': 'application/json' });
@@ -43,6 +43,8 @@ export async function startModelServer() {
       .map(message => text(message.content)).join('\n'));
     const prompt = text(messages.findLast(message => message.role === 'user')!.content);
     userPrompts.push(prompt);
+    const turn = messages.slice(messages.findLastIndex(message => message.role === 'assistant') + 1);
+    userTurns.push(turn.filter(message => message.role === 'user').map(message => text(message.content)).join('\n'));
     if (prompt.includes('[FAIL]')) {
       response.writeHead(401, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ error: { message: 'Test authentication failure', type: 'authentication_error' } }));
@@ -57,7 +59,10 @@ export async function startModelServer() {
       frame({ role: 'assistant', content: '回答中' }, null);
       return;
     }
-    if (prompt.includes('[ASK]') && messages.at(-1)!.role !== 'tool') {
+    if (prompt.includes('[STREAM]') && streamReply) {
+      for await (const content of streamReply) frame({ content }, null);
+      frame({}, 'stop');
+    } else if (prompt.includes('[ASK]') && messages.at(-1)!.role !== 'tool') {
       frame({ tool_calls: [{ index: 0, id: 'ask-choice', type: 'function', function: {
         name: 'ask_user', arguments: JSON.stringify({ prompt: '由谁完成翻译？', options: ['当前助手', '注册模型'] }),
       } }] }, 'tool_calls');
@@ -75,34 +80,22 @@ export async function startModelServer() {
       frame({ tool_calls: [{ index: 0, id: 'edit-note', type: 'function', function: {
         name: 'edit', arguments: JSON.stringify({ path: 'note.txt', oldText: 'alpha', newText: 'beta' }),
       } }] }, 'tool_calls');
-    } else if (prompt.includes('[TRANSLATE]')) {
-      const payload = JSON.parse(prompt) as { blocks: { id: string; text: string; preserve?: boolean }[] };
-      frame({ content: JSON.stringify({ blocks: payload.blocks.map(block => ({
-        id: block.id, text: block.preserve ? block.text : `译文：${block.text}`,
-      })) }) }, 'stop');
     } else if (prompt.includes('[REASONING]')) {
       frame({ content: JSON.stringify({ reasoning: body.reasoning_effort }) }, 'stop');
-    } else if (prompt.includes('[READING]')) {
-      const context = messages.filter(message => message.role === 'user').map(message => text(message.content))
-        .findLast(content => content.startsWith('<research-workbench-materials>'))!;
-      const entries = context.split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line));
-      const reading = entries.find(entry => !entry.kind);
-      const quotes = entries.filter(entry => entry.kind?.endsWith('-quote'));
-      frame({ content: JSON.stringify({ reading, quotes }) }, 'stop');
     } else {
       frame({ role: 'assistant', content: '测试回答' }, 'stop');
     }
     response.end('data: [DONE]\n\n');
   });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
+  const origin = await listenOnLoopback(server);
   return {
     systemPrompts,
     userPrompts,
+    userTurns,
     config: {
       providers: {
         test: {
-          baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+          baseUrl: origin + '/v1',
           api: 'openai-completions', apiKey: 'test-only-key',
           models: [
             { id: 'test-model', name: '测试模型', input: ['text', 'image'], contextWindow: 32000, maxTokens: 4096 },

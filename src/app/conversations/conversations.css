@@ -1,5 +1,5 @@
 .chat-empty > .button {
-  margin-top: 18px;
+  margin-top: 10px;
 }
 
 .status-dot {
@@ -20,21 +20,8 @@
   padding: 32px 24px;
   text-align: center;
   color: var(--muted);
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   line-height: 1.9;
-}
-
-.chat-empty > svg {
-  display: block;
-  margin: 0 auto 18px;
-  color: var(--accent);
-}
-
-.chat-empty h3 {
-  color: var(--ink);
-  font-size: 1.214286rem;
-  font-weight: 600;
-  margin-bottom: 10px;
 }
 
 .status-dot.running {
@@ -53,9 +40,11 @@
   gap: 8px;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--soft);
+  border: 1px solid var(--pane-divider);
+  border-inline-start: 3px solid var(--selected-edge);
+  border-radius: var(--radius-control);
+  corner-shape: squircle;
+  background: var(--field-surface);
   text-align: left;
 }
 
@@ -75,7 +64,7 @@
   margin: 5px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   line-height: 1.6;
   display: -webkit-box;
   -webkit-line-clamp: 4;

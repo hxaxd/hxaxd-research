@@ -59,7 +59,7 @@ export function AssistantSettings() {
       {saved === null ? (
         error ? (
           <div className="assistant-settings-actions">
-            <p role="alert">{error}</p>
+            <p role="alert" className="error-message">{error}</p>
             <button className="button secondary" type="button" onClick={() => {
               setError('');
               setLoadAttempt(attempt => attempt + 1);
@@ -78,7 +78,7 @@ export function AssistantSettings() {
             <button className="button primary" type="submit" disabled={saving || draft === saved}>
               {t(saving ? 'promptSaving' : 'promptSave')}
             </button>
-            {error && <p role="alert">{error}</p>}
+            {error && <p role="alert" className="error-message">{error}</p>}
             {showSaved && <p role="status">{t('promptSaved')}</p>}
           </div>
         </form>

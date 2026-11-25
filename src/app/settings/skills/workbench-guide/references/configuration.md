@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 平台目录、文件限制、超时、重试、事件、OCR、翻译入口 | `config.default.jsonc` | `.runtime/config.jsonc` 或 `APP_CONFIG_FILE` |
 | Pi 原生供应商、模型、推理映射、图片限制、价格、缓存、请求头与协议兼容项 | [models.example.jsonc](models.example.jsonc) | `<实际 dataDir>/pi/models.json` |
-| 语音选择、ChatGPT 转写模型、自定义语音连接 | [speech.example.jsonc](speech.example.jsonc) | `<实际 dataDir>/speech.json` |
+| 语音输入、ChatGPT 转写模型、自定义连接、朗读服务与音色 | [speech.example.jsonc](speech.example.jsonc) | `<实际 dataDir>/speech.json` |
 
 模型和语音示例包含占位连接，按需选取字段，不整份替换已经在用的服务与凭据。`clearKey`、`reset` 是界面保存请求参数；`hasKey`、`recognized`、`automatic` 是响应信息，不是这些文件的配置字段。
 
@@ -20,14 +20,14 @@
 | --- | --- |
 | `configuration.application` | 应用目录、上传与读取限制、超时、重试、事件合并、OCR 环境和翻译命令。定义与实际读取位于 `src/app/config.mjs`。 |
 | `configuration.models` | 文字模型连接，沿用 Pi 原生 `models.json`。服务地址、模型定义、接口兼容选项和请求头等以当前安装的 Pi 支持范围为准。 |
-| `configuration.speech` | 语音连接、转写方式、模型与当前选择。格式定义位于 `src/app/models/server/speech-connections.ts`，读取时由应用校验。 |
+| `configuration.speech` | 语音输入连接、转写模型、首选朗读供应商和各供应商的音色。格式定义位于 `src/app/models/server/speech-connections.ts`，读取时由应用校验。 |
 | Pi 目录中的 `auth.json` | SDK 管理的授权凭据。通过模型设置完成授权与断开，不把它作为普通配置编辑或输出其内容。 |
 
 平台默认模板 `projectRoot/config.default.jsonc` 纳入 Git；`npm ci` / `npm install` 自动复制到运行配置位置，已有文件保持原样。可执行 `node src/app/config.mjs --init` 单独完成初始化。模型和语音示例中的占位连接不会自动启用。应用配置默认位于 `.runtime/config.jsonc`；`APP_CONFIG_FILE` 可以指定其他文件。应用配置的相对路径以项目根目录为准，不以当前工作区为准。不要假定 shell 已加载应用启动时的环境变量，优先使用上下文返回的实际路径。
 
 `configFile`、`workspaceDir`、`piDir`、`stagingDir`、`texDir`、`ocrDir`、`translationDir` 是读取命令输出的派生值，不写入配置文件。工作区、Pi 和各环境的子目录随 `dataDir`、`envDir`、`tempDir` 解析。`templateDir` 是独立的运行模板目录，默认 `.runtime/templates/`。
 
-监听地址与端口由 Next 启动命令控制，项目默认 `--hostname 127.0.0.1 --port 8642`，例如 `npm start -- --hostname 127.0.0.1 --port 8642`。平台参数只从配置文件读取；`APP_CONFIG_FILE` 仅在加载前指定文件位置，默认安装无需设置。供应商凭据的环境变量沿用 Pi 原生能力。`NEXT_RUNTIME`、`NEXT_PHASE` 等属于框架执行状态，不是平台用户配置。会话设置由平台配置组装，Pi 命令行自身的 `settings.json` 不属于工作台的配置入口。
+监听地址与端口由 Next 启动命令控制，项目默认 `--hostname 127.0.0.1 --port 8642`，例如 `npm start -- --hostname 127.0.0.1 --port 8642`。平台参数只从配置文件读取；`APP_CONFIG_FILE` 仅在加载前指定文件位置，默认安装无需设置。工作台使用自身 Pi 目录中的模型配置和凭据。要从环境变量取密钥，在对应连接的 `apiKey` 中显式填写 `$变量名`。`NEXT_RUNTIME`、`NEXT_PHASE` 等属于框架执行状态，不是平台用户配置。会话设置由平台配置组装，Pi 命令行自身的 `settings.json` 不属于工作台的配置入口。
 
 `translation.modelsCommand` 的自定义命令需实现：`--list --model <供应商/模型ID>` 向标准输出返回 `{ "models": [{ "id": "供应商/模型ID", "contextWindow": 128000, "maxTokens": 16384 }], "issues": [] }`；调用时接受 `--model <ID> --input <请求JSON路径> --output <响应JSON路径>`，从请求读取 `system`、`prompt`、可选 `maxTokens` 和 `thinkingLevel`，将响应文本写入输出文件的 `text` 字段。失败使用非零退出码。已有原生命令支持此约定，无需另行实现。
 
@@ -94,8 +94,8 @@ Pi 把缺失的 `models.json` 视为没有自定义模型。检查修改结果�
 | 界面字体大小 | 12..22 px，步长 1，默认 14；常规设置中调整 | `research-font-size` |
 | 界面缩放 | 75..150%，步长 5，默认 100%；常规设置中调整 | `research-ui-scale` |
 | 外观模式 | `system`、`light`、`dark`；默认 `system` | `research-theme` |
-| 浅色预设 | `paper`（纸白）、`parchment`（羊皮纸）、`celadon`（青瓷）；默认 `paper`，未知值回退默认 | `research-light-palette` |
-| 暗色预设 | `graphite`（石墨灰）、`ink`（墨蓝）、`lamplight`（灯下）；默认 `graphite`，未知值回退默认 | `research-palette` |
+| 浅色预设 | `paper`（雾银）、`celadon`（雾青）、`parchment`（暖砂）；默认 `paper`，未知值回退默认 | `research-light-palette` |
+| 暗色预设 | `graphite`（夜紫）、`ink`（深海蓝）、`lamplight`（琥珀灰）；默认 `graphite`，未知值回退默认 | `research-palette` |
 | 浅/暗色自定义 CSS 开关 | 字符串 `true`、`false`；默认关闭，两种模式独立 | `research-light-custom-active`、`research-custom-active` |
 | 浅/暗色自定义 CSS 内容 | CSS 字符串；默认空，两种模式独立 | `research-light-custom-css`、`research-custom-css` |
 | 当前文字模型 | 已配置的 `供应商ID/模型ID`；未选择或模型失效时使用列表首项 | `research-model` |

@@ -1,4 +1,4 @@
-import { handleApiRequest } from '@/app/api/handle-request';
+import { handleApiRequest, parseInput } from '@/app/api/handle-request';
 import { serveWorkspaceFile } from '../../serve-file';
 import { getAppRuntime } from '@/app/runtime';
 import { getWorkspace } from '@/app/workspaces/workspaces';
@@ -11,7 +11,7 @@ export function GET(request: Request, context: { params: Promise<{ workspaceId: 
   return handleApiRequest(request, async () => {
     const params = await context.params;
     const config = getAppRuntime().config;
-    const workspaceId = idSchema.parse(params.workspaceId);
+    const workspaceId = parseInput(idSchema, params.workspaceId);
     getWorkspace(config.workspaceDir, workspaceId);
     return serveWorkspaceFile(request, config, workspaceId, params.path.join('/'));
   });

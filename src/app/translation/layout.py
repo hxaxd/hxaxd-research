@@ -1,4 +1,3 @@
-"""Place translated blocks over the original PDF, retaining figures and formulas."""
 from pathlib import Path
 import re
 import subprocess

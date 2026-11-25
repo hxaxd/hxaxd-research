@@ -1,4 +1,4 @@
-import { handleApiRequest, validatedIds } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import { sendMessageSchema } from '@/app/conversations/schema';
 import { getAppRuntime } from '@/app/runtime';
 
@@ -16,7 +16,7 @@ export function POST(request: Request, context: Context) {
       await app.sessions.send(
         workspaceId,
         conversationId,
-        sendMessageSchema.parse(await request.json()),
+        parseJsonInput(sendMessageSchema, await request.text()),
       ),
       { status: 202 },
     );

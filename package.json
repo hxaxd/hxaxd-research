@@ -7,7 +7,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "postinstall": "node src/app/install.mjs",
+    "postinstall": "patch-package --error-on-fail && node src/app/install.mjs",
     "translation:setup": "node src/app/translation/setup.mjs",
     "ocr:setup": "node src/app/ocr/setup.mjs",
     "tex:setup": "node src/app/latex/setup.mjs",
@@ -17,11 +17,13 @@
     "typecheck": "next typegen && tsc",
     "lint": "eslint .",
     "test": "node tests/run.mjs",
+    "test:layout": "node tests/browser/run.mjs --layout",
     "test:node": "node tests/run.mjs --node",
     "predev": "node src/app/files/copy-pdf-assets.mjs",
     "prebuild": "node src/app/files/copy-pdf-assets.mjs",
     "test:coverage": "node tests/run.mjs --node --coverage",
-    "analyze": "knip"
+    "analyze": "knip",
+    "test:browser": "node tests/browser/run.mjs"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
@@ -38,6 +40,7 @@
     "katex": "0.19.1",
     "lucide-react": "^1.50.0",
     "next": "^16.4.5",
+    "patch-package": "8.0.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
@@ -67,6 +70,7 @@
     "knip": "^6.43.0",
     "mdast-util-from-markdown": "^2.0.3",
     "micromark-util-types": "^2.0.3",
+    "playwright-core": "^1.62.1",
     "remark-parse": "^11.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
@@ -74,9 +78,15 @@
     "vitest": "^5.1.0"
   },
   "overrides": {
-    "@typescript-eslint/typescript-estree": { "minimatch": "11.0.5" },
-    "micromark-extension-math": { "katex": "$katex" },
-    "rehype-katex": { "katex": "$katex" }
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.5"
+    },
+    "micromark-extension-math": {
+      "katex": "$katex"
+    },
+    "rehype-katex": {
+      "katex": "$katex"
+    }
   },
   "knip": {
     "entry": [

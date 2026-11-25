@@ -4,8 +4,8 @@ export type SettingsTab = 'general' | 'appearance' | 'models' | 'assistant';
 
 export const settingsEvent = 'research-open-settings';
 
-export function openSettings(tab: SettingsTab = 'general') {
+export function openSettings(tab: SettingsTab = 'general', returnFocus: HTMLElement | null = null) {
   window.dispatchEvent(
-    new CustomEvent(settingsEvent, { detail: { tab } }),
+    new CustomEvent(settingsEvent, { detail: { tab, returnFocus } }),
   );
 }

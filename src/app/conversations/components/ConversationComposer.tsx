@@ -2,21 +2,20 @@
 
 import '../conversations.css';
 import './ConversationComposer.css';
-
+import { useSendShortcut } from '@/app/settings/components/use-general-preferences';
 
 import { useTranslations } from 'use-intl';
 
 import {
   ArrowUp,
-  BookOpen,
+  Check,
   ListEnd,
   LoaderCircle,
   Mic,
   Square,
   X,
 } from 'lucide-react';
-import { clsx } from 'clsx';
-import { useId, useRef, useState, type Dispatch, type SetStateAction, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
 import type { ImageClip, ReadingContext } from '@/app/files/schema';
 import {
@@ -31,7 +30,7 @@ import type { ThinkingLevel } from '@/app/models/schema';
 
 import type { ConversationQuote, ConversationRun, QueuedMessage, SendMessage } from '../schema';
 import { skillCommandPrefix, type SkillCommand } from '../skill-command';
-import { ImageAttachment } from './ImageAttachment';
+import { ComposerReferences } from './ComposerReferences';
 import { useVoiceInput } from './use-voice-input';
 
 function clock(seconds: number) {
@@ -46,6 +45,7 @@ export function ConversationComposer({
   thinkingLevel,
   run,
   queue,
+  text, onTextChange, onClearReading, onOpenReading,
   reading,
   connected,
   delivering,
@@ -63,19 +63,23 @@ export function ConversationComposer({
   thinkingLevel?: ThinkingLevel;
   run: ConversationRun | null;
   queue: QueuedMessage[];
+  text: string;
+  onTextChange: (text: string) => void;
+  onClearReading: () => void;
+  onOpenReading: () => void;
   reading: ReadingContext | null;
   connected: boolean;
   delivering: boolean;
   onSend: (input: SendMessage) => void;
   clips: ImageClip[];
-  onClipsChange: Dispatch<SetStateAction<ImageClip[]>>;
+  onClipsChange: (clips: ImageClip[]) => void;
   quotes: ConversationQuote[];
-  onQuotesChange: Dispatch<SetStateAction<ConversationQuote[]>>;
+  onQuotesChange: (quotes: ConversationQuote[]) => void;
   supportsImages: boolean;
   modelControl: ReactNode;
 }) {
   const t = useTranslations();
-  const [text, setText] = useState('');
+  const sendShortcut = useSendShortcut();
   const [skillIndex, setSkillIndex] = useState<number | null>(null);
   const [dismissedSkills, setDismissedSkills] = useState(false);
   const skillListId = useId();
@@ -92,8 +96,8 @@ export function ConversationComposer({
     skillInput.startsWith('/') && !/\s/.test(skillInput)
     ? skillCommands.filter(skill => `${skillCommandPrefix}${skill.name}`.startsWith(skillInput))
     : [];
-  const canSend =
-    (text.trim() || clips.length || quotes.length) &&
+  const hasContent = Boolean(text.trim() || clips.length || quotes.length);
+  const canSend = hasContent &&
     model &&
     !delivering &&
     voice.state === 'idle' &&
@@ -105,7 +109,7 @@ export function ConversationComposer({
   }
 
   function changeText(value: string) {
-    setText(value);
+    onTextChange(value);
     setSkillIndex(null);
     setDismissedSkills(false);
   }
@@ -115,29 +119,12 @@ export function ConversationComposer({
     textarea.current?.focus();
   }
 
-  const voiceLabel =
-    voice.state === 'recording'
-      ? t('speech.recordingTime', {value0: clock(voice.elapsed)})
-      : voice.state === 'permission'
-        ? t('speech.permissionPending')
-        : voice.state === 'finishing'
-          ? t('speech.processing')
-          : active
-            ? t('speech.startWith', {value0: active.name})
-            : t('speech.notConfigured');
+  const voiceSettingsLoading = !settings && !speechError;
+  const dictating = voice.state !== 'idle';
+  const voiceLabel = voiceSettingsLoading ? t('speech.settingsLoading')
+    : active ? t('speech.startWith', { value0: active.name }) : t('speech.notConfigured');
 
-  function toggleVoice() {
-    if (voice.state === 'recording') {
-      void voice.stop();
-      return;
-    }
-    if (
-      voice.state === 'permission' ||
-      voice.state === 'finishing'
-    ) {
-      voice.cancel();
-      return;
-    }
+  function startVoice() {
     if (!active) {
       setVoiceNotice(
         speechError
@@ -221,35 +208,10 @@ export function ConversationComposer({
           </li>)}
         </ol>
       </section>}
-      {!!quotes.length && <div className="composer-quotes" aria-label={t('conversations.pendingQuotes')}>
-        {quotes.map((quote, index) => <div className="quote-card" key={index}>
-          <div><small>{'messageId' in quote ? t('conversations.assistant') : <>
-            {quote.path.split('/').pop()}{quote.page ? t('files.pageSuffix', {value0: quote.page}) : ''}{quote.mode === 'source' ? t('files.sourceSuffix') : ''}
-          </>}</small>
-            <blockquote>{quote.text}</blockquote></div>
-          <button className="icon-button" aria-label={t('conversations.removeQuote', {value0: index + 1})} disabled={submitting}
-            onClick={() => onQuotesChange(current => current.filter((_, i) => i !== index))}><X size={17} /></button>
-        </div>)}
-      </div>}
-      {!!clips.length && (
-        <div className="composer-clips" aria-label={t('conversations.pendingImages')}>
-          {clips.map((clip, index) => (
-            <div className="composer-clip" key={index}>
-              <ImageAttachment src={`data:image/png;base64,${clip.data}`} label={`${clip.path.split('/').pop()}${clip.page ? t('files.pageSuffix', {value0: clip.page}) : ''}`} />
-              <button className="icon-button" aria-label={t('conversations.removeImage', {value0: index + 1})} disabled={submitting} onClick={() => onClipsChange(clips.filter((_, i) => i !== index))}><X size={17} /></button>
-            </div>
-          ))}
-        </div>
-      )}
       {!!clips.length && model && !supportsImages && <p className="model-notice" role="status">{t('models.noImages')}</p>}
       <div className="composer">
-        {reading && (
-          <div className="reading-context" title={reading.path} aria-label={t('files.current')}>
-            <BookOpen size={14} aria-hidden="true" />
-            <span>{reading.path.split('/').pop()}</span>
-            {reading.page && <small>{t('files.pageNumber', {value0: reading.page})}</small>}
-          </div>
-        )}
+        <ComposerReferences reading={reading} onOpenReading={onOpenReading} onClearReading={onClearReading}
+          quotes={quotes} onQuotesChange={onQuotesChange} clips={clips} onClipsChange={onClipsChange} />
         {skills.length > 0 && <div className="composer-skills" id={skillListId} role="listbox" aria-label={t('conversations.skills')}>
           {skills.map((skill, index) => (
             <button key={skill.name} type="button" role="option" id={`${skillListId}-${index}`}
@@ -259,86 +221,58 @@ export function ConversationComposer({
             </button>
           ))}
         </div>}
-        <textarea
-          ref={textarea}
-          aria-label={t('conversations.message')}
-          aria-autocomplete="list"
-          aria-controls={skills.length ? skillListId : undefined}
-          aria-activedescendant={skills.length && skillIndex !== null ? `${skillListId}-${skillIndex}` : undefined}
-          value={text}
-          onChange={(event) => changeText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (skills.length && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                setDismissedSkills(true);
-                setSkillIndex(null);
-                return;
-              }
-              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                event.preventDefault();
-                const down = event.key === 'ArrowDown';
-                const next = skillIndex === null ? (down ? 0 : skills.length - 1)
-                  : (skillIndex + (down ? 1 : -1) + skills.length) % skills.length;
-                setSkillIndex(next);
-                return;
-              }
-              const exact = skills.some(skill => skillInput === `${skillCommandPrefix}${skill.name}`);
-              if (event.key === 'Tab' || (event.key === 'Enter' && (skillIndex !== null || !exact))) {
-                event.preventDefault();
-                chooseSkill(skills[skillIndex ?? 0]);
-                return;
-              }
-            }
-            if (event.key === 'Enter' && !event.shiftKey && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-              event.preventDefault();
-              send();
-            }
-          }}
-          maxLength={100000}
-        />
-        {voice.pending && (
-          <div className="composer-voice-preview" title={voice.pending} aria-live="polite">
-            {voice.pending}
+        <div className="composer-entry" hidden={dictating && !text && !running}>
+          <div className="composer-field" data-value={text}>
+            <textarea rows={1}
+              ref={textarea}
+              aria-label={t('conversations.message')}
+              placeholder={t('conversations.writeMessage')}
+              aria-autocomplete="list"
+              aria-controls={skills.length ? skillListId : undefined}
+              aria-activedescendant={skills.length && skillIndex !== null ? `${skillListId}-${skillIndex}` : undefined}
+              value={text}
+              onChange={(event) => changeText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (skills.length && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    setDismissedSkills(true);
+                    setSkillIndex(null);
+                    return;
+                  }
+                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    const down = event.key === 'ArrowDown';
+                    const next = skillIndex === null ? (down ? 0 : skills.length - 1)
+                      : (skillIndex + (down ? 1 : -1) + skills.length) % skills.length;
+                    setSkillIndex(next);
+                    return;
+                  }
+                  const exact = skills.some(skill => skillInput === `${skillCommandPrefix}${skill.name}`);
+                  if (event.key === 'Tab' || (event.key === 'Enter' && (skillIndex !== null || !exact))) {
+                    event.preventDefault();
+                    chooseSkill(skills[skillIndex ?? 0]);
+                    return;
+                  }
+                }
+                if (event.key !== 'Enter' || event.shiftKey || event.altKey) return;
+                const modifier = event.ctrlKey || event.metaKey;
+                const sendOnEnter = sendShortcut === 'enter' ||
+                  (sendShortcut === 'auto' && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+                if (modifier || sendOnEnter) {
+                  event.preventDefault();
+                  send();
+                }
+              }}
+              maxLength={100000}
+            />
           </div>
-        )}
-        <div className="composer-bottom">
-          {modelControl}
-          <div className="voice-control">
-            {voice.state === 'recording' && <span className="voice-time" role="status" aria-label={voiceLabel}>
-              {voice.connecting && <LoaderCircle size={12} className="tool-spinner" aria-label={t('speech.connecting')} />}
-              {clock(voice.elapsed)}
-            </span>}
-            <button
-              className={clsx('icon-button voice-button', {
-                'is-recording': voice.state === 'recording',
-                'is-busy': voice.state === 'permission' || voice.state === 'finishing',
-              })}
-              aria-label={voiceLabel}
-              title={voiceLabel}
-              onClick={toggleVoice}
-            >
-              {voice.state === 'permission' ||
-              voice.state === 'finishing' ? (
-                <LoaderCircle size={17} className="tool-spinner" />
-              ) : voice.state === 'recording' ? (
-                <Square size={15} fill="currentColor" />
-              ) : (
-                <Mic size={17} />
-              )}
-            </button>
-            {(voice.state === 'recording' || voice.state === 'finishing') && (
-              <button
-                className="icon-button voice-cancel"
-                aria-label={t('speech.cancel')}
-                title={t('speech.cancel')}
-                onClick={voice.cancel}
-              >
-                <X size={17} />
-              </button>
-            )}
-          </div>
+          {!dictating && modelControl}
+          {!dictating && <button type="button" className="icon-button voice-button"
+            aria-label={voiceLabel} title={voiceLabel} disabled={voiceSettingsLoading} onClick={startVoice}>
+            {voiceSettingsLoading ? <LoaderCircle size={18} className="tool-spinner" /> : <Mic size={19} />}
+          </button>}
           {running && (
             <button
               className="send-button stop"
@@ -351,10 +285,9 @@ export function ConversationComposer({
               }))}
             >
               <Square size={14} fill="currentColor" />
-              <span>{t('common.stop')}</span>
             </button>
           )}
-          <button
+          {!dictating && hasContent && <button
             className="send-button"
             aria-label={sendLabel}
             title={sendLabel}
@@ -362,8 +295,24 @@ export function ConversationComposer({
             onClick={send}
           >
             {running || queue.length ? <ListEnd size={19} /> : <ArrowUp size={19} />}
-          </button>
+          </button>}
         </div>
+        {dictating && <div className="dictation">
+          <button type="button" className="icon-button voice-cancel" aria-label={t('speech.cancel')}
+            title={t('speech.cancel')} onClick={voice.cancel}><X size={18} /></button>
+          <div className="dictation-status" role="status">
+            {voice.state === 'recording' && !voice.connecting
+              ? <span className="recording-dot" aria-hidden="true" />
+              : <LoaderCircle size={15} className="tool-spinner" aria-hidden="true" />}
+            <span>{voice.pending || t(voice.state === 'permission' ? 'speech.permissionPending' : voice.state === 'finishing'
+              ? 'speech.processing' : voice.connecting ? 'speech.connecting' : 'speech.recording')}</span>
+          </div>
+          {voice.state === 'recording' && <>
+            <time className="voice-time" aria-label={t('speech.recordingTime', { value0: clock(voice.elapsed) })}>{clock(voice.elapsed)}</time>
+            <button type="button" className="voice-confirm" aria-label={t('speech.stopRecording')}
+              title={t('speech.stopRecording')} onClick={() => void voice.stop()}><Check size={18} /></button>
+          </>}
+        </div>}
       </div>
     </div>
   );

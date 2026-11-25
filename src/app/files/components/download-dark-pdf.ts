@@ -12,7 +12,7 @@ function applyDarkColors(context: CanvasRenderingContext2D) {
     const red = offset + factor * data[index];
     const green = offset + factor * data[index + 1];
     const blue = offset + factor * data[index + 2];
-    // A 180-degree CSS hue rotation reflects each channel around luma in sRGB.
+    // Match the hue rotation used by the browser preview.
     const twiceLuma = 2 * (0.213 * red + 0.715 * green + 0.072 * blue);
     data[index] = twiceLuma - red;
     data[index + 1] = twiceLuma - green;

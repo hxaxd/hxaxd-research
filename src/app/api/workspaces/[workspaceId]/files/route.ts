@@ -1,132 +1,51 @@
 import { text as t } from '@/app/i18n/server.mjs';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { handleApiRequest, validatedIds } from '@/app/api/handle-request';
+import { handleApiRequest, parseInput, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import {
   createDirectorySchema,
   fileListQuerySchema,
   folderMarkerFile,
   folderMarkerRequestSchema,
-  folderMarkerSchema,
-  maxSearchResults,
-  type FileEntry,
   type FolderMarker,
 } from '@/app/files/schema';
-import { isPdfPath, selectMainPdf } from '@/app/files/server/main-pdf';
-import { resolveWorkspacePath, validateRelativePath } from '@/app/files/server/paths';
+import { findMainPdf } from '@/app/files/server/main-pdf';
+import { resolveMaterialPath } from '@/app/files/server/paths';
 import { getWorkspace } from '@/app/workspaces/workspaces';
 import { getAppRuntime } from '@/app/runtime';
 import { ApiError } from '@/shared/http/api-error';
 
+import { listMaterials } from './list-materials';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ workspaceId: string }> };
-
-/** Reads `research.json`; a missing or malformed marker leaves the folder as a plain folder. */
-async function readFolderMarker(absolute: string, relative: string): Promise<FolderMarker | undefined> {
-  let text: string;
-  try {
-    text = await readFile(path.join(absolute, folderMarkerFile), 'utf8');
-  } catch {
-    return undefined;
-  }
-  try {
-    const marker = folderMarkerSchema.parse(JSON.parse(text));
-    if (!marker.main) return marker;
-    const main = validateRelativePath(marker.main, false);
-    return { ...marker, main: `${relative}/${main}` };
-  } catch {
-    return undefined;
-  }
-}
-
-function matches(entry: FileEntry, query: string) {
-  return entry.name.toLowerCase().includes(query) || !!entry.marker?.title?.toLowerCase().includes(query);
-}
 
 export function GET(request: Request, context: Context) {
   return handleApiRequest(request, async () => {
     const app = getAppRuntime();
     const { workspaceId } = await validatedIds(context);
     getWorkspace(app.config.workspaceDir, workspaceId);
-    const { path: relative, view, q } = fileListQuerySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
-    const directory = await resolveWorkspacePath(app.config.workspaceDir, workspaceId, relative);
-    const query = q.toLowerCase();
-    const papers = view === 'papers';
-    const recursive = papers || !!query;
-    const result: FileEntry[] = [];
-    async function collect(directory: string, relative: string) {
-      const entries = await readdir(directory, { withFileTypes: true });
-      for (const entry of entries) {
-        if (query && result.length >= maxSearchResults) return;
-        // `.pi` holds conversation internals and is never material.
-        if (entry.name === '.pi' || (recursive && entry.isSymbolicLink())) continue;
-        const filePath = relative ? `${relative}/${entry.name}` : entry.name;
-        try {
-          const resolved = await resolveWorkspacePath(app.config.workspaceDir, workspaceId, filePath);
-          const info = await stat(resolved);
-          const marker = info.isDirectory() ? await readFolderMarker(resolved, filePath) : undefined;
-          const item: FileEntry = {
-            path: filePath,
-            name: entry.name,
-            kind: info.isDirectory() ? 'directory' : 'file',
-            size: info.size,
-            modifiedAt: info.mtime.toISOString(),
-            ...(marker ? { marker } : {}),
-          };
-          if (papers) {
-            // Paper folders are leaves of the paper filter; their contents are browsed through the tree.
-            if (marker?.type === 'paper') {
-              if (!query || matches(item, query)) result.push(item);
-            } else if (info.isDirectory()) await collect(resolved, filePath);
-          } else if (query) {
-            if (info.isDirectory()) {
-              if (marker && matches(item, query)) result.push(item);
-              await collect(resolved, filePath);
-            } else if (info.isFile() && matches(item, query)) result.push(item);
-          } else if (info.isFile() || info.isDirectory()) result.push(item);
-        } catch (error) {
-          const code = (error as { code?: string }).code;
-          if (code === 'invalid_path' || code === 'file_missing') continue;
-          throw error;
-        }
-      }
-    }
-    await collect(directory, relative);
-    return result.sort((a, b) =>
-      a.kind === b.kind
-        ? a.name.localeCompare(b.name, 'zh-CN', { numeric: true })
-        : a.kind === 'directory' ? -1 : 1,
-    );
+    const query = parseInput(fileListQuerySchema, Object.fromEntries(new URL(request.url).searchParams));
+    return listMaterials(app.config.workspaceDir, workspaceId, query, request.signal);
   });
 }
 
-/** Marks a folder as a paper (choosing its shallowest PDF as main) or removes the marker. */
 export function PATCH(request: Request, context: Context) {
   return handleApiRequest(request, async () => {
     const app = getAppRuntime();
     const { workspaceId } = await validatedIds(context);
     getWorkspace(app.config.workspaceDir, workspaceId);
-    const input = folderMarkerRequestSchema.parse(await request.json());
-    const relative = validateRelativePath(input.path, false);
-    const directory = await resolveWorkspacePath(app.config.workspaceDir, workspaceId, relative);
+    const input = parseJsonInput(folderMarkerRequestSchema, await request.text());
+    const { relative, absolute: directory } = await resolveMaterialPath(app.config.workspaceDir, workspaceId, input.path);
     if (!(await stat(directory)).isDirectory()) throw new ApiError(400, 'invalid_input', t('errors.folderRequired'));
     const target = path.join(directory, folderMarkerFile);
     if (!input.type) {
       await rm(target, { force: true });
       return Response.json({ path: relative });
     }
-    const pdfs: string[] = [];
-    async function find(absolute: string, prefix: string, depth: number) {
-      for (const entry of await readdir(absolute, { withFileTypes: true })) {
-        const name = prefix ? `${prefix}/${entry.name}` : entry.name;
-        if (entry.isFile() && isPdfPath(entry.name)) pdfs.push(name);
-        else if (entry.isDirectory() && depth < 2) await find(path.join(absolute, entry.name), name, depth + 1);
-      }
-    }
-    await find(directory, '', 0);
-    const main = selectMainPdf(pdfs);
+    const main = await findMainPdf(directory, request.signal);
     if (!main) throw new ApiError(400, 'invalid_input', t('errors.paperPdfMissing'));
     const marker: FolderMarker = { type: input.type, title: path.parse(main).name, main };
     await writeFile(target, `${JSON.stringify(marker, null, 2)}\n`);
@@ -139,9 +58,8 @@ export function POST(request: Request, context: Context) {
     const app = getAppRuntime();
     const { workspaceId } = await validatedIds(context);
     getWorkspace(app.config.workspaceDir, workspaceId);
-    const input = createDirectorySchema.parse(await request.json());
-    const safe = validateRelativePath(input.path, false);
-    const target = await resolveWorkspacePath(app.config.workspaceDir, workspaceId, safe, true);
+    const input = parseJsonInput(createDirectorySchema, await request.text());
+    const { relative: safe, absolute: target } = await resolveMaterialPath(app.config.workspaceDir, workspaceId, input.path, { allowMissing: true });
     try {
       await mkdir(target);
     } catch (error) {

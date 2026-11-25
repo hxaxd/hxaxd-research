@@ -10,6 +10,7 @@ export type Delivery = {
   input: SendMessage;
   status: 'sending' | 'retrying' | 'accepted' | 'stopping' | 'stopped' | 'failed';
   error?: string;
+  missingReading?: boolean;
   retryWithNewId?: boolean;
 };
 
@@ -41,7 +42,7 @@ async function deliver(url: string, body: object, signal: AbortSignal, onRetry: 
       if (!retryableStatuses.includes(response.status)) {
         const data: unknown = await response.json();
         if (response.ok) return { data };
-        return { error: apiErrorSchema.parse(data).error.message };
+        return { error: apiErrorSchema.parse(data).error };
       }
       await response.body?.cancel();
     } catch (error) {
@@ -73,7 +74,7 @@ export function useMessageDelivery() {
     }));
   }, []);
 
-  async function run(url: string, input: SendMessage, stop: boolean) {
+  const run = useCallback(async (url: string, input: SendMessage, stop: boolean) => {
     const { id } = input;
     const controller = new AbortController();
     requests.current.get(id)?.abort();
@@ -87,7 +88,7 @@ export function useMessageDelivery() {
       );
       if (!result || controller.signal.aborted) return;
       if (result.error !== undefined) {
-        update(url, id, { status: 'failed', error: result.error });
+        update(url, id, { status: 'failed', error: result.error.message, missingReading: result.error.code === 'reading_missing' });
       } else if (stop) {
         runSchema.nullable().parse(result.data);
         update(url, id, { status: 'stopped' });
@@ -105,33 +106,30 @@ export function useMessageDelivery() {
     } finally {
       if (requests.current.get(id) === controller) requests.current.delete(id);
     }
-  }
+  }, [update]);
 
-  function send(url: string, input: SendMessage, clearFailed = true) {
-    setByUrl(current => {
-      const items = current[url] ?? [];
-      return {
-        ...current,
-        [url]: [...(clearFailed ? items.filter(item => item.status !== 'failed' && item.status !== 'stopped') : items),
-          { input, status: 'sending' }],
-      };
-    });
+  const send = useCallback((url: string, input: SendMessage) => {
+    setByUrl(current => ({
+      ...current,
+      [url]: [...(current[url] ?? []), { input, status: 'sending' }],
+    }));
     void run(url, input, false);
-  }
+  }, [run]);
 
-  function retry(url: string, { input, status, retryWithNewId }: Delivery) {
+  const retry = useCallback((url: string, { input, status, retryWithNewId, missingReading }: Delivery) => {
     update(url, input.id, null);
-    send(url, status === 'stopped' || retryWithNewId ? { ...input, id: crypto.randomUUID() } : input, false);
-  }
+    const next = missingReading ? { ...input, reading: null } : input;
+    send(url, status === 'stopped' || retryWithNewId || missingReading ? { ...next, id: crypto.randomUUID() } : next);
+  }, [update, send]);
 
-  function dismiss(url: string, id: string) {
+  const dismiss = useCallback((url: string, id: string) => {
     update(url, id, null);
-  }
+  }, [update]);
 
-  function stop(url: string, input: SendMessage) {
+  const stop = useCallback((url: string, input: SendMessage) => {
     update(url, input.id, { status: 'stopping' });
     void run(url, input, true);
-  }
+  }, [update, run]);
 
   const observe = useCallback((url: string, items: Delivery[], snapshot: ConversationSnapshot) => {
     for (const { input: { id }, status } of items) {

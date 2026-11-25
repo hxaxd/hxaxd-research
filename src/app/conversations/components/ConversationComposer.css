@@ -1,72 +1,249 @@
-.reading-context {
+.composer-area {
+  --composer-action-size: 36px;
+  flex: none;
+  min-width: 0;
+  max-height: 65%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px var(--conversation-gutter) 14px;
+}
+
+.composer {
+  border: 1px solid var(--surface-rim);
+  border-radius: var(--radius-dialog);
+  corner-shape: squircle;
+  padding: 7px;
+  background-color: var(--composer);
+  background-image: linear-gradient(165deg, var(--surface-light), transparent 70%);
+  box-shadow: var(--composer-shadow);
+  transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+}
+
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--control-line));
+  box-shadow: var(--focus-ring), var(--composer-shadow);
+}
+
+.dictation {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+}
+
+.composer-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.composer-entry > .voice-button,
+.composer-entry > .send-button:first-of-type {
+  margin-inline-start: auto;
+}
+
+.composer-entry[hidden] { display: none; }
+
+.composer-field {
+  display: grid;
+  min-width: 0;
+  flex: 1 0 100%;
+  align-self: center;
+  max-height: 7.5em;
+  overflow: hidden;
+  font-size: max(1rem, calc(16px / var(--ui-scale, 1)));
+  line-height: 1.5;
+}
+
+.composer-field textarea,
+.composer-field::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: 7.5em;
+  padding: 8px 9px 6px;
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.composer-field::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.composer-field textarea {
+  width: 100%;
+  resize: none;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.composer-field textarea::placeholder { color: var(--muted); }
+
+.composer .icon-button,
+.composer .send-button,
+.voice-confirm {
+  width: var(--composer-action-size);
+  min-width: var(--composer-action-size);
+  height: var(--composer-action-size);
+  min-height: var(--composer-action-size);
+  padding: 0;
+  border-radius: 50%;
+  corner-shape: round;
+}
+
+.composer .send-button,
+.voice-confirm {
+  display: grid;
+  flex: none;
+  place-items: center;
+  position: relative;
+  color: var(--on-accent);
+}
+
+.composer .send-button::before,
+.voice-confirm::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.composer .send-button.stop::before { background: var(--ink); }
+.composer .send-button.stop { color: var(--paper); }
+
+.composer .send-button svg,
+.voice-confirm svg { position: relative; }
+
+.dictation {
+  align-items: center;
+  gap: 4px;
+}
+
+.dictation-status {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
-  padding: 4px 6px;
-  border-radius: 7px;
-  background: var(--inset);
-  color: var(--muted);
-  font-size: 0.785714rem;
+  gap: 8px;
+  flex: 1;
   min-width: 0;
+  font-size: .928571rem;
 }
 
-.reading-context svg,
-.reading-context small {
-  flex: none;
-}
-
-.reading-context span {
-  min-width: 0;
+.dictation-status > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.reading-context small {
-  margin-left: auto;
-  font-size: 0.785714rem;
-}
-
-.composer-area {
+.recording-dot {
+  width: 7px;
+  height: 7px;
   flex: none;
-  border-top: 0;
-  padding: 6px 8px 8px;
+  border-radius: 50%;
+  background: var(--danger);
 }
 
-.composer {
-  border: 1px solid var(--control-line);
-  transition: border-color 140ms,
-    box-shadow 140ms;
-  border-radius: 16px;
-  background: var(--control);
-  box-shadow: var(--control-shadow);
-  padding: 9px;
-}
-
-.composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--control-line));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent);
-}
-
-.composer textarea {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  max-height: 190px;
-  padding: 0;
-  resize: vertical;
-  border: 0;
-  background: transparent;
-  outline: none;
-  font-size: 1rem;
-  line-height: 1.6;
-  min-height: 3.2em;
-}
-
-.composer textarea::placeholder {
+.voice-time {
   color: var(--muted);
+  font-size: .857143rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.composer-context,
+.reading-context,
+.reading-open,
+.references-trigger {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.composer-context {
+  gap: 4px;
+  margin-inline: 6px;
+  padding-block-end: 2px;
+  border-bottom: 1px solid var(--pane-divider);
+}
+
+.reading-context,
+.reading-open {
+  flex: 1;
+}
+
+.reading-open,
+.references-trigger {
+  gap: 6px;
+  min-height: var(--composer-action-size);
+  font-size: .857143rem;
+  color: var(--muted);
+  text-align: start;
+}
+
+.reading-open {
+  padding-inline: 5px;
+  border-radius: var(--radius-item);
+  corner-shape: squircle;
+}
+.reading-open svg { color: var(--accent); }
+.reading-open small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.reading-open svg, .reading-open small { flex: none; }
+.reading-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.references-trigger {
+  border-radius: var(--radius-control);
+  corner-shape: squircle;
+  justify-content: center;
+  flex: none;
+  min-width: var(--composer-action-size);
+  margin-inline-start: auto;
+  background: var(--soft);
+  color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .reading-open:hover { background: var(--hover); }
+}
+
+.composer-references {
+  width: min(326px, calc(var(--viewport-width) - 20px));
+  max-height: min(320px, calc(var(--radix-popover-content-available-height) / var(--ui-scale, 1)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.composer-quotes {
+  display: grid;
+  gap: 6px;
+}
+
+.reference-count {
+  font-variant-numeric: tabular-nums;
+  animation: fade-in var(--duration-fast) var(--ease-out);
+}
+
+.composer-references .quote-card blockquote {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.composer-references .composer-clips { margin-top: 4px; }
+.composer-area .error-message { margin: 6px 0; }
+
+@media (pointer: coarse) {
+  .composer-area { --composer-action-size: 44px; }
+}
+
+@container (max-width: 260px) {
+  .composer-area { padding-inline: 6px; }
+  .composer-entry .model-selector-name { display: none; }
 }
 
 .composer-skills {
@@ -76,7 +253,8 @@
   margin-bottom: 8px;
   padding: 4px;
   border: 1px solid var(--control-line);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
+  corner-shape: squircle;
   background: var(--paper);
 }
 
@@ -89,7 +267,12 @@
   text-align: left;
 }
 
-.composer-skills button:hover,
+@media (hover: hover) and (pointer: fine) {
+  .composer-skills button:hover {
+    background: var(--soft);
+  }
+}
+
 .composer-skills button[aria-selected='true'] {
   background: var(--soft);
 }
@@ -103,95 +286,15 @@
 
 .composer-skills span {
   color: var(--muted);
-  font-size: 0.857143rem;
-}
-
-.composer-bottom {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 6px;
-  justify-content: flex-end;
-}
-
-.composer-bottom > .model-selector-trigger {
-  margin-right: auto;
-}
-
-.send-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 34px;
-  height: 34px;
-  padding: 0 9px;
-  color: var(--on-accent);
-  background: var(--accent);
-  font-size: 0.857143rem;
-  border-radius: 9px;
-}
-
-.send-button:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.send-button.stop {
-  color: var(--paper);
-  background: var(--ink);
-}
-
-.composer-area .error-message {
-  margin: 10px 0;
-}
-
-@media (max-width: 1180px) {
-  .send-button {
-    min-width: 42px;
-    height: 42px;
-  }
-  .composer textarea {
-    font-size: 1.142857rem;
-  }
-}
-
-@media (pointer: coarse) {
-  .send-button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
-.voice-control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
-.voice-time {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 0.785714rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.composer-quotes {
-  display: grid;
-  gap: 6px;
-  max-height: 190px;
-  overflow: auto;
-  margin-bottom: 8px;
+  font-size: var(--type-caption);
 }
 
 .composer-queue {
   margin-bottom: 8px;
   padding: 4px 8px;
   border: 1px solid var(--control-line);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
+  corner-shape: squircle;
   background: var(--control);
 }
 
@@ -206,7 +309,7 @@
 .composer-queue-heading {
   min-height: 32px;
   color: var(--muted);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
 .composer-queue ol {
@@ -234,48 +337,6 @@
   }
 }
 
-.composer-voice-preview {
-  margin-top: 6px;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.928571rem;
-  line-height: 1.5;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.voice-button,
-.voice-cancel {
-  min-width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  color: var(--muted);
-}
-
-.voice-button:hover:not(:disabled) {
-  color: var(--accent);
-  background: var(--soft);
-}
-
-.voice-button.is-recording {
-  color: var(--on-accent);
-  background: var(--danger);
-}
-
-.voice-button.is-recording:hover:not(:disabled) {
-  color: var(--on-accent);
-  background: var(--danger);
-}
-
-.voice-button.is-busy {
-  color: var(--accent);
-}
-
-.voice-cancel:hover:not(:disabled) {
-  color: var(--danger);
-  background: var(--danger-soft);
-}
-
 .voice-error {
   display: flex;
   align-items: center;
@@ -287,7 +348,7 @@
   border-radius: 6px;
   background: var(--danger-soft);
   color: var(--danger);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   line-height: 1.7;
 }
 
@@ -296,17 +357,9 @@
   text-decoration: underline;
 }
 
-@media (pointer: coarse) {
-  .voice-button,
-  .voice-cancel {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
-
 .model-notice {
   color: var(--muted);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   margin: 0 0 10px;
   line-height: 1.8;
 }

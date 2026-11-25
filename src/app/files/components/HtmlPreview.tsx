@@ -48,7 +48,6 @@ export function HtmlPreview({ url, workspaceId, onOpenDocument }: {
     }
     function loaded() {
       doc?.removeEventListener('click', clicked);
-      // A link may navigate the frame to another origin.
       doc = element.contentDocument;
       doc?.addEventListener('click', clicked);
       setPaperTheme(doc);
@@ -85,7 +84,7 @@ export function HtmlPreview({ url, workspaceId, onOpenDocument }: {
       if (!response.ok) throw new Error();
       const source = await response.text();
       if (controller.signal.aborted) return;
-      // srcdoc needs the preview URL to resolve the document's relative assets.
+      // An inline preview needs a base URL for relative links and images.
       const doc = new DOMParser().parseFromString(source, 'text/html');
       const previewUrl = new URL(url, window.location.href);
       const base = doc.head.querySelector<HTMLBaseElement>('base[href]') ?? doc.createElement('base');

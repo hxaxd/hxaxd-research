@@ -1,0 +1,38 @@
+import { ArrowLeft, FolderOpen } from 'lucide-react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { SettingsButton } from '@/app/settings/components/SettingsDialog';
+import type { Pane } from '../workbench-location';
+import './mobile.css';
+
+export function MobileHeader({ pane, navigate, workspace, reader, conversation }: {
+  pane: Pane;
+  navigate: (pane: Pane) => void;
+  workspace: ReactNode;
+  reader: ReactNode;
+  conversation: ReactNode;
+}) {
+  const t = useTranslations();
+  const back = useRef<HTMLButtonElement>(null);
+  const previous = useRef(pane);
+  useLayoutEffect(() => {
+    if (previous.current === pane) return;
+    previous.current = pane;
+    if (!document.activeElement?.closest('[role="dialog"]')) back.current?.focus({ preventScroll: true });
+  }, [pane]);
+
+  const inChat = pane === 'conversation';
+  const target = inChat ? 'materials' : 'conversation';
+  const action = t(inChat ? 'files.materials' : 'workspaces.backToChat');
+  return (
+    <header className="mobile-header">
+      <button ref={back} className="icon-button" aria-label={action} title={action}
+        aria-controls={target + '-panel'} onClick={() => navigate(target)}>
+        {inChat ? <FolderOpen size={21} /> : <ArrowLeft size={21} />}
+      </button>
+      <div className="mobile-heading">{inChat ? conversation : pane === 'reader' ? reader : workspace}</div>
+      {pane !== 'reader' && <SettingsButton />}
+    </header>
+  );
+}

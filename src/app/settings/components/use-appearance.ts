@@ -1,58 +1,39 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 import {
   applyAppearance,
-  resolvePalette,
+  colorSchemeQuery,
+  defaultAppearance,
+  readBrowserAppearance,
+  themeStoragePrefix,
+  type Appearance,
   type ColorMode,
   type ThemeSettings,
 } from '../appearance';
 
 function subscribe(listener: () => void) {
-  const media = matchMedia('(prefers-color-scheme: dark)');
-  const sync = () => {
-    applyAppearance();
-    listener();
-  };
-  window.addEventListener('research-appearance', sync);
-  window.addEventListener('storage', sync);
-  media.addEventListener('change', sync);
+  const media = matchMedia(colorSchemeQuery);
+  window.addEventListener('research-appearance', listener);
+  window.addEventListener('storage', listener);
+  media.addEventListener('change', listener);
   return () => {
-    window.removeEventListener('research-appearance', sync);
-    window.removeEventListener('storage', sync);
-    media.removeEventListener('change', sync);
+    window.removeEventListener('research-appearance', listener);
+    window.removeEventListener('storage', listener);
+    media.removeEventListener('change', listener);
   };
 }
 
-function readTheme(mode: ColorMode): ThemeSettings {
-  const prefix = mode === 'dark' ? 'research' : 'research-light';
-  return {
-    palette: resolvePalette(mode, localStorage.getItem(`${prefix}-palette`)).id,
-    custom: localStorage.getItem(`${prefix}-custom-active`) === 'true',
-    css: localStorage.getItem(`${prefix}-custom-css`) ?? '',
-  };
+export function useAppearanceSync() {
+  useEffect(() => subscribe(() => applyAppearance(readBrowserAppearance())), []);
 }
 
 function snapshot() {
-  return JSON.stringify({
-    mode: localStorage.getItem('research-theme') ?? 'system',
-    resolvedMode: document.documentElement.dataset.theme,
-    light: readTheme('light'),
-    dark: readTheme('dark'),
-    fontSize: Number(localStorage.getItem('research-font-size') ?? 14),
-    interfaceScale: Number(localStorage.getItem('research-ui-scale') ?? 100),
-  });
+  return JSON.stringify(readBrowserAppearance());
 }
 
-const initialSnapshot = JSON.stringify({
-  mode: 'system',
-  resolvedMode: 'light',
-  light: { palette: 'paper', custom: false, css: '' },
-  dark: { palette: 'graphite', custom: false, css: '' },
-  fontSize: 14,
-  interfaceScale: 100,
-});
+const initialSnapshot = JSON.stringify(defaultAppearance);
 
 export function useAppearance() {
   const saved = useSyncExternalStore(
@@ -60,16 +41,8 @@ export function useAppearance() {
     snapshot,
     () => initialSnapshot,
   );
-  const appearance = JSON.parse(saved) as {
-    mode: 'system' | ColorMode;
-    resolvedMode: ColorMode;
-    light: ThemeSettings;
-    dark: ThemeSettings;
-    fontSize: number;
-    interfaceScale: number;
-  };
+  const appearance = JSON.parse(saved) as Appearance;
   function notify() {
-    applyAppearance();
     window.dispatchEvent(new Event('research-appearance'));
   }
   function setMode(mode: typeof appearance.mode) {
@@ -77,13 +50,17 @@ export function useAppearance() {
     notify();
   }
   function setTheme(mode: ColorMode, changes: Partial<ThemeSettings>) {
-    const prefix = mode === 'dark' ? 'research' : 'research-light';
+    const prefix = themeStoragePrefix[mode];
     if (changes.palette !== undefined)
       localStorage.setItem(`${prefix}-palette`, changes.palette);
     if (changes.custom !== undefined)
       localStorage.setItem(`${prefix}-custom-active`, String(changes.custom));
     if (changes.css !== undefined)
       localStorage.setItem(`${prefix}-custom-css`, changes.css);
+    notify();
+  }
+  function setReadingFont(value: typeof appearance.readingFont) {
+    localStorage.setItem('research-reading-font', value);
     notify();
   }
   function setFontSize(value: number) {
@@ -94,5 +71,5 @@ export function useAppearance() {
     localStorage.setItem('research-ui-scale', String(value));
     notify();
   }
-  return { ...appearance, setMode, setTheme, setFontSize, setInterfaceScale };
+  return { ...appearance, setReadingFont, setMode, setTheme, setFontSize, setInterfaceScale };
 }

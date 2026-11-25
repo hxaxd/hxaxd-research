@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createWriteStream, existsSync } from 'node:fs';
-import { chmod, mkdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -28,7 +29,13 @@ async function download(url, destination) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`下载失败 ${response.status}: ${url}`);
   console.log(`下载 ${path.basename(destination)}`);
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(destination));
+  const temporary = destination + '.' + randomUUID() + '.partial';
+  try {
+    await pipeline(Readable.fromWeb(response.body), createWriteStream(temporary, { flags: 'wx' }));
+    await rename(temporary, destination);
+  } finally {
+    await rm(temporary, { force: true });
+  }
 }
 if (!existsSync(executable)) {
   const archive = path.join(texRoot, `tectonic-${texVersion}-${target}`);
@@ -37,7 +44,11 @@ if (!existsSync(executable)) {
     ? spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Expand-Archive -LiteralPath $env:RESEARCH_TEX_ARCHIVE -DestinationPath $env:RESEARCH_TEX_DESTINATION -Force'], { env: { ...process.env, RESEARCH_TEX_ARCHIVE: archive, RESEARCH_TEX_DESTINATION: texRoot }, stdio: 'inherit' })
     : spawnSync('tar', ['-xzf', archive, '-C', texRoot], { stdio: 'inherit' });
   if (result.error) throw result.error;
-  if (result.status) throw new Error('TeX 引擎解压失败');
+  if (result.status !== 0) {
+    await rm(archive, { force: true });
+    await rm(executable, { force: true });
+    throw new Error('TeX 引擎解压失败');
+  }
   if (process.platform !== 'win32') await chmod(executable, 0o755);
 }
 const noto = 'https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Serif';

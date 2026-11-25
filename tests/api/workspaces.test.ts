@@ -1,44 +1,54 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { startWorkbenchServer } from '../support/workbench-server.mjs';
 
-import { GET as workspaces, POST as createWorkspace } from '@/app/api/workspaces/route';
-import { GET as workspace, PATCH as renameWorkspace } from '@/app/api/workspaces/[workspaceId]/route';
-import { createTestApp, request, restartApp, workspaceContext } from '../support/app';
+let server: Awaited<ReturnType<typeof startWorkbenchServer>>;
+beforeAll(async () => { server = await startWorkbenchServer(); }, 35_000);
+afterAll(async () => { await server?.close(); });
 
-let app: Awaited<ReturnType<typeof createTestApp>>;
-beforeEach(async () => { app = await createTestApp(); });
-afterEach(async () => { await app.cleanup(); });
+test('creating and renaming a workspace saves only its identity and name', async () => {
+  const workspace = await server.createWorkspace();
+  const metadata = path.join(workspace.directory, 'workspace.json');
+  const identity = { id: workspace.id, name: workspace.name };
+  expect(JSON.parse(await readFile(metadata, 'utf8'))).toEqual(identity);
 
-test('workspace identity and name persist and follow external metadata edits', async () => {
-  const context = workspaceContext(app.workspace.id);
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
-  const metadata = path.join(root, 'workspace.json');
-  expect(JSON.parse(await readFile(metadata, 'utf8'))).not.toHaveProperty('papers');
-  expect((await renameWorkspace(request('/workspace', 'PATCH', { name: '新名称' }), context)).status).toBe(200);
-  expect(await (await workspaces(request('/workspaces'))).json()).toContainEqual(expect.objectContaining({ name: '新名称' }));
-  const config = JSON.parse(await readFile(metadata, 'utf8'));
-  config.name = '外部编辑';
-  await writeFile(metadata, JSON.stringify(config));
-  expect(await (await workspace(request('/workspace'), context)).json()).toMatchObject({ name: '外部编辑' });
-  restartApp();
-  expect(await (await workspaces(request('/workspaces'))).json()).toContainEqual(
-    expect.objectContaining({ id: app.workspace.id, name: '外部编辑' }),
-  );
-  await writeFile(metadata, '{invalid');
-  expect((await workspace(request('/workspace'), context)).status).toBe(422);
+  const renamed = { ...identity, name: '新名称' };
+  const response = await server.api(workspace.resource, { method: 'PATCH', body: JSON.stringify({ name: renamed.name }) });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject(renamed);
+  expect(JSON.parse(await readFile(metadata, 'utf8'))).toEqual(renamed);
+  expect(await (await server.api('/workspaces')).json()).toContainEqual(expect.objectContaining(renamed));
 });
 
-test('metadata writes reject duplicate identities and malformed requests without replacing the workspace', async () => {
-  expect((await createWorkspace(request('/workspaces', 'POST', { id: app.workspace.id, name: '替换' }))).status).toBe(409);
-  expect((await createWorkspace(request('/workspaces', 'POST', { id: '../../bad', name: '无效' }))).status).toBe(400);
-  const context = workspaceContext(app.workspace.id);
-  const response = await renameWorkspace(new Request('http://localhost/workspace', {
-    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{invalid',
-  }), context);
-  expect(response.status).toBe(400);
-  expect(await response.json()).toMatchObject({ error: { code: 'invalid_input' } });
-  expect(await (await workspace(request('/workspace'), context)).json()).toMatchObject({ name: app.workspace.name });
-  expect((await workspace(request('/workspace'), workspaceContext(randomUUID()))).status).toBe(404);
+test('external workspace edits are visible immediately and survive a server restart', async () => {
+  const workspace = await server.createWorkspace();
+  const edited = { id: workspace.id, name: '外部编辑' };
+  await writeFile(path.join(workspace.directory, 'workspace.json'), JSON.stringify(edited));
+  expect(await (await server.api(workspace.resource)).json()).toMatchObject(edited);
+  await server.restart();
+  expect(await (await server.api('/workspaces')).json()).toContainEqual(expect.objectContaining(edited));
+});
+
+test('one unreadable workspace leaves the others available', async () => {
+  const broken = await server.createWorkspace();
+  const healthy = await server.createWorkspace('另一工作区');
+  await writeFile(path.join(broken.directory, 'workspace.json'), '{invalid');
+  const listed = await (await server.api('/workspaces')).json();
+  expect(listed).toContainEqual(expect.objectContaining({ id: healthy.id, name: healthy.name }));
+  expect(listed).not.toContainEqual(expect.objectContaining({ id: broken.id }));
+  expect((await server.api(broken.resource)).status).toBe(422);
+  expect((await server.api('/workspaces/' + randomUUID())).status).toBe(404);
+});
+
+test('rejected creation and rename requests preserve the existing workspace', async () => {
+  const workspace = await server.createWorkspace();
+  const create = (id: string) => server.api('/workspaces', { method: 'POST', body: JSON.stringify({ id, name: '替换' }) });
+  expect((await create(workspace.id)).status).toBe(409);
+  expect((await create('invalid-id')).status).toBe(400);
+  const invalid = await server.api(workspace.resource, { method: 'PATCH', body: '{invalid' });
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toMatchObject({ error: { code: 'invalid_input' } });
+  expect(await (await server.api(workspace.resource)).json()).toMatchObject({ id: workspace.id, name: workspace.name });
 });

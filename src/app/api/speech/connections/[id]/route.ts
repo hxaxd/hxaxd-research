@@ -1,4 +1,4 @@
-import { handleApiRequest, validatedIds } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import { speechConnectionInputSchema } from '@/app/models/schema';
 import { getAppRuntime } from '@/app/runtime';
 
@@ -10,7 +10,7 @@ export function PATCH(
 ) {
   return handleApiRequest(request, async () => {
     const { id } = await validatedIds(context);
-    const input = speechConnectionInputSchema.parse(await request.json());
+    const input = parseJsonInput(speechConnectionInputSchema, await request.text());
     return getAppRuntime().models.updateSpeech(id, input);
   });
 }

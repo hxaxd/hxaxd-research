@@ -6,7 +6,7 @@
 }
 
 .provider-actions .button {
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   min-height: 36px;
 }
 
@@ -14,12 +14,12 @@
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
 }
 
 .provider-manual {
   margin-top: 18px;
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
 .provider-manual summary {
@@ -40,7 +40,7 @@
 
 .authorization-capabilities {
   color: var(--muted);
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   padding-block: 8px;
 }
 

@@ -69,7 +69,7 @@ export async function saveModelConnection(config: AppConfig, runtime: ModelRunti
   document.providers[connectionId] = {
     ...current, name: input.name || new URL(input.baseUrl).hostname,
     baseUrl: input.baseUrl.replace(/\/+$/, ''), api: input.api,
-    // Pi uses a placeholder key to expose unauthenticated local endpoints in its model picker.
+    // Pi needs a key value to list models even for services that accept anonymous requests.
     apiKey: input.clearKey ? 'local' : input.key?.trim() || savedKey || 'local',
     models: input.models.map(model => {
       const known = knownModel(runtime, model.id, input.api, connectionId);

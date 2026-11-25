@@ -1,4 +1,5 @@
-.selected {
+.file-tree-row.selected,
+.file-open.selected {
   background: var(--soft);
   color: var(--accent);
 }
@@ -10,7 +11,7 @@
   gap: 9px;
   min-width: 0;
   text-align: left;
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   line-height: 1.5;
   padding: 8px 10px;
 }
@@ -27,7 +28,8 @@
   color: var(--muted);
 }
 
-.selected .file-open svg {
+.selected .file-open svg,
+.file-open.selected svg {
   color: var(--accent);
 }
 
@@ -35,13 +37,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px;
-}
-
-.file-open {
-  font-size: 0.857143rem;
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding: 6px var(--materials-gutter);
 }
 
 .file-search {
@@ -49,16 +45,21 @@
   align-items: center;
   gap: 6px;
   min-height: var(--control-size);
-  margin: 0 2px 6px;
+  margin: 0 0 6px;
   padding: 0 4px 0 9px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  background: var(--inset);
+  corner-shape: squircle;
+  background: var(--field);
   color: var(--muted);
+  box-shadow: var(--inset-shadow);
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 
 .file-search:focus-within {
+  background: var(--paper);
   border-color: var(--accent);
+  box-shadow: var(--focus-ring);
 }
 
 .file-search input {
@@ -69,12 +70,14 @@
   outline: none;
   background: transparent;
   color: var(--ink);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
 .file-search input::-webkit-search-cancel-button {
   display: none;
 }
+
+.file-search input::placeholder { color: var(--muted); opacity: 1; }
 
 .file-search .icon-button {
   width: 26px;
@@ -85,7 +88,7 @@
 .empty-small {
   padding: 20px 10px;
   color: var(--muted);
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   line-height: 1.9;
 }
 
@@ -97,18 +100,19 @@
 }
 
 .import-choices .button {
-  min-height: 62px;
+  min-height: 80px;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  border-radius: var(--radius-surface);
+  corner-shape: squircle;
 }
 
-.file-tree-row.selected::before {
-  position: absolute;
-  inset: 8px auto 8px -2px;
-  width: 3px;
-  border-radius: 2px;
-  content: '';
-  background: var(--accent);
+.import-choices .button svg { color: var(--accent); }
+
+.file-tree-row.selected,
+.file-open.selected {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 15%, transparent);
+  font-weight: 600;
 }
 
 .import-paper {
@@ -119,6 +123,7 @@
   padding: 10px 12px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
+  corner-shape: squircle;
   background: var(--inset);
   cursor: pointer;
 }
@@ -140,21 +145,18 @@
 
 .import-summary {
   color: var(--accent);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   margin: 14px 0;
   padding: 9px 11px;
   border-radius: 5px;
   background: var(--soft);
 }
 
-@media (max-width: 1180px) {
-  .file-open {
-    min-height: 44px;
-  }
-}
-
 @media (pointer: coarse) {
   .file-open {
     min-height: 44px;
   }
+
+  .file-search input { font-size: max(1rem, calc(16px / var(--ui-scale, 1))); }
+  .file-search .icon-button { min-width: 44px; height: 44px; }
 }

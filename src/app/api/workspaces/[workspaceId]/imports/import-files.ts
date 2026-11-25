@@ -1,8 +1,8 @@
 import 'server-only';
 import { text as t } from '@/app/i18n/server.mjs';
 
-import { createWriteStream } from 'node:fs';
-import { cp, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { constants, createWriteStream } from 'node:fs';
+import { copyFile, cp, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -12,25 +12,39 @@ import busboy from 'busboy';
 import type { z } from 'zod';
 
 import type { AppConfig } from '@/app/config.mjs';
+import { parseJsonInput } from '@/app/api/handle-request';
 import { ApiError } from '@/shared/http/api-error';
 
 import { folderMarkerFile, importMetadataSchema, type FolderMarker, type ImportResult } from '@/app/files/schema';
 import { isPdfPath, selectMainPdf } from '@/app/files/server/main-pdf';
 import { resolveWorkspacePath, validateRelativePath } from '@/app/files/server/paths';
 
-async function importDestination(root: string, workspaceId: string, target: string, name: string, single: boolean) {
+async function importDestination(root: string, workspaceId: string, target: string, name: string, single: boolean, source: string) {
   const parsed = path.parse(name);
   for (let suffix = 0; ; suffix++) {
     const availableName = suffix === 0 ? name : single
       ? `${parsed.name} (${suffix})${parsed.ext}` : `${name} (${suffix})`;
     const relative = target ? `${target}/${availableName}` : availableName;
     const absolute = await resolveWorkspacePath(root, workspaceId, relative, true);
+    if (target && suffix === 0) await mkdir(path.dirname(absolute), { recursive: true });
     try {
-      await stat(absolute);
+      if (single) await copyFile(source, absolute, constants.COPYFILE_EXCL);
+      else await mkdir(absolute);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { relative, absolute };
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
       throw error;
     }
+    if (!single) {
+      try {
+        for (const entry of await readdir(source)) {
+          await cp(path.join(source, entry), path.join(absolute, entry), { recursive: true, force: false, errorOnExist: true });
+        }
+      } catch (error) {
+        await rm(absolute, { recursive: true, force: true });
+        throw error;
+      }
+    }
+    return relative;
   }
 }
 
@@ -53,11 +67,12 @@ export async function importWorkspaceFiles(
       preservePath: true,
       defParamCharset: 'utf8',
       limits: {
-        fileSize: limits.uploadFileBytes,
+        // Busboy treats a file at the limit as truncated.
+        fileSize: limits.uploadFileBytes + 1,
         files: limits.uploadFiles,
         fields: 1,
         fieldSize: 4096,
-        // Busboy emits partsLimit at equality. Allow the files and one metadata field.
+        // Busboy rejects a request that reaches the part limit.
         parts: limits.uploadFiles + 2,
       },
     });
@@ -90,9 +105,9 @@ export async function importWorkspaceFiles(
       parser.on('partsLimit', () => parser.destroy(new ApiError(413, 'too_large', t('errors.importParts'))));
       parser.on('field', (name, value, info) => {
         try {
-          if (name !== 'metadata' || info.valueTruncated || metadata)
+          if (name !== 'metadata' || info.valueTruncated)
             throw new ApiError(400, 'invalid_input', t('errors.importInput'));
-          metadata = importMetadataSchema.parse(JSON.parse(value));
+          metadata = parseJsonInput(importMetadataSchema, value);
           validateRelativePath(metadata.target);
           if (metadata.folderName && validateRelativePath(metadata.folderName, false).includes('/'))
             throw new ApiError(400, 'invalid_input', t('errors.folderName'));
@@ -145,21 +160,17 @@ export async function importWorkspaceFiles(
     const single = !metadata.paper && files.length === 1 && !metadata.folderName && !files[0].includes('/');
     const topName = single ? files[0]
       : metadata.folderName || (main && files.length === 1 ? path.parse(main).name : t('files.materials'));
-    const destination = await importDestination(config.workspaceDir, workspaceId, metadata.target, topName, single);
     if (main && !files.includes(folderMarkerFile)) {
       const marker: FolderMarker = { type: 'paper', title: path.parse(main).name, main };
       await writeFile(path.join(stage, folderMarkerFile), `${JSON.stringify(marker, null, 2)}\n`, { flag: 'wx' });
     }
-    await cp(single ? path.join(stage, files[0]) : stage, destination.absolute, {
-      recursive: true,
-      force: false,
-      errorOnExist: true,
-    });
+    const destination = await importDestination(config.workspaceDir, workspaceId, metadata.target, topName, single,
+      single ? path.join(stage, files[0]) : stage);
     return {
-      path: destination.relative,
+      path: destination,
       files: files.length,
       bytes: totalBytes,
-      ...(main ? { main: `${destination.relative}/${main}` } : {}),
+      ...(main ? { main: `${destination}/${main}` } : {}),
     };
   } finally {
     request.signal.removeEventListener('abort', aborted);

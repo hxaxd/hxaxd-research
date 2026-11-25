@@ -4,7 +4,7 @@
 }
 
 .assistant-settings h3 {
-  font-size: 1.071429rem;
+  font-size: var(--type-section);
   font-weight: 600;
 }
 
@@ -19,8 +19,9 @@
   padding: 12px;
   resize: vertical;
   border: 1px solid var(--control-line);
-  border-radius: 8px;
-  background: var(--control);
+  border-radius: var(--radius-control);
+  corner-shape: squircle;
+  background: var(--field-surface);
   color: var(--ink);
 }
 

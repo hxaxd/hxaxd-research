@@ -3,6 +3,7 @@
   place-items: center;
   flex: 1;
   padding: 24px;
+  background: var(--reader);
   overflow: auto;
 }
 
@@ -26,16 +27,18 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 12px;
+  border-block-end: 1px solid var(--pane-divider);
+  background: var(--paper);
 }
 
 .image-reference-toolbar button {
   min-height: 44px;
 }
 
-.image-reference-toolbar > span {
+.image-reference-toolbar > span:not(.error-message) {
   margin-right: auto;
   color: var(--muted);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
 .image-selection-surface {

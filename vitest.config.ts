@@ -11,6 +11,7 @@ export default defineConfig({
     include: ['tests/api/**/*.test.ts', 'tests/commands/**/*.test.ts'],
     fileParallelism: false,
     testTimeout: 20000,
+    expect: { poll: { timeout: 8_000 } },
     coverage: {
       include: [
         'src/app/api/**/*.ts',

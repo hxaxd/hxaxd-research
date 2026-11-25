@@ -34,6 +34,7 @@ import {
   authorizationCallbackSchema,
   authorizationRequestSchema,
   authorizationSchema,
+  deepseekKeySchema,
   modelCatalogSchema,
   providerSettingsSchema,
   modelConnectionInputSchema,
@@ -51,7 +52,9 @@ import {
   speechRealtimeSchema,
   speechTestResultSchema,
   speechTranscriptSchema,
+  speechSynthesisSchema,
 } from '@/app/speech/schema';
+import { synthesisSelectionSchema } from '@/app/speech/providers';
 import {
   createWorkspaceSchema,
   workspaceSchema,
@@ -74,6 +77,8 @@ export function generateOpenapi() {
     query?: z.ZodObject;
     status?: number;
   }[] = [
+    { method: 'put', path: '/api/model-providers/deepseek/key', body: deepseekKeySchema, response: providerSettingsSchema },
+    { method: 'patch', path: '/api/speech/synthesis', body: synthesisSelectionSchema, response: speechSettingsSchema },
     { method: 'post', path: '/api/model-providers/connections', body: modelConnectionInputSchema, response: providerSettingsSchema },
     { method: 'patch', path: '/api/model-providers/connections/{id}', body: modelConnectionInputSchema, response: providerSettingsSchema },
     { method: 'delete', path: '/api/model-providers/connections/{id}', response: providerSettingsSchema },
@@ -266,6 +271,14 @@ export function generateOpenapi() {
   });
   registry.register('ReaderRequest', readerRequestSchema.clone());
   registry.registerPath({
+    method: 'post', path: '/api/speech/synthesis',
+    request: { body: { content: { 'application/json': { schema: speechSynthesisSchema } } } },
+    responses: {
+      200: { description: 'Synthesized speech', content: { 'audio/wav': { schema: z.string().openapi({ format: 'binary' }) } } },
+      default: { description: 'Error', content: { 'application/json': { schema: apiErrorSchema } } },
+    },
+  });
+  registry.registerPath({
     method: 'post',
     path: '/api/speech/transcriptions',
     request: {
@@ -369,7 +382,7 @@ export function generateOpenapi() {
     },
     responses: {
       200: {
-        description: 'SSE data frames contain ConversationEvent',
+        description: 'On connection, SSE sends a full snapshot. Each update replaces the messages after the first keep entries of revision from and supplies the current metadata.',
         content: { 'text/event-stream': { schema: z.string() } },
       },
     },

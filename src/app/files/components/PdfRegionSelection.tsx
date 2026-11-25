@@ -137,11 +137,11 @@ export function PdfRegionSelection({ getPage, scroll, onCapture, onClose }: {
         )}
       </div>
       <div className="pdf-selection-actions" role="group" aria-label={t('files.regionActions')}>
-        <span role="status">{error || (busy ? t('files.capturing') : selection && hasArea(selection) ? t('files.pageNumber', {value0: selection.page}) : t('files.regionHint'))}</span>
+        <span role={error ? 'alert' : 'status'} className={error ? 'error-message' : undefined}>{error || (busy ? t('files.capturing') : selection && hasArea(selection) ? t('files.pageNumber', {value0: selection.page}) : t('files.regionHint'))}</span>
         <div>
           {selection && <button className="button secondary" disabled={busy} onClick={() => setSelection(null)}><RotateCcw size={16} aria-hidden="true" />{t('files.reselect')}</button>}
           <button className="button secondary" autoFocus disabled={busy} onClick={onClose}><X size={16} aria-hidden="true" />{t('common.cancel')}</button>
-          <button className="button" disabled={busy || !selection || !hasArea(selection)} onClick={() => void capture()}><Check size={16} aria-hidden="true" />{t('files.attach')}</button>
+          <button className="button primary" disabled={busy || !selection || !hasArea(selection)} onClick={() => void capture()}><Check size={16} aria-hidden="true" />{t('files.attach')}</button>
         </div>
       </div>
     </>

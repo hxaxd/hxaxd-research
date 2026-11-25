@@ -136,6 +136,10 @@ npm start -- --hostname 127.0.0.1 --port 8642
 
 首次运行测试前，执行 `npm run translation:setup` 安装翻译测试所需的 Python 环境。之后用 `npm test` 运行接口和命令测试，或用 `npm run test:node` 单独运行 TypeScript 测试。
 
+`npm run test:coverage` 统计测试进程执行的代码。独立工作台服务、命令行子进程和浏览器内执行的代码不计入这份报告。
+
+首次执行 `npx playwright-core install chromium` 安装浏览器，然后用 `npm run test:browser` 验证桌面和触屏布局、阅读引用、主题与对话滚动。测试自动创建临时工作区并使用本地模拟模型。仅验证布局时可运行 `npm run test:layout`，也可通过 `npm run test:layout -- "<已有对话的工作区网址>"` 指定工作区。
+
 欢迎分享你的科研使用场景、提交体验反馈或贡献代码。问题与建议请提交到 [Issues](https://github.com/hxaxd/hxaxd-research/issues)。
 
 <p align="center">

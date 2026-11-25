@@ -55,7 +55,7 @@ export function ImagePreview({ url, path, onCapture }: {
   }
   return <div className="image-reader">
     <div className="image-reference-toolbar">
-      {error && <span role="alert">{error}</span>}
+      {error && <span className="error-message" role="alert">{error}</span>}
       <button className="button secondary" disabled={busy} onClick={() => { setSelecting(!selecting); setFrom(null); setTo(null); }}>
         <Scan size={16} aria-hidden="true" />{selecting ? t('files.cancelRegion') : t('files.selectRegion')}</button>
       <button className="button secondary" disabled={busy} onClick={() => void capture()}><Quote size={16} aria-hidden="true" />{t('files.quoteImage')}</button>
@@ -80,7 +80,7 @@ export function ImagePreview({ url, path, onCapture }: {
     {selecting && <div className="image-reference-toolbar" role="group" aria-label={t('files.imageActions')}>
       <span>{t('files.regionHint')}</span>
       <button className="button secondary" disabled={busy} onClick={() => setSelecting(false)}><X size={16} />{t('common.cancel')}</button>
-      <button className="button" disabled={busy || !box || box.width < 0.01 || box.height < 0.01} onClick={() => void capture(box!)}><Check size={16} />{t('files.attach')}</button>
+      <button className="button primary" disabled={busy || !box || box.width < 0.01 || box.height < 0.01} onClick={() => void capture(box!)}><Check size={16} />{t('files.attach')}</button>
     </div>}
   </div>;
 }

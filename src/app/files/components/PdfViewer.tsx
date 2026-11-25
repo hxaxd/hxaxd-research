@@ -91,9 +91,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
     setPage(pageNumber);
     try {
       localStorage.setItem(pageKey, String(pageNumber));
-    } catch {
-      // Navigation still works when browser storage is unavailable.
-    }
+    } catch {}
     onPageChange(pageNumber, request);
   });
   const colorMode = colors === 'light' || colors === 'dark' ? colors : 'appearance';
@@ -151,9 +149,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
           try {
             const saved = Number(localStorage.getItem(pageKey));
             if (Number.isSafeInteger(saved) && saved > 0) savedPage = saved;
-          } catch {
-            // Start on the first page when browser storage is unavailable.
-          }
+          } catch {}
         }
         const savedMode = localStorage.getItem('research-pdf-mode') ?? 'continuous';
         setMode(savedMode);
@@ -171,7 +167,6 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
         setScale(presetValue || String(Math.round(scale * 100)));
       });
       eventBus.on('pagerendered', ({ error }: { error?: Error }) => {
-        // Cancelled renders (scroll, resize, document switch) are not failures.
         if (error && !/RenderingCancelled|cancelled|Transport destroyed|pdfPage is not loaded/i.test(error.message))
           setError(error.message);
       });
@@ -202,8 +197,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
         viewer.currentPageNumber = next;
         if (!down) container.scrollTop = container.scrollHeight;
       }, { passive: false, signal: controller.signal });
-      // Prefetch would pull every page of a scan on open, and its pending loop reads
-      // page views that teardown has already removed.
+      // PDF.js can request pages from a closed viewer.
       task = library.getDocument({ url, cMapUrl: '/pdf-assets/cmaps/', cMapPacked: true, disableAutoFetch: true,
         standardFontDataUrl: '/pdf-assets/standard_fonts/', wasmUrl: '/pdf-assets/wasm/' });
       const pdf = await task.promise;
@@ -222,21 +216,19 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
       const current = engine.current;
       engine.current = null;
       try {
-        // Stop the render queue first, then detach the document, so page views are never
-        // asked to draw after their page proxy is gone.
+        // A pending render still needs its PDF page.
         current?.viewer.cleanup();
         current?.links.setDocument(null);
         current?.viewer.setDocument(null!);
       } catch {
-        // The viewer may already be torn down by its own abort signal.
+        // Aborting can also dispose of the viewer.
       }
-      // Page DOM outlives the viewer object, so clear it before the next document attaches.
+      // Disposing of the viewer leaves its page elements in place.
       pageHost.replaceChildren();
       const loading = task;
       if (!loading) return;
       void (async () => {
-        // Page requests issued while the viewer closed still need the transport.
-        // Destroying it earlier rejects them and logs "Transport destroyed".
+        // Pending page requests still need the PDF connection.
         await Promise.race([
           loading.promise.catch(() => undefined),
           new Promise(resolve => setTimeout(resolve, 1500)),
@@ -244,9 +236,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
         await new Promise(resolve => setTimeout(resolve, 400));
         try {
           await loading.destroy();
-        } catch {
-          // A destroyed transport is the expected outcome of closing a document.
-        }
+        } catch {}
       })();
     };
   }, [url, pageKey]);

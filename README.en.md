@@ -136,6 +136,10 @@ The default listening address is `127.0.0.1`, on port `8642`. Open **<http://127
 
 Run `npm run translation:setup` once to install the Python environment for translation tests. Use `npm test` to run the API and command suites or `npm run test:node` to run just the TypeScript tests.
 
+`npm run test:coverage` measures code executed in the test process. The report excludes code executed by the separate workbench server, command-line subprocesses, and the browser.
+
+Install Chromium once with `npx playwright-core install chromium`. Run `npm run test:browser` to check desktop and touch layouts, reading selections, themes, and conversation scrolling. The suite creates a temporary workspace and uses a local model fixture. To check layout alone, use `npm run test:layout` or supply an existing workspace with `npm run test:layout -- "<workspace URL with an existing conversation>"`.
+
 Share your research workflows, report usability issues, or contribute code. Please submit questions and suggestions through [Issues](https://github.com/hxaxd/hxaxd-research/issues).
 
 <p align="center">

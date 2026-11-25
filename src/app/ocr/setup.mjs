@@ -63,7 +63,7 @@ const environment = [
 ];
 runLinux(distro, 'env', [...environment, linuxPath(uv), 'python', 'install', '3.12.10']);
 const interpreter = runLinux(distro, 'env', [...environment, linuxPath(uv), 'python', 'find', '--managed-python', '3.12.10'], true);
-// WSL's Windows-mounted drive can deny the cache rename after extracting the GPU wheel.
+// WSL can fail to rename the package cache on a Windows drive.
 const syncOptions = process.platform === 'win32' ? ['--no-cache'] : [];
 runLinux(distro, 'env', [...environment, linuxPath(uv), 'sync', ...syncOptions, '--project', linuxPath(path.join(projectRoot, 'src/app/ocr')),
   '--locked', '--python', interpreter, '--extra', values.device === 'cpu' ? 'cpu' : 'gpu']);

@@ -8,11 +8,6 @@ import { useTranslations } from 'use-intl';
 
 import { FileRow, FileTree, FileTreeFolder, useFileList } from './FileTree';
 
-/**
- * One tree for the whole workspace. The workspace root is not a node; its
- * children are the first level. "Papers only" and search flatten the tree into
- * matching entries, and paper folders stay expandable in every mode.
- */
 export function FileBrowser({ workspaceId, papersOnly, revision, activePath, onOpenFile, onChanged }: {
   workspaceId: string;
   papersOnly: boolean;
@@ -31,7 +26,8 @@ export function FileBrowser({ workspaceId, papersOnly, revision, activePath, onO
   const flat = papersOnly || !!search;
   const params: Record<string, string> = papersOnly ? { view: 'papers' } : {};
   if (search) params.q = search;
-  const { files, error } = useFileList(workspaceId, params, revision, flat);
+  const searching = query.trim() !== search;
+  const { files, error } = useFileList(workspaceId, params, revision, flat && !searching);
   const tree = { workspaceId, revision, activePath, onOpenFile, onChanged };
   return (
     <section className="file-browser">
@@ -43,8 +39,8 @@ export function FileBrowser({ workspaceId, papersOnly, revision, activePath, onO
         {query && <button className="icon-button" aria-label={t('files.clearSearch')} title={t('files.clearSearch')}
           onClick={() => setQuery('')}><X size={13} /></button>}
       </label>
-      {!flat && <FileTree {...tree} directory="" />}
-      {flat && <>
+      {!flat && !searching && <FileTree {...tree} directory="" />}
+      {(flat || searching) && <>
         {error && <p role="alert" className="error-message">{error}</p>}
         {!error && files === null && <p className="empty-small" role="status">{t('common.loading')}</p>}
         {!error && files?.length === 0 && <p className="empty-small">{t(search ? 'files.noMatches' : 'files.noPapers')}</p>}

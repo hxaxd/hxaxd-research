@@ -5,32 +5,26 @@ import type { SpeechSettings } from './schema';
 export type ActiveSpeech = {
   id: string;
   name: string;
-  protocol: 'realtime' | 'file';
-  model: string;
-};
+} & ({ protocol: 'realtime' } | { protocol: 'file'; audioFormat: 'media' } | { protocol: 'file'; audioFormat: 'wav'; maxSeconds: number });
 
 export function activeSpeech(settings: SpeechSettings | null, t: ReturnType<typeof useTranslations>): ActiveSpeech | null {
   if (!settings?.activeId) return null;
+  const registered = settings.registeredInputs.find(input => input.id === settings.activeId);
+  if (registered) return registered;
   if (settings.activeId === 'chatgpt')
     return settings.chatgpt.connected
       ? {
           id: 'chatgpt',
           name: t('models.chatgptAuth'),
           protocol: 'realtime',
-          model: settings.chatgpt.model,
         }
       : null;
   const connection = settings.connections.find(
     (item) => item.id === settings.activeId,
   );
-  return connection
-    ? {
-        id: connection.id,
-        name: connection.name,
-        protocol: connection.protocol,
-        model: connection.model,
-      }
-    : null;
+  if (!connection) return null;
+  const { id, name, protocol } = connection;
+  return protocol === 'file' ? { id, name, protocol, audioFormat: 'media' } : { id, name, protocol };
 }
 
 export function speechUnavailable(settings: SpeechSettings | null, t: ReturnType<typeof useTranslations>) {

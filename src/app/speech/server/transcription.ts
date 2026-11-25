@@ -6,55 +6,25 @@ import type { AppConfig } from '@/app/config.mjs';
 
 import { ApiError } from '@/shared/http/api-error';
 
-import type { SpeechTarget } from '@/app/models/server/speech-connections';
+import type { FileSpeechTarget, RealtimeSpeechTarget, SpeechTarget } from '@/app/models/server/speech-connections';
 import type { SpeechRealtimeSession } from '../schema';
+import { monoPcmWav, pcmBytesPerSample, pcmSampleRate } from '../wav';
+import { requestSpeech } from './upstream';
 
 const secretSchema = z.object({ value: z.string().min(1) });
 const transcriptSchema = z.object({ text: z.string() });
 
-function transcriptionSession(model: string) {
+function transcriptionSession(model: string): SpeechRealtimeSession['session'] {
   return {
     type: 'transcription' as const,
     audio: {
       input: {
-        format: { type: 'audio/pcm' as const, rate: 24000 as const },
+        format: { type: 'audio/pcm' as const, rate: pcmSampleRate },
         transcription: { model },
         turn_detection: null,
       },
     },
   };
-}
-
-function failure(status: number) {
-  if (status === 401 || status === 403)
-    return new ApiError(502, 'speech_auth_failed', t('errors.speechAuth', {value0: status}));
-  if (status === 404)
-    return new ApiError(502, 'speech_endpoint_missing', t('errors.speechEndpoint'));
-  if (status === 429)
-    return new ApiError(502, 'speech_limited', t('errors.speechLimit'));
-  if (status >= 500)
-    return new ApiError(502, 'speech_unavailable', t('errors.speechUnavailable', {value0: status}));
-  return new ApiError(502, 'speech_request_failed', t('errors.speechStatus', {value0: status}));
-}
-
-function transportFailure(error: unknown, signal: AbortSignal): never {
-  if (signal.aborted) throw new ApiError(408, 'request_cancelled', t('common.cancelled'));
-  if (error instanceof Error && error.name === 'TimeoutError')
-    throw new ApiError(504, 'speech_timeout', t('errors.speechTimeout'));
-  throw new ApiError(502, 'speech_unreachable', t('errors.speechNetwork'));
-}
-
-async function send(url: string, init: RequestInit, timeout: number, outer: AbortSignal) {
-  const signal = AbortSignal.any([outer, AbortSignal.timeout(timeout)]);
-  try {
-    return await fetch(url, { ...init, signal });
-  } catch (error) {
-    transportFailure(error, outer);
-  }
-}
-
-function authorization(key: string | undefined): Record<string, string> {
-  return key ? { Authorization: `Bearer ${key}` } : {};
 }
 
 async function readJson<T>(response: Response, schema: z.ZodType<T>) {
@@ -71,30 +41,29 @@ async function readJson<T>(response: Response, schema: z.ZodType<T>) {
 }
 
 async function mintSecret(
-  target: SpeechTarget,
+  target: RealtimeSpeechTarget,
   signal: AbortSignal,
   timeoutMs: number,
 ) {
   const baseUrl = target.kind === 'chatgpt' ? 'https://api.openai.com/v1' : target.baseUrl;
   const key = target.kind === 'chatgpt' ? target.token : target.key;
-  const response = await send(
+  const response = await requestSpeech(
     `${baseUrl}/realtime/client_secrets`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authorization(key) },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         expires_after: { anchor: 'created_at', seconds: 120 },
         session: transcriptionSession(target.model),
       }),
     },
-    timeoutMs,
+    key, timeoutMs,
     signal,
   );
-  if (!response.ok) throw failure(response.status);
   return (await readJson(response, secretSchema)).value;
 }
 
-export async function realtimeSession(target: SpeechTarget, signal: AbortSignal, timeouts: AppConfig['timeouts']): Promise<SpeechRealtimeSession> {
+export async function realtimeSession(target: RealtimeSpeechTarget, signal: AbortSignal, timeouts: AppConfig['timeouts']): Promise<SpeechRealtimeSession> {
   const key = await mintSecret(target, signal, timeouts.speechSecretMs);
   const baseUrl = target.kind === 'chatgpt' ? 'https://api.openai.com/v1' : target.baseUrl;
   const url = new URL(`${baseUrl}/realtime`);
@@ -104,49 +73,37 @@ export async function realtimeSession(target: SpeechTarget, signal: AbortSignal,
 }
 
 export async function fileTranscript(
-  target: SpeechTarget,
+  target: FileSpeechTarget,
   audio: Blob,
   filename: string,
   signal: AbortSignal,
   timeouts: AppConfig['timeouts'],
 ) {
-  if (target.kind === 'chatgpt')
-    throw new ApiError(409, 'speech_protocol_unsupported', t('errors.chatgptSpeechProtocol'));
+  if (target.kind === 'registered' && audio.size > target.provider.transcription.maxBytes)
+    throw new ApiError(413, 'speech_audio_too_large', t('errors.speechAudioSize', {
+      name: target.provider.name, size: target.provider.transcription.maxBytes / (1024 * 1024),
+    }));
   const form = new FormData();
-  form.set('model', target.model);
+  if (target.kind === 'custom') form.set('model', target.model);
   form.set('file', audio, filename);
-  const response = await send(
-    `${target.baseUrl}/audio/transcriptions`,
-    { method: 'POST', headers: authorization(target.key), body: form },
+  const url = target.kind === 'registered' ? new URL(target.provider.transcription.path, target.provider.origin).href : `${target.baseUrl}/audio/transcriptions`;
+  const response = await requestSpeech(
+    url,
+    { method: 'POST', body: form, redirect: target.kind === 'registered' ? 'error' : undefined },
+    target.key,
     timeouts.speechTranscriptionMs,
     signal,
   );
-  if (!response.ok) throw failure(response.status);
   return (await readJson(response, transcriptSchema)).text;
 }
 
 function silentWav() {
   const rate = 16000;
-  const samples = rate;
-  const buffer = Buffer.alloc(44 + samples * 2);
-  buffer.write('RIFF', 0);
-  buffer.writeUInt32LE(36 + samples * 2, 4);
-  buffer.write('WAVE', 8);
-  buffer.write('fmt ', 12);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20);
-  buffer.writeUInt16LE(1, 22);
-  buffer.writeUInt32LE(rate, 24);
-  buffer.writeUInt32LE(rate * 2, 28);
-  buffer.writeUInt16LE(2, 32);
-  buffer.writeUInt16LE(16, 34);
-  buffer.write('data', 36);
-  buffer.writeUInt32LE(samples * 2, 40);
-  return new Blob([buffer], { type: 'audio/wav' });
+  return monoPcmWav([new ArrayBuffer(rate * pcmBytesPerSample)], rate);
 }
 
 export async function testTarget(target: SpeechTarget, signal: AbortSignal, timeouts: AppConfig['timeouts']) {
-  if (target.kind === 'chatgpt' || target.protocol === 'realtime') {
+  if (target.protocol === 'realtime') {
     await mintSecret(target, signal, timeouts.speechProbeMs);
     return t('speech.realtimeAvailable');
   }

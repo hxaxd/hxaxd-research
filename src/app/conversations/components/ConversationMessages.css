@@ -5,15 +5,28 @@
   min-height: 0;
 }
 
+.conversation-history::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 13px;
+  background: linear-gradient(var(--conversation-surface), transparent);
+  pointer-events: none;
+}
+
 .conversation-messages {
-  display: flex;
   flex: 1;
-  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 8px 18px 18px;
-  gap: 18px;
+  padding: 14px var(--conversation-gutter) 16px;
+}
+
+.conversation-message-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  gap: 20px;
 }
 
 .chat-message {
@@ -21,25 +34,23 @@
   font-size: 1rem;
 }
 
-.conversation-messages > .chat-message.user {
+.conversation-message-list > .chat-message.user {
   align-self: flex-end;
   width: fit-content;
   max-width: min(88%, 720px);
   margin-inline: auto 0;
-  border-radius: 14px 14px 4px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: var(--radius-surface) var(--radius-surface) 5px var(--radius-surface);
+  corner-shape: squircle;
   padding: 10px 14px;
   background: var(--user-message);
-}
-
-.chat-message {
-  animation: fade-in var(--duration-base) var(--ease-out);
 }
 
 .run-status {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   color: var(--accent);
 }
 
@@ -47,11 +58,11 @@
   padding-top: 10px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
-.conversation-messages > .chat-message,
-.conversation-messages > .tool-message {
+.conversation-message-list > .chat-message,
+.conversation-message-list > .tool-message {
   width: 100%;
   max-width: 720px;
   margin-inline: auto;
@@ -60,12 +71,6 @@
 .conversation-messages,
 .chat-message {
   min-width: 0;
-}
-
-@container (max-width: 350px) {
-  .conversation-messages {
-    padding-inline: 13px;
-  }
 }
 
 .message-quotes {
@@ -87,11 +92,32 @@
   gap: 4px 12px;
   margin-top: 6px;
   color: var(--muted);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
 .message-delivery-actions {
   display: flex;
   gap: 4px;
   margin-inline-start: auto;
+}
+
+.message-playback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.message-playback audio {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: min(320px, 100%);
+}
+
+.chat-message.assistant .markdown {
+  font-family: var(--font-reading);
+}
+
+.desktop-workbench .chat-message .markdown {
+  line-height: 1.75;
 }

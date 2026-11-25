@@ -39,7 +39,6 @@ function text(value: unknown) {
   return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
 }
 
-/** One line describing what the call acted on, such as a path, page range, query or command. */
 function useArgumentSummary(message: ChatMessage) {
   const t = useTranslations();
   const args = message.args ?? {};

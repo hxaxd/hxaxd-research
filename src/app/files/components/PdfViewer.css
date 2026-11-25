@@ -59,7 +59,7 @@
 .pdf-submenu-trigger > span {
   margin-inline-start: auto;
   color: var(--muted);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
 .pdf-menu .menu-item[data-disabled] {
@@ -94,13 +94,19 @@
   appearance: none;
 }
 
-.pdf-navigation input:hover,
+@media (hover: hover) and (pointer: fine) {
+  .pdf-navigation input:hover {
+    background: var(--hover);
+  }
+}
+
 .pdf-navigation input:focus {
   background: var(--hover);
 }
 
 .pdf-stage {
   position: relative;
+  background: var(--reader);
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -132,12 +138,13 @@
 .pdfViewer .page {
   border: 0;
   border-radius: 2px;
-  box-shadow: 0 2px 12px #00000012;
+  box-shadow: 0 0 0 1px var(--pane-divider), var(--shadow);
   background: #fff;
 }
 
 .pdf-inverted .pdfViewer .page {
-  filter: var(--pdf-dark-filter);
+  box-shadow: none;
+  filter: var(--pdf-dark-filter) drop-shadow(0 1px 3px #0003);
 }
 
 .pdf-controls[inert] {
@@ -183,15 +190,16 @@
   align-items: center;
   gap: 8px;
   padding: 12px;
-  background: var(--raised);
+  background: var(--floating-surface);
   color: var(--ink);
   border: 1px solid var(--control-line);
-  border-radius: 14px;
+  border-radius: var(--radius-surface);
+  corner-shape: squircle;
   box-shadow: var(--floating-shadow);
 }
 
 .pdf-selection-actions > span {
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -231,10 +239,12 @@
   width: min(280px, 85%);
   overflow: auto;
   padding: 8px;
-  background: var(--raised);
+  background: var(--floating-surface);
   border-right: 1px solid var(--control-line);
   border-radius: 0 10px 10px 0;
   box-shadow: var(--floating-shadow);
+  transform-origin: left top;
+  animation: surface-in var(--duration-fast) var(--ease-out);
 }
 
 .pdf-outline-heading {
@@ -242,7 +252,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 4px 8px 10px;
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
 .pdf-outline ul {
@@ -261,13 +271,15 @@
   padding: 8px 10px;
   text-align: left;
   border-radius: 6px;
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.pdf-outline button:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .pdf-outline button:hover {
+    background: var(--hover);
+  }
 }
 
 .pdf-outline summary {
@@ -288,7 +300,7 @@
 
 .pdf-outline p {
   color: var(--muted);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   padding: 12px;
 }
 
@@ -300,7 +312,7 @@
   align-items: center;
   justify-content: center;
   gap: 16px;
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   color: var(--muted);
 }
 
@@ -314,7 +326,7 @@
   }
 }
 
-@media (max-width: 1180px) {
+@container (max-width: 620px) {
   .pdf-scroll {
     padding: 14px 22px 24px;
   }

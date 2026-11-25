@@ -6,12 +6,15 @@ import './ConversationMessages.css';
 
 import { useTranslations } from 'use-intl';
 
-import { MessageCircle } from 'lucide-react';
-import { memo, useEffect, useRef, useState } from 'react';
+import { Volume2, X } from 'lucide-react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Markdown } from '@/shared/ui/Markdown';
 import type { ReadingContext } from '@/app/files/schema';
 import { resolveWorkspaceLink } from '@/app/files/workspace-link';
+import { useSpeechSettings } from '@/app/models/use-speech-settings';
+import { fitsSpeechLimit } from '@/app/speech/providers';
+import { apiErrorSchema } from '@/shared/http/api-error';
 
 import type { AssistantQuote, ChatMessage, ConversationSnapshot, SendMessage } from '../schema';
 import type { Delivery } from './use-message-delivery';
@@ -29,6 +32,10 @@ const deliveryLabels = {
   failed: 'conversations.sendFailed',
 } as const;
 
+type Playback = { id: string } & (
+  { status: 'loading' } | { status: 'ready'; url: string } | { status: 'failed'; message: string; retryText?: string }
+);
+
 export const ConversationMessages = memo(function ConversationMessages({
   snapshot, outgoing, workspaceId, onStopDelivery, onRetryDelivery, onDismissDelivery, onOpenDocument, onQuote, url,
 }: {
@@ -43,11 +50,25 @@ export const ConversationMessages = memo(function ConversationMessages({
   url: string;
 }) {
   const t = useTranslations();
-  const end = useRef<HTMLDivElement>(null);
   const history = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  // Growing content can move the bottom without a user scroll.
+  const followedTop = useRef(0);
   const [selection, setSelection] = useState<AssistantQuote | null>(null);
   const [dismissedRun, setDismissedRun] = useState<string | null>(null);
+  const { settings: speech } = useSpeechSettings();
+  const synthesis = speech?.synthesisProviders.find(provider => provider.providerId === speech.synthesisId);
+  const [playback, setPlayback] = useState<Playback | null>(null);
+  const playbackResources = useRef<{ request: AbortController; url?: string } | null>(null);
+  const releasePlayback = useCallback(() => {
+    const resources = playbackResources.current;
+    if (!resources) return;
+    resources.request.abort();
+    if (resources.url) URL.revokeObjectURL(resources.url);
+    playbackResources.current = null;
+  }, []);
+  useEffect(() => releasePlayback, [releasePlayback]);
   const messages = snapshot?.messages ?? [];
   const pending = outgoing?.filter(({ input }) =>
     !messages.some(message => message.id === input.id) && !snapshot?.queue.some(message => message.id === input.id)) ?? [];
@@ -75,9 +96,27 @@ export const ConversationMessages = memo(function ConversationMessages({
   const running = status === 'accepted' || status === 'running';
   const last = messages.at(-1);
   const streamingId = running && last?.role === 'assistant' ? last.id : null;
-  useEffect(() => {
-    if (following.current) end.current?.scrollIntoView({ block: 'end' });
-  }, [snapshot?.revision, outgoing]);
+  const components = useMemo<NonNullable<Parameters<typeof Markdown>[0]['components']>>(() => ({
+    a: ({ href, children }) => {
+      const target = href ? resolveWorkspaceLink(href, workspaceId, window.location.origin) : null;
+      return <a href={href} title={target?.path} target={target ? undefined : '_blank'}
+        rel={target ? undefined : 'noopener noreferrer'}
+        onClick={target ? event => { event.preventDefault(); onOpenDocument(target); } : undefined}>{children}</a>;
+    },
+  }), [workspaceId, onOpenDocument]);
+  useLayoutEffect(() => {
+    const list = history.current!;
+    const follow = () => {
+      if (!following.current) return;
+      list.scrollTop = list.scrollHeight;
+      followedTop.current = list.scrollTop;
+    };
+    const observer = new ResizeObserver(follow);
+    observer.observe(list);
+    observer.observe(content.current!);
+    follow();
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     function updateSelection() {
       const selected = document.getSelection();
@@ -104,30 +143,67 @@ export const ConversationMessages = memo(function ConversationMessages({
     reply.scrollIntoView({ block: 'center' });
   }
 
+  async function readAloud(id: string, text: string) {
+    releasePlayback();
+    if (!synthesis) return;
+    if (!fitsSpeechLimit(text, synthesis.textLimit)) {
+      setPlayback({ id, status: 'failed', message: t('speech.selectShorter') });
+      return;
+    }
+    const request = new AbortController();
+    const resources: NonNullable<typeof playbackResources.current> = { request };
+    playbackResources.current = resources;
+    setPlayback({ id, status: 'loading' });
+    try {
+      const response = await fetch('/api/speech/synthesis', {
+        method: 'POST', signal: request.signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok) {
+        const error = apiErrorSchema.safeParse(await response.json().catch(() => null));
+        request.signal.throwIfAborted();
+        setPlayback({ id, status: 'failed', message: error.success ? error.data.error.message : t('errors.speechResponse'),
+          retryText: response.status >= 500 || [408, 429].includes(response.status) ? text : undefined });
+        return;
+      }
+      const audio = await response.blob();
+      request.signal.throwIfAborted();
+      resources.url = URL.createObjectURL(audio);
+      setPlayback({ id, status: 'ready', url: resources.url });
+    } catch (error) {
+      if (!request.signal.aborted) setPlayback({ id, status: 'failed', message: (error as Error).message, retryText: text });
+    }
+  }
+
   return <>
     <div
       className="conversation-messages"
       ref={history}
       onScroll={(event) => {
         const el = event.currentTarget;
-        following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+        if (el.scrollHeight - el.scrollTop - el.clientHeight <= 1) {
+          following.current = true;
+          followedTop.current = el.scrollTop;
+        } else if (el.scrollTop < followedTop.current - 1) {
+          following.current = false;
+        }
       }}
     >
+      <div ref={content} className="conversation-message-list">
       {!blocks.length && (
-        <div className="chat-empty">
-          <MessageCircle size={26} strokeWidth={1.3} />
-          <h3>{t('conversations.empty')}</h3>
-        </div>
+        <p className="chat-empty">{t('conversations.empty')}</p>
       )}
       {blocks.map((message) => {
-        const delivery = Array.isArray(message) ? undefined : deliveries.get(message.id);
+        if (Array.isArray(message)) return <ToolExecutionGroup key={message[0].id} messages={message} />;
+        if (message.question) return <QuestionMessage key={message.id} question={message.question} url={url} />;
+        const delivery = deliveries.get(message.id);
         const deliveryError = delivery?.error ??
           (delivery?.status === 'failed' && delivery.input.id === snapshot?.run?.id ? snapshot.error : null);
-        return Array.isArray(message) ? (
-            <ToolExecutionGroup key={message[0].id} messages={message} />
-          ) : message.question ? (
-            <QuestionMessage key={message.id} question={message.question} url={url} />
-          ) : (
+        const audio = playback?.id === message.id ? playback : null;
+        const canCloseAudio = audio?.status === 'loading' || audio?.status === 'ready' || (audio?.status === 'failed' && !audio.retryText);
+        const audioAction = t(canCloseAudio ? 'speech.closePlayback' : audio?.status === 'failed' ? 'speech.retryPlayback' : 'speech.readAloud');
+        const replyId = message.role === 'assistant' && !message.id.startsWith('live:') ? message.id : undefined;
+        return (
             <article className={`chat-message ${message.role}`} key={message.id}
               aria-label={message.role === 'user' ? t('conversations.you') : t('conversations.assistant')}>
               {!!message.images?.length && <div className="message-images">{message.images.map((image, index) => (
@@ -143,29 +219,27 @@ export const ConversationMessages = memo(function ConversationMessages({
                 </button>)}
               </div>}
               <div className="markdown" tabIndex={message.role === 'assistant' ? -1 : undefined}
-                data-reply-id={message.role === 'assistant' && !message.id.startsWith('live:') ? message.id : undefined}>
+                data-reply-id={replyId}>
                 <Markdown
-                  components={{
-                    a: ({ href, children }) => {
-                      // Workspace files open in the reader; everything else keeps normal browser behavior.
-                      const target = href ? resolveWorkspaceLink(href, workspaceId) : null;
-                      return <a
-                        href={href}
-                        title={target?.path}
-                        target={target ? undefined : '_blank'}
-                        rel={target ? undefined : 'noopener noreferrer'}
-                        onClick={event => {
-                          const link = resolveWorkspaceLink(event.currentTarget.getAttribute('href') ?? '', workspaceId, window.location.origin);
-                          if (!link) return;
-                          event.preventDefault();
-                          onOpenDocument(link);
-                        }}
-                      >{children}</a>;
-                    },
-                  }}
+                  components={components}
                   streaming={message.role === 'assistant' && message.id === streamingId}
                 >{message.text || '…'}</Markdown>
               </div>
+              {synthesis && replyId && replyId !== streamingId && (
+                <div className="message-playback">
+                  <button type="button" className="icon-button" aria-label={audioAction} title={audioAction}
+                    onClick={canCloseAudio ? () => { releasePlayback(); setPlayback(null); } : () => void readAloud(replyId, audio?.status === 'failed' && audio.retryText ? audio.retryText : message.text)}>
+                    {canCloseAudio ? <X size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+                  </button>
+                  {audio?.status === 'ready' && <audio controls autoPlay src={audio.url} aria-label={t('speech.readAloud')}
+                    onError={() => {
+                      releasePlayback();
+                      setPlayback({ id: message.id, status: 'failed', message: t('errors.playbackFailed') });
+                    }} />}
+                  {audio?.status === 'failed' && <span role="alert" className="error-message">{audio.message}</span>}
+                  {audio?.status === 'loading' && <span role="status">{t('speech.synthesizing')}</span>}
+                </div>
+              )}
               {delivery && <div className="message-delivery">
                 <span role={delivery.status === 'failed' ? 'alert' : 'status'}>
                   {t(deliveryLabels[delivery.status])}{deliveryError ? ` · ${deliveryError}` : ''}
@@ -177,7 +251,7 @@ export const ConversationMessages = memo(function ConversationMessages({
                 {(delivery.status === 'failed' || delivery.status === 'stopped') && (
                   <div className="message-delivery-actions">
                     <button type="button" className="text-action" onClick={() => onRetryDelivery(delivery)}>
-                      {t('conversations.resendMessage')}
+                      {t(delivery.missingReading ? 'conversations.retryWithoutReading' : 'conversations.resendMessage')}
                     </button>
                     <button type="button" className="text-action" onClick={() => {
                       if (snapshot?.run?.id === delivery.input.id) setDismissedRun(delivery.input.id);
@@ -213,9 +287,11 @@ export const ConversationMessages = memo(function ConversationMessages({
           {snapshot.error}
         </p>
       )}
-      <div ref={end} />
+      </div>
     </div>
-    {selection && <QuoteSelectionActions key={selection.text} text={selection.text} onClear={() => setSelection(null)}
+    {selection && <QuoteSelectionActions key={selection.text} text={selection.text}
+      onRead={synthesis ? () => { void readAloud(selection.messageId, selection.text); setSelection(null); } : undefined}
+      onClear={() => setSelection(null)}
       onAttach={async () => { await onQuote(selection); document.getSelection()?.removeAllRanges(); setSelection(null); }} />}
   </>;
 });

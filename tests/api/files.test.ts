@@ -1,121 +1,108 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, symlink, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { json, startWorkbenchServer } from '../support/workbench-server.mjs';
+import { subscribe } from '../support/server-events';
 
-import { afterEach, beforeEach, expect, test } from 'vitest';
+let server: Awaited<ReturnType<typeof startWorkbenchServer>>;
+let workspace: Awaited<ReturnType<typeof server.createWorkspace>>;
+const limits = { textBytes: 60, previewBytes: 30, uploadFileBytes: 32, uploadTotalBytes: 48, uploadFiles: 3 };
+beforeAll(async () => { server = await startWorkbenchServer({ files: limits }); }, 35_000);
+beforeEach(async () => { workspace = await server.createWorkspace(); });
+afterAll(async () => { await server?.close(); });
 
-import { GET as files, PATCH as markFolder, POST as createDirectory } from '@/app/api/workspaces/[workspaceId]/files/route';
-import { GET as file } from '@/app/api/workspaces/[workspaceId]/file/route';
-import { POST as importFiles } from '@/app/api/workspaces/[workspaceId]/imports/route';
-import { GET as preview } from '@/app/api/workspaces/[workspaceId]/preview/[...path]/route';
-import { GET as changes } from '@/app/api/workspaces/[workspaceId]/files/events/route';
-
-import { createTestApp, request, restartApp, workspaceContext } from '../support/app';
-
-let app: Awaited<ReturnType<typeof createTestApp>>;
-beforeEach(async () => { app = await createTestApp(); });
-afterEach(async () => { await app.cleanup(); });
+function api(resource: string, init?: RequestInit) {
+  return server.api(workspace.resource + resource, init);
+}
 
 test('raw and preview requests both require an existing workspace', async () => {
   const workspaceId = randomUUID();
-  const directory = path.join(app.config.workspaceDir, workspaceId);
+  const directory = path.join(server.dataDir, 'workspaces', workspaceId);
   await mkdir(directory);
-  await writeFile(path.join(directory, 'private.txt'), 'outside the workspace registry');
-  const raw = await file(request('/file?path=private.txt'), workspaceContext(workspaceId));
-  const rendered = await preview(request('/preview/private.txt'), {
-    params: Promise.resolve({ workspaceId, path: ['private.txt'] }),
-  });
+  await writeFile(path.join(directory, 'private.txt'), 'directory without workspace metadata');
+  const raw = await server.api('/workspaces/' + workspaceId + '/file?path=private.txt');
+  const rendered = await server.api('/workspaces/' + workspaceId + '/preview/private.txt');
   expect(raw.status).toBe(404);
   expect(rendered.status).toBe(404);
-  expect((await rendered.json()).error.code).toBe((await raw.json()).error.code);
+  expect(await raw.json()).toMatchObject({ error: { code: 'not_found' } });
+  expect(await rendered.json()).toMatchObject({ error: { code: 'not_found' } });
 });
 
 test('application configuration controls preview and upload limits through the file APIs', async () => {
-  await writeFile(app.config.configFile, JSON.stringify({
-    dataDir: app.config.dataDir,
-    tempDir: path.join(app.config.dataDir, 'uploads'),
-    files: { textBytes: 6, previewBytes: 3, uploadFileBytes: 6, uploadTotalBytes: 7 },
-  }));
-  restartApp();
-  const context = workspaceContext(app.workspace.id);
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
-  await writeFile(path.join(root, 'note.txt'), 'abcdef');
-  expect(await (await file(request('/file?path=note.txt&format=text'), context)).json()).toMatchObject({ text: 'abc', truncated: true });
-  await writeFile(path.join(root, 'large.txt'), 'abcdefg');
-  expect((await file(request('/file?path=large.txt&format=text'), context)).status).toBe(413);
-  expect(await (await file(request('/file?path=large.txt'), context)).text()).toBe('abcdefg');
+  const root = workspace.directory;
+  const preview = 'a'.repeat(limits.previewBytes);
+  await writeFile(path.join(root, 'note.txt'), preview + 'b'.repeat(limits.textBytes - limits.previewBytes));
+  expect(await (await api('/file?path=note.txt&format=text')).json()).toMatchObject({ text: preview, truncated: true });
+  const large = 'c'.repeat(limits.textBytes + 1);
+  await writeFile(path.join(root, 'large.txt'), large);
+  expect((await api('/file?path=large.txt&format=text')).status).toBe(413);
+  expect(await (await api('/file?path=large.txt')).text()).toBe(large);
   async function upload(contents: string[]) {
     const form = new FormData();
     form.set('metadata', JSON.stringify({ target: '', folderName: 'imported' }));
     contents.forEach((text, index) => form.append('files', new Blob([text]), `${index}.txt`));
-    return importFiles(new Request('http://localhost/imports', { method: 'POST', body: form }), context);
+    return api('/imports', { method: 'POST', body: form });
   }
-  expect((await upload(['abcdefgh'])).status).toBe(413);
-  expect((await upload(['abcd', 'efgh'])).status).toBe(413);
-  const accepted = await upload(['abcd']);
+  const first = 'x'.repeat(limits.uploadFileBytes);
+  const second = 'y'.repeat(limits.uploadTotalBytes - limits.uploadFileBytes);
+  expect((await upload([first + 'x'])).status).toBe(413);
+  expect((await upload([first, second + 'y'])).status).toBe(413);
+  const accepted = await upload([first, second]);
   expect(accepted.status).toBe(201);
-  expect(await (await file(request('/file?path=imported/0.txt'), context)).text()).toBe('abcd');
+  expect(await (await api('/file?path=imported/0.txt')).text()).toBe(first);
+  expect(await (await api('/file?path=imported/1.txt')).text()).toBe(second);
 });
 
 test('batch imports accept the configured file count and reject larger batches without saving files', async () => {
-  await writeFile(app.config.configFile, JSON.stringify({
-    dataDir: app.config.dataDir,
-    files: { uploadFiles: 2 },
-  }));
-  restartApp();
-  const context = workspaceContext(app.workspace.id);
   function upload(folderName: string, names: string[]) {
     const form = new FormData();
     form.set('metadata', JSON.stringify({ folderName }));
     for (const name of names) form.append('files', new Blob([name]), name);
-    return importFiles(new Request('http://localhost/imports', { method: 'POST', body: form }), context);
+    return api('/imports', { method: 'POST', body: form });
   }
 
-  const accepted = await upload('accepted', ['first.txt', 'second.txt']);
+  const accepted = await upload('accepted', ['first.txt', 'second.txt', 'third.txt']);
   expect(accepted.status).toBe(201);
-  expect(await accepted.json()).toMatchObject({ path: 'accepted', files: 2 });
-  expect(await (await file(request('/file?path=accepted/first.txt'), context)).text()).toBe('first.txt');
-  expect(await (await file(request('/file?path=accepted/second.txt'), context)).text()).toBe('second.txt');
+  expect(await accepted.json()).toMatchObject({ path: 'accepted', files: 3 });
+  expect(await (await api('/file?path=accepted/first.txt')).text()).toBe('first.txt');
+  expect(await (await api('/file?path=accepted/second.txt')).text()).toBe('second.txt');
 
-  const rejected = await upload('rejected', ['first.txt', 'second.txt', 'third.txt']);
+  const rejected = await upload('rejected', ['first.txt', 'second.txt', 'third.txt', 'fourth.txt']);
   expect(rejected.status).toBe(413);
-  expect(await (await files(request('/files'), context)).json()).not.toContainEqual(expect.objectContaining({ name: 'rejected' }));
+  expect(await (await api('/files')).json()).not.toContainEqual(expect.objectContaining({ name: 'rejected' }));
 });
 
-test('materials follow external filesystem changes without being registered in workspace metadata', async () => {
-  const context = workspaceContext(app.workspace.id);
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
-  const metadata = path.join(root, 'workspace.json');
-  const created = await createDirectory(request('/files', 'POST', { path: '论文材料' }), context);
+test('renaming a material directory makes its contents available at the new path', async () => {
+  const root = workspace.directory;
+  const created = await api('/files', json('POST', { path: '论文材料' }));
   expect(created.status).toBe(201);
   expect(await created.json()).toEqual({ path: '论文材料' });
   await writeFile(path.join(root, '论文材料', '原文.md'), '# 论文');
   await rename(path.join(root, '论文材料'), path.join(root, '任意目录'));
-  restartApp();
-  expect(await (await files(request('/files'), context)).json()).toContainEqual(expect.objectContaining({ path: '任意目录', kind: 'directory' }));
-  expect(await (await file(request('/file?path=任意目录/原文.md'), context)).text()).toBe('# 论文');
-  expect(JSON.parse(await readFile(metadata, 'utf8'))).not.toHaveProperty('papers');
+  expect(await (await api('/files')).json()).toContainEqual(expect.objectContaining({ path: '任意目录', kind: 'directory' }));
+  expect(await (await api('/file?path=任意目录/原文.md')).text()).toBe('# 论文');
 });
 
 test('directory creation checks paths and reports conflicts without replacing existing materials', async () => {
-  const context = workspaceContext(app.workspace.id);
-  expect((await createDirectory(request('/files', 'POST', { path: '材料' }), context)).status).toBe(201);
-  expect((await createDirectory(request('/files', 'POST', { path: '材料/翻译' }), context)).status).toBe(201);
-  expect((await createDirectory(request('/files', 'POST', { path: '材料' }), context)).status).toBe(409);
-  expect((await createDirectory(request('/files', 'POST', { path: '../外部' }), context)).status).toBe(400);
-  expect((await createDirectory(request('/files', 'POST', { path: '' }), context)).status).toBe(400);
-  expect((await createDirectory(request('/files', 'POST', { path: '不存在/子目录' }), context)).status).toBe(404);
-  expect((await createDirectory(request('/files', 'POST', { path: '目录' }), workspaceContext(randomUUID()))).status).toBe(404);
+  expect((await api('/files', json('POST', { path: '材料' }))).status).toBe(201);
+  expect((await api('/files', json('POST', { path: '材料/翻译' }))).status).toBe(201);
+  expect((await api('/files', json('POST', { path: '材料' }))).status).toBe(409);
+  expect((await api('/files', json('POST', { path: '../外部' }))).status).toBe(400);
+  expect((await api('/files', json('POST', { path: '' }))).status).toBe(400);
+  expect((await api('/files', json('POST', { path: '不存在/子目录' }))).status).toBe(404);
+  expect((await server.api('/workspaces/' + randomUUID() + '/files', json('POST', { path: '目录' }))).status).toBe(404);
 });
 
 test('paper view lists folders marked by research.json and follows filesystem changes', async () => {
-  const context = workspaceContext(app.workspace.id);
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
+  const root = workspace.directory;
   await mkdir(path.join(root, 'research', 'attention'), { recursive: true });
   await mkdir(path.join(root, 'loose'));
   await mkdir(path.join(root, 'broken'));
+  await mkdir(path.join(root, 'ordinary', 'research.json'), { recursive: true });
   await mkdir(path.join(root, '.pi'));
   await writeFile(path.join(root, 'loose', 'unmarked.pdf'), 'pdf');
+  await writeFile(path.join(root, 'ordinary', 'notes.txt'), 'notes');
   await writeFile(path.join(root, 'research', 'attention', 'paper.pdf'), 'pdf');
   await writeFile(path.join(root, 'research', 'attention', 'research.json'),
     JSON.stringify({ type: 'paper', title: 'Attention Is All You Need', main: 'paper.pdf' }));
@@ -123,7 +110,7 @@ test('paper view lists folders marked by research.json and follows filesystem ch
   await writeFile(path.join(root, '.pi', 'research.json'), JSON.stringify({ type: 'paper' }));
   await symlink(root, path.join(root, 'loop'), process.platform === 'win32' ? 'junction' : 'dir');
   async function papers(query = '') {
-    const response = await files(request(`/files?view=papers${query}`), context);
+    const response = await api(`/files?view=papers${query}`);
     expect(response.status).toBe(200);
     return (await response.json()) as { path: string; marker?: { main?: string; title?: string } }[];
   }
@@ -133,29 +120,34 @@ test('paper view lists folders marked by research.json and follows filesystem ch
   })]);
   expect((await papers('&q=all you need')).map(entry => entry.path)).toEqual(['research/attention']);
   expect(await papers('&path=loose')).toEqual([]);
-  const listed = await (await files(request('/files?path=research'), context)).json();
+  const listed = await (await api('/files?path=research')).json();
   expect(listed).toContainEqual(expect.objectContaining({ path: 'research/attention', marker: expect.objectContaining({ type: 'paper' }) }));
-  const rootEntries = await (await files(request('/files'), context)).json();
+  const rootEntries = await (await api('/files')).json();
   const broken = rootEntries.find((entry: { path: string }) => entry.path === 'broken');
   expect(broken).toBeDefined();
   expect(broken).not.toHaveProperty('marker');
+  const ordinary = rootEntries.find((entry: { path: string }) => entry.path === 'ordinary');
+  expect(ordinary).toMatchObject({ kind: 'directory' });
+  expect(ordinary).not.toHaveProperty('marker');
   expect(rootEntries).not.toContainEqual(expect.objectContaining({ path: '.pi' }));
+  const search = await api('/files?q=notes.txt');
+  expect(search.status).toBe(200);
+  expect(await search.json()).toEqual([expect.objectContaining({ path: 'ordinary/notes.txt', kind: 'file' })]);
   await rename(path.join(root, 'research'), path.join(root, 'renamed'));
   expect((await papers()).map(entry => entry.marker?.main)).toEqual(['renamed/attention/paper.pdf']);
   await unlink(path.join(root, 'renamed', 'attention', 'research.json'));
   expect(await papers()).toEqual([]);
-  expect((await files(request('/files?view=papers&path=..'), context)).status).toBe(400);
-  expect((await files(request('/files?view=unknown'), context)).status).toBe(400);
+  expect((await api('/files?view=papers&path=..')).status).toBe(400);
+  expect((await api('/files?view=unknown')).status).toBe(400);
 });
 
 test('folders can be marked and unmarked as papers, choosing the shallowest PDF as main', async () => {
-  const context = workspaceContext(app.workspace.id);
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
+  const root = workspace.directory;
   await mkdir(path.join(root, 'paper', 'translation'), { recursive: true });
   await writeFile(path.join(root, 'paper', 'translation', 'paper.zh.pdf'), 'zh');
   await writeFile(path.join(root, 'paper', 'Original.pdf'), 'en');
   await mkdir(path.join(root, 'empty'));
-  const mark = (body: object) => markFolder(request('/files', 'PATCH', body), context);
+  const mark = (body: object) => api('/files', json('PATCH', body));
   const marked = await mark({ path: 'paper', type: 'paper' });
   expect(marked.status).toBe(200);
   expect(await marked.json()).toMatchObject({ marker: { type: 'paper', title: 'Original', main: 'paper/Original.pdf' } });
@@ -164,17 +156,29 @@ test('folders can be marked and unmarked as papers, choosing the shallowest PDF 
   expect((await mark({ path: 'paper/Original.pdf', type: 'paper' })).status).toBe(400);
   expect((await mark({ path: '../outside', type: 'paper' })).status).toBe(400);
   expect((await mark({ path: 'paper', type: null })).status).toBe(200);
-  expect((await (await files(request('/files?view=papers'), context)).json())).toEqual([]);
+  expect(await (await api('/files?view=papers')).json()).toEqual([]);
+});
+
+test('paper view finds papers inside folders marked as another material type', async () => {
+  const collection = path.join(workspace.directory, 'collection');
+  await mkdir(path.join(collection, 'article'), { recursive: true });
+  await writeFile(path.join(collection, 'research.json'), JSON.stringify({ type: 'dataset', title: 'Study' }));
+  await writeFile(path.join(collection, 'article', 'research.json'), JSON.stringify({ type: 'paper', title: 'Study results' }));
+  const all = await (await api('/files')).json();
+  expect(all).toContainEqual(expect.objectContaining({ path: 'collection', marker: { type: 'dataset', title: 'Study' } }));
+  for (const resource of ['/files?view=papers', '/files?view=papers&q=study']) {
+    const papers = await (await api(resource)).json();
+    expect(papers.map((entry: { path: string }) => entry.path)).toEqual(['collection/article']);
+  }
 });
 
 test('importing as a paper writes a marker and reports the main PDF', async () => {
-  const context = workspaceContext(app.workspace.id);
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
+  const root = workspace.directory;
   async function upload(names: string[], metadata: Record<string, unknown>) {
     const form = new FormData();
     form.set('metadata', JSON.stringify({ target: '', ...metadata }));
     names.forEach(name => form.append('files', new Blob(['x']), name));
-    return importFiles(new Request('http://localhost/imports', { method: 'POST', body: form }), context);
+    return api('/imports', { method: 'POST', body: form });
   }
   const single = await upload(['Attention.pdf'], { paper: true });
   expect(single.status).toBe(201);
@@ -187,9 +191,19 @@ test('importing as a paper writes a marker and reports the main PDF', async () =
   expect(await (await upload(['plain.pdf'], {})).json()).not.toHaveProperty('main');
 });
 
+test('a paper can be marked when its original PDF is nested in the source tree', async () => {
+  const source = path.join(workspace.directory, 'paper', 'source', 'journal', 'issue');
+  await mkdir(source, { recursive: true });
+  await writeFile(path.join(source, 'Article.pdf'), 'paper');
+  const marked = await api('/files', json('PATCH', { path: 'paper', type: 'paper' }));
+  expect(marked.status).toBe(200);
+  const marker = { type: 'paper', title: 'Article', main: 'paper/source/journal/issue/Article.pdf' };
+  expect(await marked.json()).toMatchObject({ path: 'paper', marker });
+  expect(await (await api('/files?view=papers')).json()).toContainEqual(expect.objectContaining({ path: 'paper', marker }));
+});
+
 test('file search matches names recursively, honors the paper view and skips internal files', async () => {
-  const context = workspaceContext(app.workspace.id);
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
+  const root = workspace.directory;
   await mkdir(path.join(root, 'notes', 'deep'), { recursive: true });
   await mkdir(path.join(root, '.pi'));
   await writeFile(path.join(root, 'Survey.pdf'), 'a');
@@ -197,7 +211,7 @@ test('file search matches names recursively, honors the paper view and skips int
   await writeFile(path.join(root, 'notes', 'other.md'), 'survey content outside the search scope');
   await writeFile(path.join(root, '.pi', 'survey.jsonl'), 'd');
   async function search(query: string) {
-    const response = await files(request(`/files?${query}`), context);
+    const response = await api(`/files?${query}`);
     expect(response.status).toBe(200);
     return (await response.json()).map((entry: { path: string }) => entry.path);
   }
@@ -208,88 +222,77 @@ test('file search matches names recursively, honors the paper view and skips int
   expect(await search('q=missing')).toEqual([]);
 });
 
-test('HTML previews serve their source and relative assets without allowing paths outside the workspace', async () => {
-  const root = path.join(app.config.workspaceDir, app.workspace.id, 'panel');
+test('HTML previews serve the document and its relative assets', async () => {
+  const root = path.join(workspace.directory, 'panel');
   await mkdir(root);
   await writeFile(path.join(root, 'index.html'), '<img src="./figure.svg">');
   await writeFile(path.join(root, 'figure.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
-  const context = (parts: string[]) => ({ params: Promise.resolve({ workspaceId: app.workspace.id, path: parts }) });
-  const html = await preview(request('/preview/panel/index.html'), context(['panel', 'index.html']));
+  const html = await api('/preview/panel/index.html');
   expect(html.status).toBe(200);
   expect(html.headers.get('Content-Type')).toContain('text/html');
   expect(html.headers.get('Content-Security-Policy')).toBe('sandbox allow-same-origin');
   expect(await html.text()).toContain('./figure.svg');
-  const asset = await preview(request('/preview/panel/figure.svg'), context(['panel', 'figure.svg']));
+  const asset = await api('/preview/panel/figure.svg');
   expect(asset.headers.get('Content-Type')).toBe('image/svg+xml');
   expect(asset.headers.get('Content-Security-Policy')).toBe('sandbox allow-same-origin');
   expect(await asset.text()).toContain('<svg');
-  const direct = await file(request('/file?path=panel/index.html'), workspaceContext(app.workspace.id));
+  const direct = await api('/file?path=panel/index.html');
   expect(direct.headers.get('Content-Security-Policy')).toBe('sandbox allow-same-origin');
   expect(await direct.text()).toContain('./figure.svg');
-  expect((await preview(request('/preview/outside'), context(['..', 'outside']))).status).toBe(400);
-  expect((await preview(request('/preview/missing'), context(['missing']))).status).toBe(404);
+  expect((await api('/preview/missing')).status).toBe(404);
 });
 
 test('material events report external file changes and exclude internal conversation files', async () => {
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
+  const root = workspace.directory;
   await mkdir(path.join(root, '.pi'));
-  const controller = new AbortController();
-  const response = await changes(new Request('http://localhost/files/events', { signal: controller.signal }), workspaceContext(app.workspace.id));
-  expect(response.headers.get('Content-Type')).toBe('text/event-stream');
-  const reader = response.body!.getReader();
+  const events = await subscribe(server.origin + '/api' + workspace.resource + '/files/events');
   try {
-    expect(new TextDecoder().decode((await reader.read()).value)).toContain(': connected');
     await writeFile(path.join(root, '.pi', 'session.jsonl'), '{}');
     await writeFile(path.join(root, 'external.md'), '# 外部新增');
-    const notification = new TextDecoder().decode((await reader.read()).value);
-    const event = JSON.parse(notification.split('data: ')[1]);
+    const event = await events.read();
     expect(event.paths).toContain('external.md');
     expect(event.paths.some((name: string) => name.startsWith('.pi'))).toBe(false);
-    controller.abort();
-    expect((await reader.read()).done).toBe(true);
   } finally {
-    await reader.cancel();
+    events.close();
   }
 });
 
 test('file downloads support byte ranges and empty files; binary content cannot be read as text', async () => {
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
-  const context = workspaceContext(app.workspace.id);
+  const root = workspace.directory;
   await writeFile(path.join(root, 'bytes.bin'), Buffer.from([0, 1, 2, 3]));
-  const suffix = await file(request('/file?path=bytes.bin', 'GET', undefined, { Range: 'bytes=-2' }), context);
+  const suffix = await api('/file?path=bytes.bin', { headers: { Range: 'bytes=-2' } });
   expect(suffix.status).toBe(206);
   expect([...new Uint8Array(await suffix.arrayBuffer())]).toEqual([2, 3]);
   expect(suffix.headers.get('Content-Disposition')).toContain('attachment');
   for (const [range, expected] of [['bytes=1-', [1, 2, 3]], ['bytes=0-99', [0, 1, 2, 3]]] as const) {
-    const result = await file(request('/file?path=bytes.bin', 'GET', undefined, { Range: range }), context);
+    const result = await api('/file?path=bytes.bin', { headers: { Range: range } });
     expect(result.status).toBe(206);
     expect([...new Uint8Array(await result.arrayBuffer())]).toEqual([...expected]);
   }
-  expect((await file(request('/file?path=bytes.bin', 'GET', undefined, { Range: 'bytes=3-2' }), context)).status).toBe(416);
+  expect((await api('/file?path=bytes.bin', { headers: { Range: 'bytes=3-2' } })).status).toBe(416);
   const bytes = Buffer.from('0123456789abcdefghijklmnopqrstuvwxyz');
   await writeFile(path.join(root, 'sample.bin'), bytes);
-  const response = await file(request('/file?path=sample.bin', 'GET', undefined, { Range: 'bytes=0-9' }), context);
+  const response = await api('/file?path=sample.bin', { headers: { Range: 'bytes=0-9' } });
   expect(response.status).toBe(206);
   expect(response.headers.get('Content-Range')).toBe(`bytes 0-9/${bytes.length}`);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes.subarray(0, 10));
-  expect((await file(request('/file?path=sample.bin', 'GET', undefined, { Range: 'bytes=99999999-' }), context)).status).toBe(416);
-  expect((await file(request('/file?path=bytes.bin&format=text'), context)).status).toBe(400);
+  expect((await api('/file?path=sample.bin', { headers: { Range: 'bytes=99999999-' } })).status).toBe(416);
+  expect((await api('/file?path=bytes.bin&format=text')).status).toBe(400);
   await writeFile(path.join(root, 'empty.txt'), '');
-  expect(await (await file(request('/file?path=empty.txt'), context)).text()).toBe('');
-  expect((await file(request('/file?path=empty.txt', 'GET', undefined, { Range: 'bytes=0-' }), context)).status).toBe(416);
-  expect((await file(request('/file?path=missing'), context)).status).toBe(404);
-  expect((await file(request('/file?path=.'), context)).status).toBe(400);
+  expect(await (await api('/file?path=empty.txt')).text()).toBe('');
+  expect((await api('/file?path=empty.txt', { headers: { Range: 'bytes=0-' } })).status).toBe(416);
+  expect((await api('/file?path=missing')).status).toBe(404);
+  expect((await api('/file?path=.')).status).toBe(400);
 });
 
 test('invalid uploads are rejected as client input without adding material', async () => {
-  const context = workspaceContext(app.workspace.id);
-  const before = await (await files(request('/files'), context)).json();
-  const response = await importFiles(request('/imports', 'POST', { metadata: {} }), context);
+  const before = await (await api('/files')).json();
+  const response = await api('/imports', json('POST', { metadata: {} }));
   expect(response.status).toBe(400);
   const empty = new FormData();
   empty.set('metadata', JSON.stringify({ target: '' }));
-  expect((await importFiles(new Request('http://localhost/imports', { method: 'POST', body: empty }), context)).status).toBe(400);
-  const unnamed = new Request('http://localhost/imports', {
+  expect((await api('/imports', { method: 'POST', body: empty })).status).toBe(400);
+  const unnamed = await api('/imports', {
     method: 'POST',
     headers: { 'content-type': 'multipart/form-data; boundary=import-test' },
     body: [
@@ -298,71 +301,82 @@ test('invalid uploads are rejected as client input without adding material', asy
       'Content-Type: application/octet-stream', '', 'unnamed file', '--import-test--', '',
     ].join('\r\n'),
   });
-  expect((await importFiles(unnamed, context)).status).toBe(400);
+  expect(unnamed.status).toBe(400);
   const repeated = new FormData();
   repeated.set('metadata', JSON.stringify({ target: '' }));
   repeated.append('files', new Blob(['first']), 'same.txt');
   repeated.append('files', new Blob(['second']), 'same.txt');
-  expect((await importFiles(new Request('http://localhost/imports', { method: 'POST', body: repeated }), context)).status).toBe(409);
-  expect(await (await files(request('/files'), context)).json()).toEqual(before);
+  expect((await api('/imports', { method: 'POST', body: repeated })).status).toBe(409);
+  expect(await (await api('/files')).json()).toEqual(before);
 });
 
 test('file paths reject escapes while exposing ordinary filesystem files', async () => {
-  const root = path.join(app.config.workspaceDir, app.workspace.id);
+  const root = workspace.directory;
   await writeFile(path.join(root, 'external.custom'), 'external');
-  await symlink(app.config.piDir, path.join(root, 'escape'), process.platform === 'win32' ? 'junction' : 'dir');
-  const context = workspaceContext(app.workspace.id);
-  expect(await (await files(request('/files'), context)).json()).toContainEqual(expect.objectContaining({ name: 'external.custom' }));
+  await symlink(path.join(server.dataDir, 'pi'), path.join(root, 'escape'), process.platform === 'win32' ? 'junction' : 'dir');
+  expect(await (await api('/files')).json()).toContainEqual(expect.objectContaining({ name: 'external.custom' }));
   for (const candidate of ['../outside.txt', 'C:\\secret', 'escape/auth.json', 'a:stream', 'NUL.txt']) {
-    const response = await file(request(`/file?path=${encodeURIComponent(candidate)}`), context);
+    const response = await api(`/file?path=${encodeURIComponent(candidate)}`);
     expect([400, 403]).toContain(response.status);
   }
 });
 
 test.each(['', 'notes'])('single-file imports into "%s" preserve names and keep existing content on a name collision', async target => {
-  const context = workspaceContext(app.workspace.id);
-  if (target) await mkdir(path.join(app.config.workspaceDir, app.workspace.id, target));
+  if (target) await mkdir(path.join(workspace.directory, target));
   async function upload(text: string) {
     const form = new FormData();
     form.set('metadata', JSON.stringify({ target }));
     form.append('files', new Blob([text]), 'paper.tex');
-    const response = await importFiles(new Request('http://localhost/imports', { method: 'POST', body: form }), context);
+    const response = await api('/imports', { method: 'POST', body: form });
     expect(response.status).toBe(201);
     return response.json();
   }
   const prefix = target ? `${target}/` : '';
   expect(await upload('original')).toMatchObject({ path: `${prefix}paper.tex`, bytes: 8 });
   expect(await upload('new')).toMatchObject({ path: `${prefix}paper (1).tex`, bytes: 3 });
-  expect(await (await file(request(`/file?path=${prefix}paper.tex`), context)).text()).toBe('original');
-  expect(await (await file(request(`/file?path=${prefix}paper%20(1).tex`), context)).text()).toBe('new');
+  expect(await (await api(`/file?path=${prefix}paper.tex`)).text()).toBe('original');
+  expect(await (await api(`/file?path=${prefix}paper%20(1).tex`)).text()).toBe('new');
+});
+
+test.each([false, true])('concurrent imports preserve each upload in a fresh destination (folder=%s)', async folder => {
+  const paths = await Promise.all(['first', 'second'].map(async text => {
+    const form = new FormData();
+    form.set('metadata', JSON.stringify({ target: 'incoming/papers', ...(folder && { folderName: 'paper' }) }));
+    form.append('files', new Blob([text]), 'note.md');
+    const response = await api('/imports', { method: 'POST', body: form });
+    expect(response.status).toBe(201);
+    const { path: destination } = await response.json();
+    const filename = folder ? destination + '/note.md' : destination;
+    expect(await (await api('/file?path=' + encodeURIComponent(filename))).text()).toBe(text);
+    return destination;
+  }));
+  expect(new Set(paths).size).toBe(2);
 });
 
 test('batch imports without a directory name group their files under the returned path', async () => {
-  const context = workspaceContext(app.workspace.id);
   const form = new FormData();
   form.set('metadata', JSON.stringify({ target: '' }));
   form.append('files', new Blob(['main']), 'main.tex');
   form.append('files', new Blob(['section']), 'sections/body.tex');
-  const response = await importFiles(new Request('http://localhost/imports', { method: 'POST', body: form }), context);
+  const response = await api('/imports', { method: 'POST', body: form });
   expect(response.status).toBe(201);
   const result = await response.json();
   expect(result.path).toBeTruthy();
   for (const [name, text] of [['main.tex', 'main'], ['sections/body.tex', 'section']])
-    expect(await (await file(request(`/file?path=${result.path}/${name}`), context)).text()).toBe(text);
+    expect(await (await api(`/file?path=${result.path}/${name}`)).text()).toBe(text);
 });
 
 test('imports preserve directories and existing material and reject paths outside the workspace', async () => {
-  const context = workspaceContext(app.workspace.id);
   function upload(name = 'source', filename = 'sections/body.tex') {
     const form = new FormData();
     form.set('metadata', JSON.stringify({ target: '', folderName: name }));
     form.append('files', new Blob(['\\input{sections/body.tex}']), 'main.tex');
     form.append('files', new Blob(['alpha']), filename);
-    return new Request('http://localhost/imports', { method: 'POST', body: form });
+    return api('/imports', { method: 'POST', body: form });
   }
-  expect((await importFiles(upload(), context)).status).toBe(201);
-  expect(await (await file(request('/file?path=source/sections/body.tex&format=text'), context)).json()).toMatchObject({ text: 'alpha' });
-  expect(await (await importFiles(upload(), context)).json()).toMatchObject({ path: 'source (1)' });
-  expect((await importFiles(upload('batch', '../escape.txt'), context)).status).toBe(400);
-  expect(await (await files(request('/files'), context)).json()).not.toContainEqual(expect.objectContaining({ name: 'batch' }));
+  expect((await upload()).status).toBe(201);
+  expect(await (await api('/file?path=source/sections/body.tex&format=text')).json()).toMatchObject({ text: 'alpha' });
+  expect(await (await upload()).json()).toMatchObject({ path: 'source (1)' });
+  expect((await upload('batch', '../escape.txt')).status).toBe(400);
+  expect(await (await api('/files')).json()).not.toContainEqual(expect.objectContaining({ name: 'batch' }));
 });

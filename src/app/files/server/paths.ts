@@ -55,24 +55,33 @@ export async function resolveWorkspacePath(
   relative: string,
   allowMissing = false,
 ): Promise<string> {
-  const safe = validateRelativePath(relative);
+  return (await resolveMaterialPath(workspaceDir, workspaceId, relative, { allowMissing, allowEmpty: true })).absolute;
+}
+
+export async function resolveMaterialPath(workspaceDir: string, workspaceId: string, value: string,
+  { allowMissing = false, allowEmpty = false } = {}) {
+  const safe = validateRelativePath(value, allowEmpty);
   const root = await resolveWorkspaceRoot(workspaceDir, workspaceId);
   let target = root;
   for (const part of safe ? safe.split('/') : []) {
     target = path.join(/* turbopackIgnore: true */ target, part);
-    let exists = false;
+    let resolved: string;
     try {
-      await lstat(target);
-      exists = true;
-      const resolved = await realpath(/* turbopackIgnore: true */ target);
-      if (!isWithin(root, resolved))
-        throw new ApiError(403, 'invalid_path', t('errors.pathExternal'));
+      resolved = await realpath(/* turbopackIgnore: true */ target);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT' && allowMissing && !exists) continue;
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-        throw new ApiError(404, 'file_missing', t('errors.pathMissing'));
-      throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if (allowMissing) {
+        try {
+          await lstat(target);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+          throw error;
+        }
+      }
+      throw new ApiError(404, 'file_missing', t('errors.pathMissing'));
     }
+    if (!isWithin(root, resolved))
+      throw new ApiError(403, 'invalid_path', t('errors.pathExternal'));
   }
-  return target;
+  return { relative: safe, absolute: target };
 }

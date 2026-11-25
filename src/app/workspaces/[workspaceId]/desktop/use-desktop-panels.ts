@@ -2,9 +2,11 @@
 
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
+import { minimumPanelWidth as minimum } from '../../WorkbenchViewport';
 
 import {
-  useEffect,
+  useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,7 +20,7 @@ import {
 type Side = 'materials' | 'conversation';
 type Panel = { open: boolean; width: number };
 type Drag = { side: Side; width: number; closing: boolean; left: number; right: number; scale: number; maximum: number };
-const minimum = { materials: 240, conversation: 300 };
+const preferred = { materials: 248, conversation: 384 };
 const key = 'research-layout';
 const duration = 180;
 const savedPanel = z.object({ open: z.boolean(), width: z.number().positive() }).optional().catch(undefined);
@@ -46,86 +48,101 @@ function subscribe(listener: () => void) {
   };
 }
 
-function columns(materials: number, conversation: number, materialsHeader: number) {
+function save(side: Side, panel: Panel) {
+  const current = parseLayout(localStorage.getItem(key));
+  localStorage.setItem(key, JSON.stringify({ ...current, [side]: panel }));
+  window.dispatchEvent(new Event('research-layout'));
+}
+
+function columns(materials: number, conversation: number, materialsHeader: number, singleSide: boolean) {
   return {
     main: { gridTemplateColumns: `${materials}px 0 minmax(0, 1fr) 0 ${conversation}px` },
-    header: { gridTemplateColumns: `${materialsHeader}px minmax(0, 1fr) ${Math.max(146, conversation)}px` },
+    header: { gridTemplateColumns: singleSide ? 'minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.25fr)' : `${materialsHeader}px minmax(0, 1fr) ${Math.max(160, conversation)}px` },
   };
 }
 
-export function useWorkbenchLayout(ref: RefObject<HTMLElement | null>) {
+export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: number | null) {
+  const enabled = width !== null;
+  const available = width ?? 0;
   const t = useTranslations();
   const saved = useSyncExternalStore(
     subscribe,
     () => localStorage.getItem(key),
     () => null,
   );
-  const [available, setAvailable] = useState(1400);
-  const tablet = available <= 1180;
-  const preferences = useMemo(() => parseLayout(saved), [saved]);
-  const panels = {
-    materials: preferences.materials ?? { open: !tablet, width: 248 },
-    conversation: preferences.conversation ?? {
-      open: true,
-      width: tablet ? 340 : 384,
-    },
-  };
+  const fitsPreferred = available >= preferred.materials + minimum.reader + preferred.conversation;
+  const [lastSide, setLastSide] = useState<Side>('conversation');
+  const singleSide = available < minimum.materials + minimum.conversation + minimum.reader;
+  const panels = useMemo(() => {
+    const preferences = parseLayout(saved);
+    const materials = preferences.materials ?? { open: fitsPreferred, width: preferred.materials };
+    const conversation = preferences.conversation ?? { open: true, width: preferred.conversation };
+    if (!singleSide || !materials.open || !conversation.open) return { materials, conversation };
+    return lastSide === 'materials'
+      ? { materials, conversation: { ...conversation, open: false } }
+      : { materials: { ...materials, open: false }, conversation };
+  }, [saved, fitsPreferred, singleSide, lastSide]);
   const [dragging, setDragging] = useState(false);
   const [closing, setClosing] = useState<Side | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const frame = useRef(0);
   const lastFrame = useRef(0);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) =>
-      setAvailable(entry.contentRect.width),
-    );
-    observer.observe(ref.current!);
+  const frozenReader = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const shell = ref.current!.parentElement!;
     return () => {
-      observer.disconnect();
       cancelAnimationFrame(frame.current);
       clearTimeout(settleTimer.current);
+      frame.current = 0;
+      dragRef.current = null;
+      frozenReader.current?.style.removeProperty('width');
+      frozenReader.current = null;
+      delete shell.dataset.layoutMoving;
+      setDragging(false);
+      setClosing(null);
     };
-  }, [ref]);
+  }, [enabled, ref]);
 
   const widths = {
     materials: Math.max(
       minimum.materials,
-      Math.min(320, panels.materials.width, available - 620),
+      Math.min(320, panels.materials.width, available - minimum.reader - (panels.conversation.open ? minimum.conversation : 0)),
     ),
     conversation: panels.conversation.width,
   };
-  // Keep enough space for reading when a desktop layout is restored on a tablet.
   widths.conversation = Math.max(
-    300,
+    minimum.conversation,
     Math.min(
       widths.conversation,
       available * 0.6,
-      available - widths.materials - 320,
+      available - (panels.materials.open ? widths.materials : 0) - minimum.reader,
     ),
   );
 
-  function beginLayoutChange() {
+  const beginLayoutChange = useCallback(() => {
     clearTimeout(settleTimer.current);
     const element = ref.current!;
     const reader = element.querySelector<HTMLElement>('.reader-panel')!;
     if (reader.dataset.resizeMode === 'deferred') {
       const scale = element.getBoundingClientRect().width / element.offsetWidth;
       const width = reader.getBoundingClientRect().width / scale;
-      (reader.firstElementChild as HTMLElement).style.width = `${width}px`;
+      frozenReader.current = reader.firstElementChild as HTMLElement;
+      frozenReader.current.style.width = `${width}px`;
     }
     element.parentElement!.dataset.layoutMoving = 'true';
-  }
-  function finishLayoutChange() {
-    const element = ref.current!;
-    (element.querySelector('.reader-panel')!.firstElementChild as HTMLElement).style.removeProperty('width');
-    delete element.parentElement!.dataset.layoutMoving;
-  }
+  }, [ref]);
+  const finishLayoutChange = useCallback(() => {
+    frozenReader.current?.style.removeProperty('width');
+    frozenReader.current = null;
+    delete ref.current!.parentElement!.dataset.layoutMoving;
+  }, [ref]);
   function moveDivider(side: Side, width: number) {
     const element = ref.current!;
     const next = columns(side === 'materials' ? width : panels.materials.open ? widths.materials : 0,
       side === 'conversation' ? width : panels.conversation.open ? widths.conversation : 0,
-      side === 'materials' && width > 0 ? width : widths.materials);
+      side === 'materials' && width > 0 ? width : widths.materials, singleSide);
     element.style.gridTemplateColumns = next.main.gridTemplateColumns;
     const header = element.parentElement!.querySelector<HTMLElement>('.app-header')!;
     header.style.gridTemplateColumns = next.header.gridTemplateColumns;
@@ -140,39 +157,29 @@ export function useWorkbenchLayout(ref: RefObject<HTMLElement | null>) {
     frame.current = 0;
     moveDivider(current.side, current.width);
   }
-  function settle() {
+  const settle = useCallback(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       finishLayoutChange();
       return;
     }
     settleTimer.current = setTimeout(finishLayoutChange, duration + 32);
-  }
+  }, [finishLayoutChange]);
 
   function maximum(side: Side) {
     const other = side === 'materials' ? 'conversation' : 'materials';
-    const room = available - (side === 'conversation' || panels[other].open ? widths[other] : 0) - 320;
+    const room = available - (panels[other].open ? widths[other] : 0) - minimum.reader;
     return Math.max(
       minimum[side],
       Math.min(side === 'materials' ? 320 : available * 0.6, room),
     );
   }
-  function save(side: Side, panel: Panel) {
-    const current = localStorage.getItem(key);
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        ...parseLayout(current),
-        [side]: panel,
-      }),
-    );
-    window.dispatchEvent(new Event('research-layout'));
-  }
-  function setOpen(side: Side, open: boolean) {
+  const setOpen = useCallback((side: Side, open: boolean) => {
     if (panels[side].open === open) return;
     beginLayoutChange();
+    if (open) setLastSide(side);
     save(side, { ...panels[side], open });
     settle();
-  }
+  }, [panels, beginLayoutChange, settle]);
   function finish(event: PointerEvent<HTMLDivElement>, cancelled = false) {
     const current = dragRef.current;
     if (!current) return;
@@ -194,6 +201,7 @@ export function useWorkbenchLayout(ref: RefObject<HTMLElement | null>) {
     event.currentTarget.releasePointerCapture(event.pointerId);
   }
   function separator(side: Side) {
+    const visible = panels[side].open;
     return {
       role: 'separator' as const,
       'aria-label': side === 'materials' ? t('workspaces.resizeMaterials') : t('workspaces.resizeConversation'),
@@ -202,8 +210,8 @@ export function useWorkbenchLayout(ref: RefObject<HTMLElement | null>) {
       'aria-valuemin': minimum[side],
       'aria-valuemax': Math.round(maximum(side)),
       'aria-valuenow': Math.round(widths[side]),
-      tabIndex: panels[side].open ? 0 : -1,
-      hidden: !panels[side].open,
+      tabIndex: visible ? 0 : -1,
+      hidden: !visible,
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
         if (event.button !== 0) return;
         event.preventDefault();
@@ -260,7 +268,7 @@ export function useWorkbenchLayout(ref: RefObject<HTMLElement | null>) {
       },
       onDoubleClick() {
         beginLayoutChange();
-        save(side, { open: true, width: side === 'materials' ? 248 : 384 });
+        save(side, { open: true, width: preferred[side] });
         settle();
       },
     };
@@ -271,7 +279,7 @@ export function useWorkbenchLayout(ref: RefObject<HTMLElement | null>) {
     separator,
     closing,
     dragging,
-    columns: columns(panels.materials.open ? widths.materials : 0, panels.conversation.open ? widths.conversation : 0, widths.materials),
+    columns: columns(panels.materials.open ? widths.materials : 0, panels.conversation.open ? widths.conversation : 0, widths.materials, singleSide),
     style: {
       '--layout-duration': `${duration}ms`,
       '--materials-content-width': `${widths.materials}px`,

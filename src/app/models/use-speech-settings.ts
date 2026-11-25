@@ -6,7 +6,7 @@ import type { SpeechSettings } from './schema';
 
 const initial: { settings: SpeechSettings | null; error: string } = { settings: null, error: '' };
 let snapshot = initial;
-let pending: Promise<void> | undefined;
+let pending: { controller: AbortController; promise: Promise<void> } | undefined;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const getSnapshot = () => snapshot;
@@ -17,14 +17,22 @@ function publish(next: typeof initial) {
   for (const listener of listeners) listener();
 }
 
-export function publishSpeechSettings(settings: SpeechSettings) { publish({ settings, error: '' }); }
+export function publishSpeechSettings(settings: SpeechSettings) {
+  pending?.controller.abort();
+  pending = undefined;
+  publish({ settings, error: '' });
+}
 
 function refreshSpeechSettings() {
-  pending ??= requestJson<SpeechSettings>('/api/speech')
-    .then(publishSpeechSettings)
-    .catch((error: Error) => { publish({ ...snapshot, error: error.message }); })
-    .finally(() => { pending = undefined; });
-  return pending;
+  if (pending) return pending.promise;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const promise = requestJson<SpeechSettings>('/api/speech', { signal })
+    .then(settings => { if (!signal.aborted) publish({ settings, error: '' }); })
+    .catch((error: Error) => { if (!signal.aborted) publish({ ...snapshot, error: error.message }); })
+    .finally(() => { if (pending?.controller === controller) pending = undefined; });
+  pending = { controller, promise };
+  return promise;
 }
 
 export function useSpeechSettings() {

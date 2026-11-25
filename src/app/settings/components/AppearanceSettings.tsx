@@ -7,7 +7,6 @@ import { useTranslations } from 'use-intl';
 
 import {
   Braces,
-  Check,
   Download,
   Monitor,
   Moon,
@@ -156,7 +155,6 @@ function PaletteOption({
           <i /><i /><i />
         </span>
         <span className="palette-name">{t(palette.name)}</span>
-        {selected && <Check size={14} aria-hidden="true" />}
       </span>
     </label>
   );

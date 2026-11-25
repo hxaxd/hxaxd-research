@@ -34,8 +34,11 @@ def translation_source(document, target, selected=None):
             "blocks": [{key: block[key] for key in ("id", "label", "text", "preserve")} for block in selected]}
 
 
-def prepare(config, document, target, instructions="", glossary="", selected=None, context=None, previous=None):
-    system = (Path(config["templateDir"]) / "app/translation/prompts/blocks.md").read_text(encoding="utf-8").replace("{{target}}", target)
+def system_prompt(config, target):
+    return (Path(config["templateDir"]) / "app/translation/prompts/blocks.md").read_text(encoding="utf-8").replace("{{target}}", target)
+
+
+def prepare(system, document, target, instructions="", glossary="", selected=None, context=None, previous=None):
     payload = {**translation_source(document, target, selected), "instructions": instructions, "glossary": glossary}
     if context:
         payload["context"] = [{"id": block["id"], "text": block["text"]} for block in context]
@@ -45,29 +48,42 @@ def prepare(config, document, target, instructions="", glossary="", selected=Non
 
 
 def estimate(request):
-    # Estimate across providers without treating every English byte as a token.
     text = request["system"] + request["prompt"]
     ascii_count = sum(char.isascii() for char in text)
     return math.ceil(ascii_count / 3 + (len(text) - ascii_count) * 1.5)
 
 
-def plan_batches(config, document, target, instructions, glossary, model):
-    source = blocks(document)
-    batches, current = [], []
-    for block in source:
-        proposed = current + [block]
-        request = prepare(config, document, target, instructions, glossary, proposed)
-        text = "".join(item["text"] for item in proposed)
+def next_batch(system, document, target, instructions, glossary, model, source, first, previous):
+    best = None
+    for end in range(first + 1, len(source) + 1):
+        selected = source[first:end]
+        context = source[max(0, first - 2):first] + source[end:end + 2]
+        request = prepare(system, document, target, instructions, glossary, selected, context, previous)
+        text = "".join(item["text"] for item in selected)
         ascii_count = sum(char.isascii() for char in text)
-        output_budget = math.ceil(ascii_count / 2 + (len(text) - ascii_count) * 2) + len(proposed) * 32 + 512
-        if current and (output_budget > model["maxTokens"] or estimate(request) + output_budget + 2048 > model["contextWindow"]):
-            batches.append(current)
-            current = [block]
-        else:
-            current = proposed
-    if current:
-        batches.append(current)
-    return batches
+        output_budget = math.ceil(ascii_count / 2 + (len(text) - ascii_count) * 2) + len(selected) * 32 + 512
+        capacity = min(model["maxTokens"], model["contextWindow"] - estimate(request) - 1024)
+        if output_budget > capacity and end == first + 1 and (context or previous):
+            request = prepare(system, document, target, instructions, glossary, selected)
+            capacity = min(model["maxTokens"], model["contextWindow"] - estimate(request) - 1024)
+        if output_budget > capacity:
+            break
+        request["maxTokens"] = capacity
+        best = selected, request
+    if best is None:
+        raise ValueError(f"块 {source[first]['id']} 与上下文超过模型容量；请拆分译块或改选更大容量的模型")
+    return best
+
+
+def read_translated_batch(response_file, batch):
+    raw = load(response_file)["text"]
+    if not isinstance(raw, str):
+        raise ValueError("模型输出缺少译文文本")
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.partition("\n")[2].rsplit("```", 1)[0].strip()
+    by_id = translations(batch, json.loads(raw))
+    return [{"id": block["id"], "text": by_id[block["id"]]} for block in batch]
 
 
 def translate(config, document, target, model_id, output, instructions, glossary):
@@ -92,30 +108,22 @@ def translate(config, document, target, model_id, output, instructions, glossary
     model = next((item for item in models["models"] if item["id"] == model_id), None)
     if model is None:
         raise ValueError(f"所选模型不可用：{model_id}；供应商状态见 {catalog_file}")
-    batches = plan_batches(config, document, target, instructions, glossary, model)
     all_blocks = blocks(document)
-    for index, batch in enumerate(batches):
-        first = all_blocks.index(batch[0])
-        last = first + len(batch)
-        context = all_blocks[max(0, first - 2):first] + all_blocks[last:last + 2] if len(batches) > 1 else []
-        request = prepare(config, document, target, instructions, glossary, batch, context, previous=result)
-        request["maxTokens"] = min(model["maxTokens"], model["contextWindow"] - estimate(request) - 1024)
-        if request["maxTokens"] <= 0:
-            raise ValueError(f"块 {batch[0]['id']} 与上下文超过模型容量；请改选更大上下文的模型")
+    system = system_prompt(config, target)
+    first = index = 0
+    while first < len(all_blocks):
+        batch, request = next_batch(system, document, target, instructions, glossary, model, all_blocks, first, result)
         request_file = run_dir / f"request-{index + 1:03}.json"
         response_file = run_dir / f"response-{index + 1:03}.json"
         save(request_file, request)
-        print(json.dumps({"batch": index + 1, "batches": len(batches), "blocks": len(batch)}), flush=True)
+        print(json.dumps({"batch": index + 1, "firstBlock": first + 1, "blocks": len(batch)}), flush=True)
         run(config["modelsCommand"] + ["--model", model_id, "--input", str(request_file), "--output", str(response_file)])
-        raw = load(response_file)["text"].strip()
-        if raw.startswith("```"):
-            raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
         try:
-            response = json.loads(raw)
-            translations(batch, response)
-        except (ValueError, KeyError, TypeError) as error:
+            result.extend(read_translated_batch(response_file, batch))
+        except (OSError, ValueError, KeyError, TypeError) as error:
             raise ValueError(f"批次 {index + 1} 的模型输出需要修复：{response_file}；{error}。已完成译块保存在 {partial_file}") from error
-        result.extend(response["blocks"])
+        first += len(batch)
+        index += 1
         save(partial_file, {"source": source, "blocks": result})
     partial_file.replace(final_file)
     return {item["id"]: item["text"] for item in result}
@@ -174,7 +182,7 @@ def main():
         instructions = Path(args.instructions).read_text(encoding="utf-8-sig") if args.instructions else ""
         glossary = Path(args.glossary).read_text(encoding="utf-8-sig") if args.glossary else ""
         if args.command == "prepare":
-            save(args.output, prepare(config, document, args.target, instructions, glossary))
+            save(args.output, prepare(system_prompt(config, args.target), document, args.target, instructions, glossary))
             return
         translated = translate(config, document, args.target, args.model, args.output, instructions, glossary)
         if args.command == "translate":

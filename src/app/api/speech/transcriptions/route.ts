@@ -1,5 +1,5 @@
 import { text as t } from '@/app/i18n/server.mjs';
-import { handleApiRequest } from '@/app/api/handle-request';
+import { handleApiRequest, parseInput } from '@/app/api/handle-request';
 import { speechConnectionRefSchema } from '@/app/models/schema';
 import { getAppRuntime } from '@/app/runtime';
 import { ApiError } from '@/shared/http/api-error';
@@ -17,19 +17,18 @@ export function POST(request: Request) {
     const form = await request.formData().catch(() => {
       throw new ApiError(400, 'speech_audio_missing', t('errors.audioRead'));
     });
-    const { connectionId } = speechConnectionRefSchema.parse({
+    const { connectionId } = parseInput(speechConnectionRefSchema, {
       connectionId: form.get('connectionId'),
     });
     const audio = form.get('audio');
-    if (!(audio instanceof Blob) || audio.size === 0)
+    if (!(audio instanceof File) || audio.size === 0)
       throw new ApiError(400, 'speech_audio_missing', t('errors.audioMissing'));
     if (audio.size > maxAudio)
       throw new ApiError(413, 'speech_audio_too_large', t('errors.audioSize'));
-    const filename = audio instanceof File ? audio.name : 'recording.webm';
     const text = await app.speech.transcribe(
       connectionId,
       audio,
-      filename,
+      audio.name,
       request.signal,
     );
     return { text };

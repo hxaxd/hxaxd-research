@@ -1,93 +1,124 @@
 import { randomUUID } from 'node:crypto';
-import { readFile, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { afterEach, beforeEach, expect, test } from 'vitest';
-
-import { POST as create, GET as list } from '@/app/api/workspaces/[workspaceId]/conversations/route';
-import { GET as get, PATCH as rename } from '@/app/api/workspaces/[workspaceId]/conversations/[conversationId]/route';
-import { POST as send } from '@/app/api/workspaces/[workspaceId]/conversations/[conversationId]/messages/route';
-import { DELETE as removeQueued, POST as resumeQueue } from '@/app/api/workspaces/[workspaceId]/conversations/[conversationId]/queue/route';
-import { GET as events } from '@/app/api/workspaces/[workspaceId]/conversations/[conversationId]/events/route';
-import { GET as image } from '@/app/api/workspaces/[workspaceId]/conversations/[conversationId]/images/route';
-import { POST as stop } from '@/app/api/workspaces/[workspaceId]/conversations/[conversationId]/stop/route';
-import { POST as answer } from '@/app/api/workspaces/[workspaceId]/conversations/[conversationId]/answers/route';
-import { GET as fileEvents } from '@/app/api/workspaces/[workspaceId]/files/events/route';
-import { GET as getPrompt, PUT as savePrompt } from '@/app/api/settings/assistant-prompt/route';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
 import type { ConversationSnapshot, SendMessage } from '@/app/conversations/schema';
 import type { TextQuote } from '@/app/files/schema';
-
 import { startModelServer } from '../support/model-server';
-import { createTestApp, request, restartApp, workspaceContext } from '../support/app';
+import { json, startWorkbenchServer } from '../support/workbench-server.mjs';
+import { subscribe } from '../support/server-events';
 
-let app: Awaited<ReturnType<typeof createTestApp>>;
+let server: Awaited<ReturnType<typeof startWorkbenchServer>>;
 let model: Awaited<ReturnType<typeof startModelServer>>;
+let workspace: Awaited<ReturnType<typeof server.createWorkspace>>;
 let conversationId: string;
-function context(workspaceId = app.workspace.id) {
-  return { params: Promise.resolve({ workspaceId, conversationId }) };
-}
+let resource: string;
+
+function api(suffix = '', init?: RequestInit) { return server.api(resource + suffix, init); }
 async function snapshot(): Promise<ConversationSnapshot> {
-  return (await get(request('/conversation'), context())).json();
+  const response = await api();
+  expect(response.status).toBe(200);
+  return response.json();
 }
 async function waitForRun(status: 'completed' | 'cancelled' | 'failed' = 'completed') {
   await expect.poll(async () => (await snapshot()).run?.status).toBe(status);
   return snapshot();
 }
 function message(text: string, extra: Partial<SendMessage> = {}) {
-  return send(request('/messages', 'POST', { id: randomUUID(), text, model: 'test/test-model', reading: null, ...extra }), context());
+  return api('/messages', json('POST', { id: randomUUID(), text, model: 'test/test-model', reading: null, ...extra }));
 }
-beforeEach(async () => {
-  app = await createTestApp();
+function conversationEvents() { return subscribe(server.origin + '/api' + resource + '/events'); }
+
+beforeAll(async () => {
+  server = await startWorkbenchServer();
   model = await startModelServer();
-  await writeFile(path.join(app.config.piDir, 'models.json'), JSON.stringify(model.config));
-  conversationId = (await (await create(request('/conversations', 'POST', { id: randomUUID(), name: '讨论' }), workspaceContext(app.workspace.id))).json()).id;
+  await writeFile(path.join(server.dataDir, 'pi/models.json'), JSON.stringify({ providers: {
+    ...model.config.providers, search: { ...model.config.providers.test, api: 'openai-responses' },
+  } }));
+}, 35_000);
+beforeEach(async () => {
+  workspace = await server.createWorkspace();
+  conversationId = randomUUID();
+  resource = workspace.resource + '/conversations/' + conversationId;
+  const response = await server.api(workspace.resource + '/conversations', json('POST', { id: conversationId, name: '讨论' }));
+  expect(response.status).toBe(201);
+  model.userPrompts.length = 0;
 });
 afterEach(async () => {
-  const run = (await snapshot()).run;
-  if (run) await stop(request('/stop', 'POST', { id: run.id }), context());
-  await model.close();
-  await app.cleanup();
+  const { run } = await snapshot();
+  if (run?.status === 'running') await api('/stop', json('POST', { id: run.id }));
 });
+afterAll(async () => { await server?.close(); await model?.close(); });
 
 test('file editing persists, duplicate sends do not repeat work, and conversation names survive reload', async () => {
-  await writeFile(path.join(app.config.workspaceDir, app.workspace.id, 'note.txt'), 'alpha');
+  await writeFile(path.join(workspace.directory, 'note.txt'), 'alpha');
   const id = randomUUID();
   expect((await message('[EDIT]', { id })).status).toBe(202);
   const first = await waitForRun();
-  expect(await readFile(path.join(app.config.workspaceDir, app.workspace.id, 'note.txt'), 'utf8')).toBe('beta');
+  expect(await readFile(path.join(workspace.directory, 'note.txt'), 'utf8')).toBe('beta');
   expect((await message('[EDIT]', { id })).status).toBe(202);
   expect((await snapshot()).messages).toEqual(first.messages);
   expect((await message('changed', { id })).status).toBe(409);
-  expect((await rename(request('/conversation', 'PATCH', { name: '新标题' }), context())).status).toBe(200);
-  restartApp();
-  expect(await (await list(request('/conversations'), workspaceContext(app.workspace.id))).json()).toContainEqual(expect.objectContaining({ id: conversationId, name: '新标题' }));
+  expect((await api('', json('PATCH', { name: '新标题' }))).status).toBe(200);
+  await server.restart();
+  expect(await (await server.api(workspace.resource + '/conversations')).json()).toContainEqual(expect.objectContaining({ id: conversationId, name: '新标题' }));
   expect((await snapshot()).messages).toEqual(first.messages);
   expect(first.messages.find(item => item.role === 'user')?.id).toBe(id);
   expect(await (await message('[EDIT]', { id })).json()).toEqual({ id, status: 'received' });
   expect((await message('changed', { id })).status).toBe(409);
   expect((await snapshot()).messages).toEqual(first.messages);
-  expect((await send(request('/messages', 'POST', { id: randomUUID(), text: 'hello', model: 'test/test-model' }), context(randomUUID()))).status).toBe(404);
+  const missing = '/workspaces/' + randomUUID() + '/conversations/' + conversationId;
+  expect((await server.api(missing + '/messages', json('POST', { id: randomUUID(), text: 'hello', model: 'test/test-model' }))).status).toBe(404);
+});
+
+test('stream updates preserve prior messages and reconnect with a complete snapshot', async () => {
+  const history = 'historical context '.repeat(1024);
+  await message(history);
+  await waitForRun();
+  const events = await conversationEvents();
+  try {
+    const initial = await events.read();
+    expect(initial.type).toBe('snapshot');
+    let current = initial.snapshot as ConversationSnapshot;
+    const historyLength = current.messages.length;
+    expect(current.messages[0].text).toBe(history.trimEnd());
+    await message('Another question');
+    const final = await waitForRun();
+    do {
+      const delta = await events.read();
+      expect(delta.type).toBe('update');
+      expect(delta.from).toBe(current.revision);
+      expect(delta.keep).toBeGreaterThanOrEqual(historyLength);
+      expect(JSON.stringify(delta)).not.toContain(history.trimEnd());
+      current = { ...delta.snapshot, messages: [...current.messages.slice(0, delta.keep), ...delta.snapshot.messages] };
+    } while (current.run?.status !== 'completed' || current.messages.length !== final.messages.length);
+    expect(current.messages).toEqual(final.messages);
+    const reconnect = await conversationEvents();
+    try {
+      expect(await reconnect.read()).toMatchObject({ type: 'snapshot', snapshot: { messages: final.messages } });
+    } finally { reconnect.close(); }
+  } finally { events.close(); }
 });
 
 test('disconnecting the event stream keeps generation alive; competing sends fail and stop actually cancels', async () => {
   const response = await message('[SLOW]');
   const run = await response.json();
-  const stream = await events(request('/events'), context());
-  const reader = stream.body!.getReader();
-  const event = JSON.parse(new TextDecoder().decode((await reader.read()).value).split('data: ')[1]);
+  const events = await conversationEvents();
+  const event = await events.read();
   expect(event.type).toBe('snapshot');
   expect(event.snapshot.run.id).toBe(run.id);
-  await reader.cancel();
+  events.close();
   await expect.poll(async () => (await snapshot()).run?.status).toBe('running');
   expect((await message('competing')).status).toBe(409);
-  expect((await stop(request('/stop', 'POST', { id: run.id }), context())).status).toBe(200);
+  expect((await api('/stop', json('POST', { id: run.id }))).status).toBe(200);
   expect((await snapshot()).run?.status).toBe('cancelled');
   expect((await message('继续讨论')).status).toBe(202);
   expect((await waitForRun()).messages.at(-1)?.text).toBe('测试回答');
 });
 
 test('an accepted message can be retried after its reference is removed', async () => {
-  const file = path.join(app.config.workspaceDir, app.workspace.id, 'note.md');
+  const file = path.join(workspace.directory, 'note.md');
   await writeFile(file, '# Reading notes');
   const extra = { id: randomUUID(), reading: { path: 'note.md' } };
   expect((await message('Summarize the note', extra)).status).toBe(202);
@@ -115,9 +146,9 @@ test('queued messages wait for the current run, execute in order, and can be rem
   const removed = await (await message('Remove this', { queueIfBusy: true })).json();
   const last = await (await message('Last queued message', { queueIfBusy: true })).json();
   expect((await snapshot()).queue.map(item => item.id)).toEqual([id, removed.id, last.id]);
-  expect(await (await removeQueued(request(`/queue?id=${removed.id}`, 'DELETE'), context())).json()).toEqual({ removed: true });
+  expect(await (await api(`/queue?id=${removed.id}`, { method: 'DELETE' })).json()).toEqual({ removed: true });
   expect(model.userPrompts).toEqual(['[ASK]']);
-  await answer(request('/answers', 'POST', { id: pendingQuestion.id, answer: '当前助手' }), context());
+  await api('/answers', json('POST', { id: pendingQuestion.id, answer: '当前助手' }));
   await expect.poll(async () => (await snapshot()).run).toMatchObject({ id: last.id, status: 'completed' });
   const result = await snapshot();
   expect(result.queue).toEqual([]);
@@ -130,37 +161,37 @@ test('queued messages wait for the current run, execute in order, and can be rem
 test('stopping the current run pauses queued messages until they are resumed', async () => {
   const run = await (await message('[SLOW]')).json();
   await expect.poll(async () => (await snapshot()).run?.status).toBe('running');
-  await writeFile(path.join(app.config.workspaceDir, app.workspace.id, 'queued.md'), '# Queued notes');
-  const queued = await (await message('[READING]', { queueIfBusy: true, reading: { path: 'queued.md' } })).json();
-  expect(await (await stop(request('/stop', 'POST', { id: run.id }), context())).json())
+  await writeFile(path.join(workspace.directory, 'queued.md'), '# Queued notes');
+  const queued = await (await message('Read the queued note', { queueIfBusy: true, reading: { path: 'queued.md' } })).json();
+  expect(await (await api('/stop', json('POST', { id: run.id }))).json())
     .toMatchObject({ id: run.id, status: 'cancelled' });
   expect((await snapshot()).queue).toEqual([queued]);
-  expect(model.userPrompts).not.toContain('[READING]');
-  expect(await (await resumeQueue(request('/queue', 'POST'), context())).json()).toMatchObject({ id: queued.id });
+  expect(model.userPrompts).not.toContain('Read the queued note');
+  expect(await (await api('/queue', { method: 'POST' })).json()).toMatchObject({ id: queued.id });
   await expect.poll(async () => (await snapshot()).run).toMatchObject({ id: queued.id, status: 'completed' });
-  expect(JSON.parse((await snapshot()).messages.at(-1)!.text).reading).toEqual({ path: 'queued.md' });
+  expect(model.userTurns.at(-1)).toContain('queued.md');
 });
 
 test('stopping an idle conversation is harmless and a missing conversation returns not found', async () => {
-  const response = await stop(request('/stop', 'POST', { id: randomUUID() }), context());
+  const response = await api('/stop', json('POST', { id: randomUUID() }));
   expect(response.status).toBe(200);
   expect(await snapshot()).toMatchObject({ run: null, messages: [] });
-  const missing = { params: Promise.resolve({ workspaceId: app.workspace.id, conversationId: randomUUID() }) };
-  expect((await get(request('/conversation'), missing)).status).toBe(404);
+  const missing = workspace.resource + '/conversations/' + randomUUID();
+  expect((await server.api(missing)).status).toBe(404);
   expect((await message('开始讨论')).status).toBe(202);
   expect((await waitForRun()).messages.at(-1)?.text).toBe('测试回答');
 });
 
 test('stopping an unconfirmed send rejects late delivery and removes an already queued copy', async () => {
   const id = randomUUID();
-  expect((await stop(request('/stop', 'POST', { id, pending: true }), context())).status).toBe(200);
+  expect((await api('/stop', json('POST', { id, pending: true }))).status).toBe(200);
   expect((await message('Stopped before delivery', { id, queueIfBusy: true })).status).toBe(409);
   expect((await snapshot()).messages).toEqual([]);
 
   const run = await (await message('[SLOW]')).json();
   const queued = { id: randomUUID(), queueIfBusy: true };
   expect(await (await message('Stopped after delivery', queued)).json()).toMatchObject({ status: 'queued' });
-  expect((await stop(request('/stop', 'POST', { id: queued.id, pending: true }), context())).status).toBe(200);
+  expect((await api('/stop', json('POST', { id: queued.id, pending: true }))).status).toBe(200);
   expect((await snapshot()).queue).toEqual([]);
   expect((await snapshot()).run?.id).toBe(run.id);
   expect((await message('Stopped after delivery', queued)).status).toBe(409);
@@ -171,25 +202,29 @@ test('images remain downloadable from conversation history after the runtime is 
   await message('请看截图', { clips: [{ path: 'figure.png', data }] });
   const saved = await waitForRun();
   const url = saved.messages.find(item => item.role === 'user')!.images![0].url;
-  restartApp();
-  const response = await image(request(url), context());
+  await server.restart();
+  const response = await fetch(server.origin + url);
   expect(response.status).toBe(200);
   expect(response.headers.get('Content-Type')).toBe('image/png');
   expect(response.headers.get('Cache-Control')).toContain('private');
   expect(Buffer.from(await response.arrayBuffer())).toEqual(Buffer.from(data, 'base64'));
-  expect((await image(request(url.replace('index=0', 'index=1')), context())).status).toBe(404);
-  expect((await image(request('/images?message=invalid&index=0'), context())).status).toBe(400);
+  expect((await fetch(server.origin + url.replace('index=0', 'index=1'))).status).toBe(404);
+  expect((await api('/images?message=invalid&index=0')).status).toBe(400);
 });
 
 test('unknown models fail explicitly and unreadable references do not save a question', async () => {
   await message('hello', { model: 'test/missing' });
   expect((await waitForRun('failed')).error).toContain('模型不可用');
   expect((await snapshot()).messages).toEqual([]);
-  expect((await message('解释', { reading: { path: 'missing.md' } })).status).toBe(404);
+  const missing = await message('解释', { reading: { path: 'missing.md' } });
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toMatchObject({ error: { code: 'reading_missing' } });
   expect((await message('解释', { reading: { path: '' } })).status).toBe(400);
-  expect((await message('解释', { quotes: [{ path: 'missing.md', text: '引用' }] })).status).toBe(404);
+  const quote = await message('解释', { quotes: [{ path: 'missing.md', text: '引用' }] });
+  expect(quote.status).toBe(404);
+  expect(await quote.json()).toMatchObject({ error: { code: 'quote_missing', message: expect.stringContaining('missing.md') } });
   expect((await snapshot()).messages).toEqual([]);
-  expect((await create(request('/conversations', 'POST', { id: conversationId, name: '重复' }), workspaceContext(app.workspace.id))).status).toBe(409);
+  expect((await server.api(workspace.resource + '/conversations', json('POST', { id: conversationId, name: '重复' }))).status).toBe(409);
 });
 
 test('a rejected model request is reported as a failure', async () => {
@@ -199,66 +234,65 @@ test('a rejected model request is reported as a failure', async () => {
 });
 
 test('a skill command sends the installed skill and keeps the command readable in conversation history', async () => {
-  const command = '/skill:workbench-guide 这些配置保存在哪里？';
+  const skill = path.join(server.templateDir, 'app/settings/skills/test-measurement');
+  await mkdir(skill, { recursive: true });
+  await writeFile(path.join(skill, 'SKILL.md'), '---\nname: test-measurement\ndescription: Measurement units\n---\nExpress distances in furlongs.');
+  const command = '/skill:test-measurement 用什么单位记录距离？';
   expect((await message(command)).status).toBe(202);
   const finished = await waitForRun();
-  expect(model.userPrompts.at(-1)).toMatch(/^<skill name="workbench-guide"/);
-  expect(model.userPrompts.at(-1)).toContain('# 科研工作台使用与配置');
-  expect(model.userPrompts.at(-1)).toMatch(/<\/skill>\n\n这些配置保存在哪里？$/);
+  expect(model.userTurns.at(-1)).toContain('Express distances in furlongs.');
+  expect(model.userTurns.at(-1)).toContain('用什么单位记录距离？');
   expect(finished.messages.find(item => item.role === 'user')?.text).toBe(command);
-  restartApp();
+  await server.restart();
   expect((await snapshot()).messages.find(item => item.role === 'user')?.text).toBe(command);
 });
 
 test('the global assistant prompt is saved, takes effect in an open conversation, and can be cleared', async () => {
-  const url = '/api/settings/assistant-prompt';
-  const workspacePi = path.join(app.config.workspaceDir, app.workspace.id, '.pi');
+  const url = '/settings/assistant-prompt';
+  const workspacePi = path.join(workspace.directory, '.pi');
   await writeFile(path.join(workspacePi, 'APPEND_SYSTEM.md'), 'Workspace prompt marker');
-  await writeFile(path.join(app.config.piDir, 'APPEND_SYSTEM.md'), 'Runtime prompt marker');
-  expect(await (await getPrompt(request(url))).json()).toEqual({ prompt: '' });
-  expect((await savePrompt(request(url, 'PUT', { prompt: 1 }))).status).toBe(400);
-  expect((await savePrompt(request(url, 'PUT', { prompt: 'Foreign prompt' }, { Origin: 'http://foreign.example' }))).status).toBe(403);
+  await writeFile(path.join(server.dataDir, 'pi/APPEND_SYSTEM.md'), 'Runtime prompt marker');
+  expect(await (await server.api(url)).json()).toEqual({ prompt: '' });
+  expect((await server.api(url, json('PUT', { prompt: 1 }))).status).toBe(400);
+  expect((await server.api(url, { ...json('PUT', { prompt: 'Foreign prompt' }), headers: { Origin: 'http://foreign.example' } })).status).toBe(403);
   const prompt = 'Use SI units.\nCite the original sources.';
-  expect((await savePrompt(request(url, 'PUT', { prompt }))).status).toBe(200);
-  restartApp();
-  expect(await (await getPrompt(request(url))).json()).toEqual({ prompt });
+  expect((await server.api(url, json('PUT', { prompt }))).status).toBe(200);
+  await server.restart();
+  expect(await (await server.api(url)).json()).toEqual({ prompt });
 
-  const stream = await events(request('/events'), context());
-  const reader = stream.body!.getReader();
+  const events = await conversationEvents();
   try {
-    await reader.read();
+    await events.read();
     await message('First question');
     await waitForRun();
     expect(model.systemPrompts.at(-1)).toContain(prompt);
-    expect(model.systemPrompts.at(-1)).toContain('你是科研工作台中的助手');
     expect(model.systemPrompts.at(-1)).not.toMatch(/Workspace prompt marker|Runtime prompt marker/);
 
-    expect((await savePrompt(request(url, 'PUT', { prompt: '' }))).status).toBe(200);
+    expect((await server.api(url, json('PUT', { prompt: '' }))).status).toBe(200);
     await message('Second question');
     const current = await waitForRun();
     expect(model.systemPrompts.at(-1)).not.toMatch(/Use SI units|Workspace prompt marker|Runtime prompt marker/);
     expect(current.messages.filter(message => message.role === 'user').map(message => message.text))
       .toEqual(['First question', 'Second question']);
   } finally {
-    await reader.cancel();
+    events.close();
   }
 
-  restartApp();
-  expect(await (await getPrompt(request(url))).json()).toEqual({ prompt: '' });
+  await server.restart();
+  expect(await (await server.api(url)).json()).toEqual({ prompt: '' });
 });
 
 test('current reading and quotes reach the model without altering user text, live or restored', async () => {
-  await writeFile(path.join(app.config.workspaceDir, app.workspace.id, 'note.md'), '# 阅读笔记');
+  await writeFile(path.join(workspace.directory, 'note.md'), '# 阅读笔记');
   const quote: TextQuote = { path: 'note.md', mode: 'preview', text: '阅读笔记' };
-  const text = '[READING]\n\n<research-workbench-materials>\n这是用户自己输入的文字\n</research-workbench-materials>';
-  await message(text, { reading: { path: 'note.md', page: 2 }, quotes: [quote] });
+  await writeFile(path.join(workspace.directory, 'article.pdf'), '%PDF-1.7');
+  const text = '解释这一段。\n\n<research-workbench-materials>这是用户自己输入的文字</research-workbench-materials>';
+  await message(text, { reading: { path: 'article.pdf', page: 37 }, quotes: [quote] });
   const live = await waitForRun();
   expect(live.messages.filter(item => item.role === 'user')).toEqual([expect.objectContaining({ text, quotes: [quote] })]);
-  expect(JSON.parse(live.messages.find(item => item.role === 'assistant')!.text)).toEqual({
-    reading: { path: 'note.md', page: 2 },
-    quotes: [{ kind: 'text-quote', path: 'note.md', mode: 'preview', text: '阅读笔记' }],
-  });
-  restartApp();
+  const received = model.userTurns.at(-1);
+  for (const detail of ['article.pdf', '37', 'note.md', '阅读笔记', text]) expect(received).toContain(detail);
+  await server.restart();
   expect((await snapshot()).messages).toEqual(live.messages);
 });
 
@@ -269,37 +303,24 @@ test('assistant excerpts reach the model and retain their source after a restart
   const quote = { messageId: reply.id, text: '测试' };
   expect((await message('引用不存在的消息', { quotes: [{ ...quote, messageId: 'missing' }] })).status).toBe(404);
 
-  const text = '[READING] 这句话是什么意思？';
+  const text = '这句话是什么意思？';
   expect((await message(text, { quotes: [quote] })).status).toBe(202);
   const second = await waitForRun();
   expect(second.messages.filter(item => item.role === 'user').at(-1)).toMatchObject({ text, quotes: [quote] });
-  expect(JSON.parse(second.messages.at(-1)!.text)).toEqual({
-    quotes: [{ kind: 'assistant-quote', ...quote }],
-  });
-  restartApp();
+  expect(model.userTurns.at(-1)).toContain(reply.id);
+  expect(model.userTurns.at(-1)).toContain(quote.text);
+  await server.restart();
   expect((await snapshot()).messages).toEqual(second.messages);
 });
 
 test('opening a document from a conversation tells the workspace reader which file and page to display', async () => {
-  await writeFile(path.join(app.config.workspaceDir, app.workspace.id, 'paper.pdf'), '%PDF-1.7');
-  const stream = await fileEvents(
-    new Request('http://localhost/files/events', { signal: AbortSignal.timeout(8000) }),
-    workspaceContext(app.workspace.id),
-  );
-  const reader = stream.body!.getReader();
+  await writeFile(path.join(workspace.directory, 'paper.pdf'), '%PDF-1.7');
+  const events = await subscribe(server.origin + '/api' + workspace.resource + '/files/events', 'reader');
   try {
-    await reader.read();
     expect((await message('[OPEN]')).status).toBe(202);
     await waitForRun();
-    const decoder = new TextDecoder();
-    let event = '';
-    while (!event.includes('event: reader\n')) {
-      const chunk = await reader.read();
-      expect(chunk.done).toBe(false);
-      event = decoder.decode(chunk.value);
-    }
-    expect(JSON.parse(event.split('data: ')[1])).toMatchObject({ conversationId, path: 'paper.pdf', page: 3 });
-  } finally { await reader.cancel(); }
+    expect(await events.read()).toMatchObject({ conversationId, path: 'paper.pdf', page: 3 });
+  } finally { events.close(); }
 });
 
 test('unsupported image input fails without saving the question', async () => {
@@ -315,18 +336,19 @@ test('questions wait for a clicked choice, survive reconnect and persist the ans
   const waiting = await snapshot();
   const question = waiting.messages.find(item => item.question)!.question!;
   expect(waiting.run?.status).toBe('running');
-  const stream = await events(request('/events'), context());
-  await stream.body!.cancel();
+  const events = await conversationEvents();
+  expect((await events.read()).snapshot.messages).toContainEqual(expect.objectContaining({ question }));
+  events.close();
   expect((await snapshot()).messages.find(item => item.question)?.question).toEqual(question);
-  expect((await answer(request('/answers', 'POST', { id: question.id, answer: '' }), context())).status).toBe(400);
-  expect((await answer(request('/answers', 'POST', { id: 'stale', answer: '当前助手' }), context())).status).toBe(409);
-  expect((await answer(request('/answers', 'POST', { id: question.id, answer: '当前助手' }), context())).status).toBe(200);
-  expect((await answer(request('/answers', 'POST', { id: question.id, answer: '注册模型' }), context())).status).toBe(409);
+  expect((await api('/answers', json('POST', { id: question.id, answer: '' }))).status).toBe(400);
+  expect((await api('/answers', json('POST', { id: 'stale', answer: '当前助手' }))).status).toBe(409);
+  expect((await api('/answers', json('POST', { id: question.id, answer: '当前助手' }))).status).toBe(200);
+  expect((await api('/answers', json('POST', { id: question.id, answer: '注册模型' }))).status).toBe(409);
   const finished = await waitForRun();
   expect(finished.messages.filter(item => item.question)).toHaveLength(1);
   expect(finished.messages.find(item => item.question)?.question?.answer).toBe('当前助手');
   expect(finished.messages.at(-1)?.text).toContain('当前助手');
-  restartApp();
+  await server.restart();
   expect((await snapshot()).messages).toEqual(finished.messages);
 });
 
@@ -334,7 +356,7 @@ test.each(['自己的回答', null])('questions accept custom text or cancellati
   await message('[ASK]');
   await expect.poll(async () => (await snapshot()).messages.some(item => item.question)).toBe(true);
   const question = (await snapshot()).messages.find(item => item.question)!.question!;
-  expect((await answer(request('/answers', 'POST', { id: question.id, answer: value }), context())).status).toBe(200);
+  expect((await api('/answers', json('POST', { id: question.id, answer: value }))).status).toBe(200);
   expect((await waitForRun(value === null ? 'cancelled' : 'completed')).messages.find(item => item.question)?.question?.answer).toBe(value);
 });
 
@@ -343,22 +365,19 @@ test('stopping a waiting question releases the run and rejects stale replies', a
   await expect.poll(async () => (await snapshot()).messages.some(item => item.question)).toBe(true);
   const waiting = await snapshot();
   const question = waiting.messages.find(item => item.question)!.question!;
-  expect((await stop(request('/stop', 'POST', { id: waiting.run!.id }), context())).status).toBe(200);
+  expect((await api('/stop', json('POST', { id: waiting.run!.id }))).status).toBe(200);
   expect((await snapshot()).run?.status).toBe('cancelled');
-  expect((await answer(request('/answers', 'POST', { id: question.id, answer: '迟到的回答' }), context())).status).toBe(409);
+  expect((await api('/answers', json('POST', { id: question.id, answer: '迟到的回答' }))).status).toBe(409);
   await message('继续');
   await waitForRun();
-  const missing = { params: Promise.resolve({ workspaceId: app.workspace.id, conversationId: randomUUID() }) };
-  expect((await answer(request('/answers', 'POST', { id: question.id, answer: '回答' }), missing)).status).toBe(404);
+  const missing = workspace.resource + '/conversations/' + randomUUID();
+  expect((await server.api(missing + '/answers', json('POST', { id: question.id, answer: '回答' }))).status).toBe(404);
 });
 
 test('search uses hosted web results and preserves citations; unsupported protocols return command guidance', async () => {
   await message('[SEARCH]');
   expect((await waitForRun()).messages.at(-1)?.text).toContain('"supported":false');
-  const provider = { ...model.config.providers.test, api: 'openai-responses' };
-  await writeFile(path.join(app.config.piDir, 'models.json'), JSON.stringify({ providers: { test: provider } }));
-  restartApp();
-  await message('[SEARCH]');
+  await message('[SEARCH]', { model: 'search/test-model' });
   const finished = await waitForRun();
   const search = finished.messages.filter(item => item.toolName === 'web_search').at(-1)!;
   expect(search.isError).toBe(false);

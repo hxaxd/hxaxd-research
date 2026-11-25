@@ -1,0 +1,33 @@
+diff --git a/node_modules/@earendil-works/pi-coding-agent/dist/core/model-runtime.d.ts b/node_modules/@earendil-works/pi-coding-agent/dist/core/model-runtime.d.ts
+index 5bf6433..0fc5a47 100644
+--- a/node_modules/@earendil-works/pi-coding-agent/dist/core/model-runtime.d.ts
++++ b/node_modules/@earendil-works/pi-coding-agent/dist/core/model-runtime.d.ts
+@@ -2,6 +2,8 @@ import { type AnyModel, type Api, type AssistantImages, type AssistantMessage, t
+ import { type AuthStatus, type CompatibilityRequestConfig, type ProviderConfigInput } from "./provider-composer.ts";
+ import { type ModelRoute, type ModelRouteReason, type VirtualModelDefinition } from "./virtual-models.ts";
+ export interface CreateModelRuntimeOptions {
++    /** Controls where built-in providers look for API keys. */
++    builtinAuthContext?: import("@earendil-works/pi-ai").AuthContext;
+     /** Credential storage. Defaults to the file at authPath. */
+     credentials?: CredentialStore;
+     authPath?: string;
+diff --git a/node_modules/@earendil-works/pi-coding-agent/dist/core/model-runtime.js b/node_modules/@earendil-works/pi-coding-agent/dist/core/model-runtime.js
+index b54a221..1681c48 100644
+--- a/node_modules/@earendil-works/pi-coding-agent/dist/core/model-runtime.js
++++ b/node_modules/@earendil-works/pi-coding-agent/dist/core/model-runtime.js
+@@ -86,6 +86,15 @@ export class ModelRuntime {
+                 : new InMemoryCodingAgentModelsStore());
+         const builtinModelDataGeneratedAt = builtinProviderCatalog.getBuiltinModelDataGeneratedAt();
+         const providers = builtinProviderCatalog.builtinProviders().map((provider) => {
++            const ctx = options.builtinAuthContext;
++            const apiKey = provider.auth.apiKey;
++            if (ctx && apiKey) {
++                provider = { ...provider, auth: { ...provider.auth, apiKey: {
++                    ...apiKey,
++                    check: apiKey.check && ((input) => apiKey.check({ ...input, ctx })),
++                    resolve: (input) => apiKey.resolve({ ...input, ctx }),
++                } } };
++            }
+             if (provider.id === "radius")
+                 return provider;
+             // OpenRouter narrows the catalog to the models, limits and prices of the user's key.

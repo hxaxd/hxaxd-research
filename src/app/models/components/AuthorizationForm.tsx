@@ -34,32 +34,42 @@ export function AuthorizationForm({ providers, initialProviderId, initialAuthori
   const popup = useRef<Window | null>(null);
   const provider = providers.find(provider => provider.id === providerId);
   const waiting = pending(authorization);
+  const waitingId = waiting ? authorization.id : null;
   const url = authorization?.url;
   const authorizationUrl = `/api/model-providers/${providerId}/authorization`;
 
-  function update(next: Authorization) {
+  function update(next: Authorization | null) {
     current.current = next;
     setAuthorization(next);
   }
 
   useEffect(() => {
-    if (!waiting) return;
+    if (!waitingId) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
         const next = await requestJson<ProviderSettings>('/api/model-providers', { signal: controller.signal });
-        const authorization = next.authorization!;
+        if (controller.signal.aborted) return;
+        const authorization = next.authorization;
+        if (authorization?.id !== waitingId) {
+          update(null);
+          setError(t('models.authorizationEnded'));
+          return;
+        }
+        setError('');
         update(authorization);
         if (authorization.status === 'connected') await onConnected(next);
         else if (pending(authorization)) timer = setTimeout(poll, 800);
       } catch (error) {
-        if (!controller.signal.aborted) setError((error as Error).message);
+        if (controller.signal.aborted) return;
+        setError((error as Error).message);
+        timer = setTimeout(poll, 2000);
       }
     }
     timer = setTimeout(poll, 500);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [waiting, onConnected]);
+  }, [waitingId, onConnected, t]);
 
   useEffect(() => {
     if (url && popup.current) popup.current.location.href = url;

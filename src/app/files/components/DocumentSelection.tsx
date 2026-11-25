@@ -49,7 +49,7 @@ export function DocumentSelection({ reading, onQuote, children }: {
       unbindFrame = undefined;
       selectedDocument = undefined;
       setQuote(null);
-      // Only the same-origin workspace document is accessible after navigation.
+      // The browser blocks access to frames from other sites.
       try {
         const doc = frame?.contentDocument;
         if (doc?.body) unbindFrame = observe(doc, doc.body);

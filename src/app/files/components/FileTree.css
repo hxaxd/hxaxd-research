@@ -12,14 +12,17 @@
 
 .file-tree > .file-open {
   width: 100%;
-  border-radius: 8px;
-  /* Files align with folder labels, which sit after a chevron column. */
+  border-radius: var(--radius-item);
+  corner-shape: squircle;
+  /* File rows leave room for the arrow used by folders. */
   padding-inline-start: 26px;
 }
 
-.file-tree > .file-open:hover,
-.file-tree-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .file-tree > .file-open:not(.selected):hover,
+  .file-tree-row:not(.selected):hover {
+    background: var(--hover);
+  }
 }
 
 .file-tree-row {
@@ -27,7 +30,9 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-item);
+  corner-shape: squircle;
+  transition: background-color var(--duration-fast) ease;
 }
 
 .file-tree-row > .file-open {
@@ -45,7 +50,7 @@
 }
 
 .folder-chevron {
-  transition: transform 160ms ease;
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
 .file-tree-folder.is-open > .file-tree-row .folder-chevron {
@@ -60,14 +65,15 @@
   opacity: 0;
 }
 
-.file-tree-row:hover .folder-menu,
+@media (hover: hover) and (pointer: fine) {
+  .file-tree-row:hover .folder-menu {
+    opacity: 1;
+  }
+}
+
 .file-tree-row:focus-within .folder-menu,
 .folder-menu[data-state='open'] {
   opacity: 1;
-}
-
-.file-tree-folder.is-paper > .file-tree-row > .file-open svg {
-  color: var(--accent);
 }
 
 .file-tree-folder.is-paper > .file-tree-row > .file-open span {
@@ -86,6 +92,7 @@
 }
 
 @media (pointer: coarse) {
+  .folder-toggle, .folder-menu { min-width: 44px; min-height: 44px; }
   .folder-menu {
     opacity: 1;
   }

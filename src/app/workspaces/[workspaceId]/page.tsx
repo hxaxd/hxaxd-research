@@ -10,6 +10,7 @@ import { getAppRuntime } from '@/app/runtime';
 import { isApiError } from '@/shared/http/api-error';
 import { idSchema } from '@/shared/schema';
 
+import { readWorkbenchLocation } from './workbench-location';
 import { Workbench } from './Workbench';
 
 export const runtime = 'nodejs';
@@ -36,23 +37,22 @@ export default async function WorkspacePage({
     app.config.workspaceDir,
     workspaceId,
   );
-  const query = await searchParams;
+  const issues: string[] = [];
+  const workspaces = listWorkspaces(app.config.workspaceDir, issues);
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    if (typeof value === 'string') query.set(key, value);
+  }
+  const location = readWorkbenchLocation(query);
   return (
     <Workbench
       key={workspaceId}
       initialWorkspace={workspace}
-      workspaces={listWorkspaces(app.config.workspaceDir)}
+      workspaces={workspaces}
+      workspaceIssues={issues}
       initialConversations={conversations}
       skillCommands={listSkillCommands(app.config, workspaceId)}
-      initialFile={typeof query.file === 'string' ? query.file : null}
-      initialConversation={
-        typeof query.conversation === 'string' &&
-        conversations.some(
-          (conversation) => conversation.id === query.conversation,
-        )
-          ? query.conversation
-          : null
-      }
+      initialLocation={location}
     />
   );
 }

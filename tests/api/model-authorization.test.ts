@@ -3,18 +3,17 @@ import { get } from 'node:http';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
 import { GET as catalog } from '@/app/api/models/route';
-import { POST as connectRoute } from '@/app/api/model-providers/[providerId]/authorization/route';
 import { GET as speechSettings } from '@/app/api/speech/route';
 import { POST as createSpeech } from '@/app/api/speech/connections/route';
 
 import { createTestApp, request, restartApp } from '../support/app';
-import { cancel, connect, disconnect, login, openCallback, providerContext, state, submit } from '../support/chatgpt-authorization';
+import { cancel, connect, disconnect, login, openCallback, state, submit } from '../support/chatgpt-authorization';
 
 let app: Awaited<ReturnType<typeof createTestApp>>;
 beforeEach(async () => { app = await createTestApp(); });
 afterEach(async () => {
   const { authorization } = await state();
-  if (authorization) await cancel(request('/authorization', 'DELETE', { id: authorization.id }));
+  if (authorization) await cancel(authorization.id);
   await app.cleanup();
 });
 
@@ -37,7 +36,7 @@ test.each(['browser', 'manual'])('ChatGPT %s callback connects, survives reload 
   unrelated.searchParams.set('state', 'unrelated');
   expect(await openCallback(unrelated)).toBe(400);
   if (method === 'browser') expect(await openCallback(callback)).toBe(200);
-  else expect((await submit(request('/callback', 'POST', { id, url: String(callback) }))).status).toBe(200);
+  else expect((await submit(id, callback)).status).toBe(200);
   await expect.poll(async () => (await state()).authorization.status).toBe('connected');
   expect((await state()).authorization.providerId).toBe('openai');
   expect(await (await speechSettings(request('/speech'))).json()).toMatchObject({
@@ -49,7 +48,7 @@ test.each(['browser', 'manual'])('ChatGPT %s callback connects, survives reload 
   expect(models.models).not.toContainEqual(expect.objectContaining({ id: 'openai/not-in-sdk' }));
   restartApp();
   expect((await state()).providers).toContainEqual(expect.objectContaining({ id: 'openai', subscription: true, connected: true }));
-  await disconnect(request('/openai', 'DELETE'));
+  await disconnect();
   expect(await (await speechSettings(request('/speech'))).json()).toMatchObject({
     activeId: null, chatgpt: { connected: false },
   });
@@ -106,9 +105,9 @@ test('denying ChatGPT authorization reports the refusal and allows a new attempt
 
 test('competing authorization is rejected, cancellation permits retry, and invalid identity does not connect', async () => {
   const first = await login();
-  expect((await connect(request('/authorization', 'POST', { id: first.id }))).status).toBe(200);
-  expect((await connect(request('/authorization', 'POST', { id: randomUUID() }))).status).toBe(409);
-  expect((await cancel(request('/authorization', 'DELETE', { id: first.id }))).status).toBe(200);
+  expect((await connect({ id: first.id })).status).toBe(200);
+  expect((await connect({ id: randomUUID() })).status).toBe(409);
+  expect((await cancel(first.id)).status).toBe(200);
   expect((await state()).authorization.status).toBe('cancelled');
   const invalid = await login({ invalidNonce: true });
   expect(await openCallback(invalid.callback)).toBe(200);
@@ -119,9 +118,9 @@ test('competing authorization is rejected, cancellation permits retry, and inval
 
 test('authorization callbacks and cancellation reject attempts that are not awaiting a response', async () => {
   const id = randomUUID();
-  expect((await cancel(request('/authorization', 'DELETE', { id }))).status).toBe(409);
-  expect((await submit(request('/callback', 'POST', { id, url: 'http://127.0.0.1:1455/auth/callback?code=x' }))).status).toBe(409);
-  expect((await connect(request('/authorization', 'POST', {}))).status).toBe(400);
+  expect((await cancel(id)).status).toBe(409);
+  expect((await submit(id, 'http://127.0.0.1:1455/auth/callback?code=x')).status).toBe(409);
+  expect((await connect({})).status).toBe(400);
   expect((await state()).authorization).toBeNull();
 });
 
@@ -130,7 +129,7 @@ test('an empty installation lists available authorization methods without regist
     providers: [], connections: [], authorization: null,
     authorizationProviders: expect.arrayContaining([{ id: 'openai', name: 'ChatGPT', capabilities: ['text', 'speech'] }]),
   });
-  expect((await connectRoute(request('/authorization', 'POST', { id: randomUUID() }), providerContext('unknown'))).status).toBe(404);
+  expect((await connect({ id: randomUUID() }, 'unknown')).status).toBe(404);
   expect((await state()).authorization).toBeNull();
 });
 
@@ -145,7 +144,7 @@ test('adding and removing account authorization preserves a selected API speech 
   expect(await (await speechSettings(request('/speech'))).json()).toMatchObject({
     activeId, chatgpt: { connected: true },
   });
-  await disconnect(request('/openai', 'DELETE'));
+  await disconnect();
   expect(await (await speechSettings(request('/speech'))).json()).toMatchObject({
     activeId, chatgpt: { connected: false },
   });

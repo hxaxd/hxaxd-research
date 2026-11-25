@@ -9,22 +9,23 @@ import { requestJson } from '@/shared/http/request-json';
 
 import { adjustRange, insertVoiceText, removeRanges, type TextRange } from '../voice-draft';
 import { applyVoiceEvent, pendingVoiceText, type VoiceItem, type VoiceServerEvent } from '../voice-events';
-import { recordPcm, type PcmRecording } from './voice-recorder';
+import { monoPcmWav, pcmBytesPerSample, pcmSampleRate } from '@/app/speech/wav';
+import { recordPcm } from './voice-recorder';
 
 export type VoiceState = 'idle' | 'permission' | 'recording' | 'finishing';
 
+
+type RecordingResult = { kind: 'realtime' } | { kind: 'file'; audio: Blob; filename: string };
+type Recording = { stop: () => Promise<RecordingResult>; cancel: () => void };
+
 type Session = {
   active: ActiveSpeech;
-  canceled: boolean;
   finishing: boolean;
-  connected: boolean;
   controller: AbortController;
   ready?: Promise<void>;
-  socket?: WebSocket;
-  stream?: MediaStream;
-  pcm?: PcmRecording;
-  recorder?: MediaRecorder;
-  chunks: Blob[];
+  connection?: { socket: WebSocket; ready: boolean };
+  releaseInput?: () => void;
+  recording?: Recording & { releaseInput: () => void };
   audio: ArrayBuffer[];
   sentSamples: number;
   clock?: ReturnType<typeof setInterval>;
@@ -52,16 +53,18 @@ async function openMicrophone(t: ReturnType<typeof useTranslations>) {
 }
 
 function dispose(session: Session) {
-  session.canceled = true;
   clearInterval(session.clock);
   clearTimeout(session.timeout);
   session.controller.abort();
-  session.pcm?.cancel();
-  if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
-  session.stream?.getTracks().forEach(track => track.stop());
-  session.socket?.close();
-  session.chunks = [];
-  session.audio = [];
+  session.recording?.cancel();
+  session.recording?.releaseInput();
+  session.releaseInput?.();
+  session.connection?.socket.close();
+}
+
+function readySocket(session: Session) {
+  const connection = session.connection;
+  if (connection?.ready && connection.socket.readyState === WebSocket.OPEN) return connection.socket;
 }
 
 export function useVoiceInput({ text, onTextChange, textarea }: {
@@ -98,30 +101,28 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
     const content = chunk.trim();
     if (!content) return;
     const node = textarea.current;
-    const focused = Boolean(node && document.activeElement === node);
-    const caret = focused ? node!.selectionStart : null;
+    const caret = node && document.activeElement === node ? node.selectionStart : null;
     const result = insertVoiceText(textRef.current, anchorRef.current, content);
     const insertedLength = result.inserted.end - result.inserted.start;
     anchorRef.current = result.range;
     insertedRef.current = [...insertedRef.current, result.inserted];
     textRef.current = result.text;
     onTextChange(result.text);
-    if (focused && caret !== null) {
+    if (caret !== null) {
       const position = caret <= result.inserted.start ? caret
         : caret >= result.inserted.end ? caret + insertedLength : result.inserted.end;
       requestAnimationFrame(() => {
         const current = textarea.current;
         if (!current || document.activeElement !== current) return;
-        const bounded = Math.max(0, Math.min(position, current.value.length));
-        current.setSelectionRange(bounded, bounded);
+        current.setSelectionRange(position, position);
       });
     }
   }
 
   function finish(session: Session) {
-    dispose(session);
     if (sessionRef.current !== session) return;
     sessionRef.current = null;
+    dispose(session);
     insertedRef.current = [];
     itemsRef.current.clear();
     setState('idle');
@@ -131,13 +132,12 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
   }
 
   function fail(session: Session, message: string) {
-    if (sessionRef.current !== session || session.canceled) return;
+    if (sessionRef.current !== session) return;
     finish(session);
     setError(message);
   }
 
   function handleEvent(session: Session, event: VoiceServerEvent) {
-    if (session.canceled) return;
     const result = applyVoiceEvent(itemsRef.current, event, t);
     if (result.error) {
       fail(session, result.error);
@@ -152,14 +152,13 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
     }
   }
 
-  function flushAudio(session: Session) {
-    if (!session.connected || session.canceled || session.socket!.readyState !== WebSocket.OPEN) return;
+  function flushAudio(session: Session, socket: WebSocket) {
     for (const audio of session.audio) {
-      session.socket!.send(JSON.stringify({
+      socket.send(JSON.stringify({
         type: 'input_audio_buffer.append',
         audio: btoa(String.fromCharCode(...new Uint8Array(audio))),
       }));
-      session.sentSamples += audio.byteLength / 2;
+      session.sentSamples += audio.byteLength / pcmBytesPerSample;
     }
     session.audio = [];
   }
@@ -169,9 +168,10 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
     const result = await requestJson<SpeechRealtimeSession>('/api/speech/realtime', {
       method: 'POST', signal, body: JSON.stringify({ connectionId: session.active.id }),
     });
-    if (session.canceled) return;
+    signal.throwIfAborted();
     const socket = new WebSocket(result.url, ['realtime', `openai-insecure-api-key.${result.key}`]);
-    session.socket = socket;
+    const connection = { socket, ready: false };
+    session.connection = connection;
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => settled(new Error(t('errors.speechConnectTimeout'))), result.timeoutMs);
       function settled(error?: Error) {
@@ -186,22 +186,22 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
       socket.onerror = () => {
         const message = t('errors.speechNetwork');
         settled(new Error(message));
-        if (session.connected) fail(session, message);
+        if (connection.ready) fail(session, message);
       };
       socket.onclose = () => {
-        if (session.canceled) return;
+        if (signal.aborted) return;
         const message = t('errors.speechClosed');
         settled(new Error(message));
-        if (session.connected) fail(session, message);
+        if (connection.ready) fail(session, message);
       };
       socket.onmessage = event => {
-        if (session.canceled) return;
+        if (signal.aborted) return;
         try {
           const message = JSON.parse(event.data);
           if (message.type === 'session.updated') {
-            session.connected = true;
+            connection.ready = true;
             setConnecting(false);
-            flushAudio(session);
+            flushAudio(session, socket);
             settled();
           } else handleEvent(session, message);
         } catch {
@@ -212,26 +212,77 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
   }
 
   async function startRecording(session: Session) {
-    const stream = await openMicrophone(t);
-    if (session.canceled) { stream.getTracks().forEach(track => track.stop()); return; }
-    session.stream = stream;
-    if (session.active.protocol === 'realtime') {
+    const { active } = session;
+    const { signal } = session.controller;
+    const wav = active.protocol === 'file' && active.audioFormat === 'wav';
+    let context: AudioContext | undefined;
+    const maxBytes = wav ? active.maxSeconds * pcmSampleRate * pcmBytesPerSample : 0;
+    if (active.protocol === 'realtime' || wav) {
       if (typeof AudioWorkletNode === 'undefined') throw new Error(t('errors.recordingUnsupported'));
-      const recorder = await recordPcm(stream, audio => {
-        if (session.canceled) return;
+      // Some browsers require a tap to start audio.
+      context = new AudioContext();
+      const audioContext = context;
+      session.releaseInput = () => { void audioContext.close(); };
+    }
+    const stream = await openMicrophone(t);
+    const stopTracks = () => stream.getTracks().forEach(track => track.stop());
+    if (signal.aborted) { stopTracks(); return; }
+    const closeContext = session.releaseInput;
+    const releaseInput = () => { stopTracks(); closeContext?.(); };
+    session.releaseInput = releaseInput;
+    let recording: Recording;
+    if (context) {
+      const chunks: ArrayBuffer[] = [];
+      let recordedBytes = 0;
+      const recorder = await recordPcm(context, stream, audio => {
+        if (signal.aborted) return;
+        if (wav) {
+          const remaining = maxBytes - recordedBytes;
+          if (remaining <= 0) return;
+          const chunk = audio.byteLength <= remaining ? audio : audio.slice(0, remaining);
+          chunks.push(chunk);
+          recordedBytes += chunk.byteLength;
+          if (recordedBytes === maxBytes) void stop();
+          return;
+        }
         session.audio.push(audio);
-        flushAudio(session);
+        const socket = readySocket(session);
+        if (socket) flushAudio(session, socket);
       });
-      if (session.canceled) { recorder.cancel(); return; }
-      session.pcm = recorder;
+      if (signal.aborted) { recorder.cancel(); return; }
+      recording = {
+        cancel: recorder.cancel,
+        async stop() {
+          await recorder.stop();
+          if (!wav) return { kind: 'realtime' };
+          if (!recordedBytes) throw new Error(t('errors.recordingEmpty'));
+          return { kind: 'file', audio: monoPcmWav(chunks, pcmSampleRate), filename: 'recording.wav' };
+        },
+      };
     } else {
       if (typeof MediaRecorder === 'undefined') throw new Error(t('errors.recordingUnsupported'));
       const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(value => MediaRecorder.isTypeSupported(value));
       const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-      session.recorder = recorder;
-      recorder.ondataavailable = event => { if (!session.canceled && event.data.size) session.chunks.push(event.data); };
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       recorder.start(500);
+      recording = {
+        cancel() {
+          recorder.ondataavailable = null;
+          if (recorder.state !== 'inactive') recorder.stop();
+        },
+        async stop() {
+          const stopped = new Promise<void>(resolve => recorder.addEventListener('stop', () => resolve(), { once: true }));
+          recorder.stop();
+          await stopped;
+          if (!chunks.length) throw new Error(t('errors.recordingEmpty'));
+          const audio = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          return { kind: 'file', audio, filename: audio.type.includes('mp4') ? 'recording.mp4' : 'recording.webm' };
+        },
+      };
     }
+    session.recording = { ...recording, releaseInput };
+    session.releaseInput = undefined;
     setState('recording');
     const started = Date.now();
     session.clock = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 250);
@@ -246,8 +297,8 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
     anchorRef.current = { start: node.selectionStart, end: node.selectionEnd };
     insertedRef.current = [];
     const session: Session = {
-      active, canceled: false, finishing: false, connected: false,
-      controller: new AbortController(), chunks: [], audio: [], sentSamples: 0,
+      active, finishing: false,
+      controller: new AbortController(), audio: [], sentSamples: 0,
     };
     sessionRef.current = session;
     setState('permission');
@@ -265,37 +316,34 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
 
   async function stop() {
     const session = sessionRef.current;
-    if (!session || session.canceled || session.finishing) return;
+    if (!session?.recording || session.finishing) return;
+    const capture = session.recording;
+    const { signal } = session.controller;
     session.finishing = true;
     setState('finishing');
     clearInterval(session.clock);
     try {
-      if (session.active.protocol === 'realtime') {
-        await session.pcm!.stop();
-        session.stream!.getTracks().forEach(track => track.stop());
+      const recording = await capture.stop();
+      signal.throwIfAborted();
+      session.recording = undefined;
+      capture.releaseInput();
+      if (recording.kind === 'realtime') {
         await session.ready;
-        if (session.canceled) return;
-        flushAudio(session);
+        signal.throwIfAborted();
+        const socket = readySocket(session);
+        if (!socket) throw new Error(t('errors.speechClosed'));
+        flushAudio(session, socket);
         if (!session.sentSamples) throw new Error(t('errors.recordingEmpty'));
-        session.socket!.send(JSON.stringify({ type: 'input_audio_buffer.commit' }));
+        socket.send(JSON.stringify({ type: 'input_audio_buffer.commit' }));
         session.timeout = setTimeout(() => fail(session, t('errors.transcriptionTimeout')), 20000);
       } else {
-        const recorder = session.recorder!;
-        const stopped = new Promise<void>(resolve => recorder.addEventListener('stop', () => resolve(), { once: true }));
-        recorder.stop();
-        await stopped;
-        session.stream!.getTracks().forEach(track => track.stop());
-        if (session.canceled) return;
-        const blob = new Blob(session.chunks, { type: recorder.mimeType || 'audio/webm' });
-        session.chunks = [];
-        if (!blob.size) throw new Error(t('errors.recordingEmpty'));
         const form = new FormData();
         form.set('connectionId', session.active.id);
-        form.set('audio', blob, blob.type.includes('mp4') ? 'recording.mp4' : 'recording.webm');
+        form.set('audio', recording.audio, recording.filename);
         const result = await requestJson<{ text: string }>('/api/speech/transcriptions', {
-          method: 'POST', body: form, signal: session.controller.signal,
+          method: 'POST', body: form, signal,
         });
-        if (session.canceled) return;
+        signal.throwIfAborted();
         commit(result.text);
         finish(session);
       }

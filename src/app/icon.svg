@@ -1,9 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <rect width="32" height="32" rx="8" fill="#3a5fc0"/>
-  <g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-     transform="translate(4 4) scale(0.75)">
-    <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/>
-    <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>
-    <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>
-  </g>
+  <defs>
+    <linearGradient id="cover" x1="0" x2=".8" y1="0" y2="1">
+      <stop stop-color="#50517d"/>
+      <stop offset="1" stop-color="#202036"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" x2=".5" y1="0" y2="1">
+      <stop stop-color="#f7f6ff"/>
+      <stop offset="1" stop-color="#e2e0ff"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".25" y2="1">
+      <stop stop-color="#9292bc"/>
+      <stop offset="1" stop-color="#4a4a70"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#cover)" stroke="url(#rim)" stroke-width=".75"
+    d="M11 .5H21
+       C24 .5 26.8 .5 29.15 2.85C31.5 5.2 31.5 8 31.5 11V21
+       C31.5 24 31.5 26.8 29.15 29.15C26.8 31.5 24 31.5 21 31.5H11
+       C8 31.5 5.2 31.5 2.85 29.15C.5 26.8 .5 24 .5 21V11
+       C.5 8 .5 5.2 2.85 2.85C5.2 .5 8 .5 11 .5Z"/>
+  <path fill="url(#page)" d="M5.5 8.5c3.7-.1 6.8 1 9.25 3.25v12c-2.6-1.9-5.7-2.8-9.25-2.65Z"/>
+  <path fill="#b4affc" d="M17.25 11.75c2.65-2.3 5.75-3.4 9.25-3.25v5.25l-9.25 10Z"/>
+  <path fill="#7673c9" d="m20.5 20.25 6-6.5v7.35c-2.15-.1-4.05.17-6 .8Z"/>
 </svg>

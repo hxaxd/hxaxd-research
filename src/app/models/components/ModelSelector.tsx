@@ -3,7 +3,7 @@
 import './ModelSelector.css';
 
 import * as Popover from '@radix-ui/react-popover';
-import { Check, ChevronDown, Search, Settings2 } from 'lucide-react';
+import { Check, Search, Settings2, SlidersHorizontal } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -23,6 +23,8 @@ export function ModelSelector({ models, model, onModelChange, thinking, onThinki
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openingSettings = useRef(false);
   const selected = models.find(item => item.id === model);
   const visible = models.filter(item => `${item.name} ${item.provider} ${item.id}`.toLowerCase().includes(query.toLowerCase()));
   const names = {
@@ -31,14 +33,22 @@ export function ModelSelector({ models, model, onModelChange, thinking, onThinki
   };
 
   return <Popover.Root open={open} onOpenChange={value => { setOpen(value); setQuery(''); }}>
-    <Popover.Trigger className="model-selector-trigger" aria-label={t('models.select')}
-      title={selected?.name ?? t('models.none')} disabled={disabled}>
+    <Popover.Trigger ref={trigger} className="model-selector-trigger" aria-label={t('models.select')}
+      aria-description={selected?.name ?? t('models.none')} title={selected?.name ?? t('models.none')} disabled={disabled}>
+      <SlidersHorizontal size={17} aria-hidden="true" />
+      <span className="model-selector-name">{selected?.name || t('models.select')}</span>
       <span className="model-connection" data-connected={connected} role="status" aria-label={connected ? t('conversations.connected') : t('conversations.connecting')} />
-      <span>{selected?.name ?? t('models.none')}</span><ChevronDown size={13} aria-hidden="true" />
     </Popover.Trigger>
     <Popover.Portal>
       <Popover.Content ref={panel} className="model-selector-panel menu-surface" side="top" align="start" sideOffset={10} collisionPadding={12}
         aria-label={t('models.select')} tabIndex={-1}
+        onCloseAutoFocus={event => {
+          if (openingSettings.current) {
+            event.preventDefault();
+            openingSettings.current = false;
+            openSettings('models', trigger.current);
+          }
+        }}
         onOpenAutoFocus={event => {
           if (window.matchMedia('(pointer: coarse)').matches) { event.preventDefault(); panel.current?.focus(); }
         }}>
@@ -61,7 +71,10 @@ export function ModelSelector({ models, model, onModelChange, thinking, onThinki
             <span>{names[level]}</span>
           </label>)}</div>
         </fieldset>}
-        <button className="model-settings-link" onClick={() => { setOpen(false); openSettings('models'); }}>
+        <button className="model-settings-link" onClick={() => {
+          openingSettings.current = true;
+          setOpen(false);
+        }}>
           <Settings2 size={15} aria-hidden="true" />{t('models.settings')}
         </button>
       </Popover.Content>

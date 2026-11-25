@@ -8,7 +8,7 @@ import { useTranslations } from 'use-intl';
 import * as Select from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
-export function ChoiceSelect({
+export function ChoiceSelect<Value extends string>({
   label,
   value,
   items,
@@ -16,14 +16,14 @@ export function ChoiceSelect({
   disabled,
 }: {
   label: string;
-  value: string;
-  items: { id: string; name: string }[];
-  onChange: (id: string) => void;
+  value: Value;
+  items: { id: Value; name: string }[];
+  onChange: (id: Value) => void;
   disabled?: boolean;
 }) {
   const t = useTranslations();
   return (
-    <Select.Root value={value} onValueChange={onChange} disabled={disabled}>
+    <Select.Root value={value} onValueChange={id => onChange(id as Value)} disabled={disabled}>
       <Select.Trigger
         className="choice-trigger"
         aria-label={label}

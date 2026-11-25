@@ -5,8 +5,7 @@ export const apiErrorSchema = z.object({
 });
 export type ApiErrorResponse = z.infer<typeof apiErrorSchema>;
 
-// Bundled server chunks can hold separate copies of this module; a global symbol
-// keeps the brand intact so route handlers still recognise their own errors.
+// Each server bundle can have its own ApiError class.
 const brand = Symbol.for('hxaxd-research.api-error');
 
 export class ApiError extends Error {

@@ -16,8 +16,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   font-weight: 600;
+}
+
+.reader-file-icon { color: var(--muted); }
+@container header-center (max-width: 420px) {
+  .reader-file-icon { display: none; }
 }
 
 .reader-tools {
@@ -49,7 +54,7 @@
   padding: clamp(24px, 6cqi, 56px) clamp(16px, 5%, 40px) 64px;
   background: var(--paper);
   color: var(--ink);
-  font: 1.15rem/1.85 Spectral, Georgia, "Noto Serif SC", "Songti SC", SimSun, serif;
+  font: 1.125rem/1.8 var(--font-reading);
 }
 
 .document-markdown > * {
@@ -88,7 +93,7 @@
 .document-markdown th,
 .document-markdown td {
   border-width: 0 0 1px;
-  font: .9em/1.6 system-ui, sans-serif;
+  font: .9em/1.6 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -108,9 +113,7 @@
 .text-preview pre {
   margin: 0;
   padding: 28px;
-  font: 13px/1.95 Consolas,
-    'Courier New',
-    monospace;
+  font: .928571rem/1.75 var(--font-mono);
   tab-size: 2;
 }
 
@@ -120,5 +123,5 @@
   border-left: 3px solid var(--strong-line);
   color: var(--muted);
   background: var(--ground);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }

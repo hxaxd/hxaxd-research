@@ -1,11 +1,5 @@
 import type { ReadingContext } from './schema';
 
-/**
- * Links written by the model usually point at workspace files, either as a
- * relative path (`papers/a/paper.pdf`), an absolute path that contains the
- * workspace folder, or one of the app's own file URLs. Anything else stays a
- * normal link so external sources keep opening in the browser.
- */
 const scheme = /^[a-z][a-z\d+.-]*:/i;
 
 function escapeRegExp(value: string) {
@@ -26,7 +20,6 @@ function decode(value: string) {
   }
 }
 
-/** Workspace paths are stored with forward slashes; `?` never belongs to a file name. */
 function normalize(value: string) {
   return value.replaceAll('\\', '/').split(/[?#]/)[0];
 }
@@ -39,16 +32,34 @@ function documentPath(value: string, page?: number): ReadingContext | null {
   return { path: trimmed, ...(/\.pdf$/i.test(trimmed) && page !== undefined ? { page } : {}) };
 }
 
+export function documentReading({ path, mode, page }: ReadingContext): ReadingContext {
+  if (/\.(md|markdown|html?)$/i.test(path)) return { path, mode: mode ?? 'preview' };
+  if (/\.pdf$/i.test(path) && page !== undefined) return { path, page };
+  return { path };
+}
+
+export function readingFromQuery(query: URLSearchParams) {
+  const path = query.get('file');
+  const page = Number(query.get('page'));
+  return path ? documentReading({
+    path,
+    mode: query.get('mode') === 'source' ? 'source' : 'preview',
+    page: Number.isSafeInteger(page) && page > 0 ? page : undefined,
+  }) : null;
+}
+
 export function resolveWorkspaceLink(href: string, workspaceId: string, origin?: string): ReadingContext | null {
   const raw = href.trim();
   if (!raw || raw.startsWith('#')) return null;
   const page = pageHint(raw);
-  // Keep the query string for the API URL check below; path handling strips it again.
   const value = raw.replaceAll('\\', '/');
 
   const absoluteWeb = /^(?:https?:|\/\/)/i.test(value);
   const url = URL.parse(value, origin ?? 'http://workspace.local');
   if (absoluteWeb && (!origin || url?.origin !== origin)) return null;
+  if (url && /^\/workspaces\/[^/]+$/.test(url.pathname)) {
+    return url.pathname === '/workspaces/' + workspaceId ? readingFromQuery(url.searchParams) : null;
+  }
   if (url && /^https?:$/.test(url.protocol) && url.pathname.startsWith('/api/workspaces/')) {
     const prefix = `/api/workspaces/${workspaceId}`;
     if (url.pathname === `${prefix}/file`) {
@@ -60,7 +71,6 @@ export function resolveWorkspaceLink(href: string, workspaceId: string, origin?:
   }
   if (absoluteWeb || (scheme.test(value) && !/^(?:file:|[a-z]:\/)/i.test(value))) return null;
 
-  // Absolute paths that pass through the workspace folder, such as C:/…/workspaces/<id>/papers/a.pdf.
   const marker = new RegExp(`/workspaces/${escapeRegExp(workspaceId)}/`, 'i').exec(normalize(value));
   if (marker) return documentPath(decode(normalize(value).slice(marker.index + marker[0].length)), page);
 

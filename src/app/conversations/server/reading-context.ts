@@ -6,8 +6,21 @@ import type { SessionManager } from '@earendil-works/pi-coding-agent';
 
 import type { ImageClip, ReadingContext } from '@/app/files/schema';
 import { resolveWorkspacePath } from '@/app/files/server/paths';
-import { ApiError } from '@/shared/http/api-error';
+import { ApiError, isApiError } from '@/shared/http/api-error';
 import type { ConversationQuote } from '../schema';
+
+async function requireMaterial(root: string, workspaceId: string, path: string, kind: 'reading' | 'quote') {
+  const code = kind === 'reading' ? 'reading_missing' : 'quote_missing';
+  const message = () => t(kind === 'reading' ? 'errors.readingUnavailable' : 'errors.quoteUnavailable', { path });
+  try {
+    const target = await resolveWorkspacePath(root, workspaceId, path);
+    if (!(await stat(target)).isFile()) throw new ApiError(400, code, message());
+  } catch (error) {
+    if ((isApiError(error) && error.code === 'file_missing') || (error as NodeJS.ErrnoException).code === 'ENOENT')
+      throw new ApiError(404, code, message());
+    throw error;
+  }
+}
 
 export async function buildReadingContext(
   root: string,
@@ -20,9 +33,7 @@ export async function buildReadingContext(
   if (!reading && !clips.length && !quotes.length) return null;
   const context: string[] = [];
   if (reading) {
-    const target = await resolveWorkspacePath(root, workspaceId, reading.path);
-    if (!(await stat(target)).isFile())
-      throw new ApiError(400, 'invalid_file', t('errors.readingFile'));
+    await requireMaterial(root, workspaceId, reading.path, 'reading');
     context.push('用户当前打开的文件和页码如下。“这篇论文”“这里”等表述优先指向当前文件。请按问题需要读取文件内容。', JSON.stringify(reading));
   }
   if (clips.length) {
@@ -38,8 +49,7 @@ export async function buildReadingContext(
         context.push(JSON.stringify({ kind: 'assistant-quote', ...quote }));
         continue;
       }
-      const target = await resolveWorkspacePath(root, workspaceId, quote.path);
-      if (!(await stat(target)).isFile()) throw new ApiError(400, 'invalid_file', t('errors.quoteFile'));
+      await requireMaterial(root, workspaceId, quote.path, 'quote');
       context.push(JSON.stringify({ kind: 'text-quote', ...quote }));
     }
   }

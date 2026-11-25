@@ -23,15 +23,22 @@ export function openCallback(url: URL) {
   });
 }
 
-export const providerContext = (providerId = 'openai') => ({ params: Promise.resolve({ providerId }) });
-export const connect = (request: Request) => connectRoute(request, providerContext());
-export const cancel = (request: Request) => cancelRoute(request, providerContext());
-export const submit = (request: Request) => submitRoute(request, providerContext());
-export const disconnect = (request: Request) => disconnectRoute(request, providerContext());
+const provider = '/model-providers/openai';
+const context = (providerId = 'openai') => ({ params: Promise.resolve({ providerId }) });
+export function connect(body: object, providerId = 'openai') {
+  return connectRoute(request('/model-providers/' + providerId + '/authorization', 'POST', body), context(providerId));
+}
+export function cancel(id: string) {
+  return cancelRoute(request(provider + '/authorization', 'DELETE', { id }), context());
+}
+export function submit(id: string, url: URL | string) {
+  return submitRoute(request(provider + '/authorization/callback', 'POST', { id, url: String(url) }), context());
+}
+export function disconnect() { return disconnectRoute(request(provider, 'DELETE'), context()); }
 export async function state() { return (await settings(request('/model-providers'))).json(); }
 export async function login(options: { invalidNonce?: boolean; catalogStatus?: number; tokenStatus?: number; tokenError?: string; networkFailure?: boolean; scope?: string } = {}) {
   const id = randomUUID();
-  expect((await connect(request('/authorization', 'POST', { id }))).status).toBe(200);
+  expect((await connect({ id })).status).toBe(200);
   await expect.poll(async () => (await state()).authorization?.url).toBeTruthy();
   const authorization = new URL((await state()).authorization.url);
   const callback = new URL(authorization.searchParams.get('redirect_uri')!);

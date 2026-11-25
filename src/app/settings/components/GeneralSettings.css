@@ -1,10 +1,11 @@
 .general-settings {
   display: grid;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
 }
 
 .general-settings h3 {
-  font-size: 1.071429rem;
+  font-size: var(--type-section);
   font-weight: 600;
 }
 
@@ -12,13 +13,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding-block: 8px;
+  gap: 6px 16px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--pane-divider);
   flex-wrap: wrap;
 }
 
+.settings-row:last-child { border-bottom: 0; }
+
 .settings-row .choice-trigger {
-  min-width: 160px;
+  width: min(100%, 160px);
+  min-width: 0;
   justify-content: space-between;
   border-color: var(--control-line);
   background: var(--control);
@@ -29,7 +34,9 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  width: min(100%, 330px);
+  flex: 1 1 220px;
+  max-width: 280px;
+  min-width: 0;
 }
 
 .settings-size-control input[type='range'] {
@@ -45,14 +52,45 @@
   cursor: pointer;
 }
 
+@supports selector(::-webkit-slider-thumb) {
+  .settings-size-control input[type='range'] { appearance: none; }
+  .settings-size-control input[type='range']::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 4px;
+    background: linear-gradient(to right, var(--accent) var(--range-fill), var(--line) var(--range-fill));
+  }
+  .settings-size-control input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    margin-block-start: -5px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid var(--strong-line);
+    background: var(--paper);
+    box-shadow: var(--control-shadow);
+  }
+}
+
+@media (forced-colors: active) {
+  .settings-size-control input[type='range'],
+  .settings-size-control input[type='range']::-webkit-slider-thumb { appearance: auto; }
+}
+
 .settings-size-control .icon-button {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--control-size);
+  min-height: var(--control-size);
 }
 
 .settings-size-control output {
   min-width: 4ch;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
+}
+
+.settings-page:has(.general-settings) { container-type: inline-size; }
+@container (max-width: 220px) {
+  .settings-row { align-items: start; gap: 4px; }
+  .settings-size-control { flex-wrap: wrap; }
+  .settings-size-control input[type='range'] { flex: 1 0 100%; order: -1; }
 }

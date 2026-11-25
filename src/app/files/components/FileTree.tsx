@@ -21,18 +21,17 @@ type TreeProps = {
 };
 
 export function useFileList(workspaceId: string, params: Record<string, string>, revision: number, enabled = true) {
-  const [files, setFiles] = useState<FileEntry[] | null>(null);
-  const [error, setError] = useState('');
-  const query = new URLSearchParams(params).toString();
+  const url = `/api/workspaces/${workspaceId}/files?${new URLSearchParams(params)}`;
+  const [result, setResult] = useState<{ url: string; files: FileEntry[] | null; error: string } | null>(null);
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    void requestJson<FileEntry[]>(`/api/workspaces/${workspaceId}/files?${query}`, { signal: controller.signal })
-      .then(result => { setFiles(result); setError(''); })
-      .catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    void requestJson<FileEntry[]>(url, { signal: controller.signal })
+      .then(files => setResult({ url, files, error: '' }))
+      .catch(error => { if (!controller.signal.aborted) setResult({ url, files: null, error: error.message }); });
     return () => controller.abort();
-  }, [workspaceId, query, revision, enabled]);
-  return { files, error };
+  }, [url, revision, enabled]);
+  return enabled && result?.url === url ? result : { files: null, error: '' };
 }
 
 export function FileTree({ directory, ...props }: TreeProps & { directory: string }) {
@@ -60,10 +59,6 @@ export function FileRow({ file, activePath, onOpenFile, showPath }: {
   </button>;
 }
 
-/**
- * A folder row. Paper folders show their title and open the main PDF on click;
- * the chevron reveals the folder's files (translations, notes, sources).
- */
 export function FileTreeFolder({ file, showPath, ...props }: TreeProps & { file: FileEntry; showPath?: boolean }) {
   const t = useTranslations();
   const inside = !!props.activePath?.startsWith(`${file.path}/`);

@@ -1,4 +1,3 @@
-// Shared by the Node server and native environment setup commands.
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +31,7 @@ const configuration = z.strictObject({
     speechSecretMs: positive.default(20000),
     speechRealtimeMs: positive.default(30000),
     speechTranscriptionMs: positive.default(120000),
+    speechSynthesisMs: positive.default(120000),
     speechProbeMs: positive.default(10000),
   }).prefault({}),
   agent: z.strictObject({

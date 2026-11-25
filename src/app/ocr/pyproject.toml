@@ -2,7 +2,7 @@
 name = "research-ocr"
 version = "1.0.0"
 requires-python = ">=3.12,<3.13"
-# The native doc_parser command exports DOCX alongside JSON and Markdown.
+# PaddleOCR needs python-docx for its Word export.
 dependencies = ["paddleocr[doc-parser]==3.7.0", "python-docx==1.2.0"]
 
 [project.optional-dependencies]

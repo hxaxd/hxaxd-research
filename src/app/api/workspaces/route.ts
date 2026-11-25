@@ -1,4 +1,4 @@
-import { handleApiRequest } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput } from '@/app/api/handle-request';
 import { createWorkspaceSchema } from '@/app/workspaces/schema';
 import {
   createWorkspace,
@@ -21,7 +21,7 @@ export function POST(request: Request) {
     return Response.json(
       createWorkspace(
         app.config.workspaceDir,
-        createWorkspaceSchema.parse(await request.json()),
+        parseJsonInput(createWorkspaceSchema, await request.text()),
       ),
       { status: 201 },
     );

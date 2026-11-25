@@ -1,4 +1,4 @@
-import { handleApiRequest } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput } from '@/app/api/handle-request';
 import { speechSelectionSchema } from '@/app/models/schema';
 import { getAppRuntime } from '@/app/runtime';
 
@@ -11,7 +11,7 @@ export function GET(request: Request) {
 
 export function PATCH(request: Request) {
   return handleApiRequest(request, async () => {
-    const { activeId } = speechSelectionSchema.parse(await request.json());
+    const { activeId } = parseJsonInput(speechSelectionSchema, await request.text());
     return getAppRuntime().models.selectSpeech(activeId);
   });
 }

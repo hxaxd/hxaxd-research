@@ -1,4 +1,4 @@
-import { handleApiRequest, validatedIds } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import { createConversationSchema } from '@/app/conversations/schema';
 import {
   createConversation,
@@ -24,7 +24,7 @@ export function POST(request: Request, context: Context) {
       createConversation(
         getAppRuntime().config.workspaceDir,
         (await validatedIds(context)).workspaceId,
-        createConversationSchema.parse(await request.json()),
+        parseJsonInput(createConversationSchema, await request.text()),
       ),
       { status: 201 },
     ),

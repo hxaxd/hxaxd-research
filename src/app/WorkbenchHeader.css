@@ -30,31 +30,9 @@
   flex: none;
 }
 
-.workbench-header {
-  display: grid;
-}
-
-.workbench-header .header-actions {
-  padding-inline: 6px;
-}
-
-.workbench-header .header-materials {
-  padding-inline: 8px 2px;
-}
-
-.workbench-header .header-center {
-  gap: 8px;
-  padding-inline: 8px;
-  container: header-center / inline-size;
-}
-
-.workbench-header .header-materials > .workspace-name {
-  flex: 1;
-}
-
 .workspace-name {
   min-width: 0;
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   font-weight: 600;
 }
 
@@ -67,12 +45,9 @@
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: 7px;
-  height: 24px;
-  width: 24px;
+  display: block;
+  background: url('/icon.svg') center / contain no-repeat;
+  height: 26px;
+  width: 26px;
   flex: none;
 }

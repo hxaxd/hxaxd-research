@@ -61,17 +61,22 @@ export function createConversation(
   const directory = sessionDirectory(root, workspaceId);
   mkdirSync(directory, { recursive: true });
   const file = path.join(directory, `${input.id}.jsonl`);
-  if (existsSync(file)) throw new ApiError(409, 'conflict', t('errors.conversationExists'));
   const manager = SessionManager.create(path.join(root, workspaceId), directory, { id: input.id });
   manager.appendSessionInfo(input.name);
-  // Pi defers setup-only sessions; the workbench also keeps explicitly created empty conversations.
-  writeFileSync(
-    file,
-    [manager.getHeader(), ...manager.getEntries()]
-      .map((entry) => JSON.stringify(entry))
-      .join('\n') + '\n',
-    { flag: 'wx' },
-  );
+  // Pi does not save a conversation with no messages.
+  try {
+    writeFileSync(
+      file,
+      [manager.getHeader(), ...manager.getEntries()]
+        .map((entry) => JSON.stringify(entry))
+        .join('\n') + '\n',
+      { flag: 'wx' },
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new ApiError(409, 'conflict', t('errors.conversationExists'));
+    throw error;
+  }
   return getConversation(root, workspaceId, input.id);
 }
 

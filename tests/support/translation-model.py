@@ -1,4 +1,3 @@
-"""Stand-in for the external model command configured by the translation tests."""
 import argparse
 import json
 from pathlib import Path
@@ -8,6 +7,7 @@ parser.add_argument("--list", action="store_true")
 parser.add_argument("--model", choices=["test/translator"], required=True)
 parser.add_argument("--input", type=Path)
 parser.add_argument("--output", type=Path)
+parser.add_argument("--malformed", action="store_true")
 args = parser.parse_args()
 
 if args.list:
@@ -17,4 +17,6 @@ else:
     payload = json.loads(request["prompt"])
     blocks = [{"id": block["id"], "text": block["text"] if block["preserve"] else "译文：" + block["text"]}
               for block in payload["blocks"]]
-    args.output.write_text(json.dumps({"text": json.dumps({"blocks": blocks})}), encoding="utf-8")
+    # Responses can list blocks in any order.
+    reply = "```json" if args.malformed else json.dumps({"blocks": list(reversed(blocks))})
+    args.output.write_text(json.dumps({"text": reply}), encoding="utf-8")

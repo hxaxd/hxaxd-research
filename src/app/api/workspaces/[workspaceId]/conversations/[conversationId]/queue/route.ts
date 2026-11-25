@@ -1,4 +1,4 @@
-import { handleApiRequest, validatedIds } from '@/app/api/handle-request';
+import { handleApiRequest, parseInput, validatedIds } from '@/app/api/handle-request';
 import { getAppRuntime } from '@/app/runtime';
 import { idSchema } from '@/shared/schema';
 
@@ -18,7 +18,7 @@ export function POST(request: Request, context: Context) {
 export function DELETE(request: Request, context: Context) {
   return handleApiRequest(request, async () => {
     const { workspaceId, conversationId } = await validatedIds(context);
-    const id = idSchema.parse(new URL(request.url).searchParams.get('id'));
+    const id = parseInput(idSchema, new URL(request.url).searchParams.get('id'));
     return getAppRuntime().sessions.removeQueued(workspaceId, conversationId, id);
   });
 }

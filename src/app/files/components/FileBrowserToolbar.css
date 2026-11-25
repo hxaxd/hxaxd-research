@@ -3,5 +3,16 @@
   align-items: center;
   gap: 2px;
   flex: none;
-  padding: 6px 6px 2px;
+  padding: 8px var(--materials-gutter) 2px;
+}
+
+.materials-heading {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: var(--type-label);
+  font-weight: 600;
 }

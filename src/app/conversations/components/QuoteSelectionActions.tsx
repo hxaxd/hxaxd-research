@@ -2,13 +2,14 @@
 
 import './QuoteSelectionActions.css';
 
-import { Quote, X } from 'lucide-react';
+import { Quote, Volume2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { maxQuoteLength } from '@/app/files/schema';
 
-export function QuoteSelectionActions({ text, onAttach, onClear }: {
+export function QuoteSelectionActions({ text, onAttach, onClear, onRead }: {
   text: string;
+  onRead?: () => void;
   onAttach: () => Promise<void>;
   onClear: () => void;
 }) {
@@ -18,8 +19,8 @@ export function QuoteSelectionActions({ text, onAttach, onClear }: {
   const tooLong = text.length > maxQuoteLength;
 
   return <div className="selection-actions" role="group" aria-label={t('files.selection')}>
-    <span title={text}>{tooLong ? t('errors.quoteLength') : error || text}</span>
-    <button type="button" className="button" disabled={busy || tooLong}
+    <span title={text} role={tooLong || error ? 'alert' : undefined}>{tooLong ? t('errors.quoteLength') : error || text}</span>
+    <button type="button" className="button primary" disabled={busy || tooLong}
       onPointerDown={event => event.preventDefault()} onClick={async () => {
         setBusy(true);
         setError('');
@@ -27,6 +28,8 @@ export function QuoteSelectionActions({ text, onAttach, onClear }: {
         catch (error) { setError((error as Error).message); }
         finally { setBusy(false); }
       }}><Quote size={16} aria-hidden="true" />{busy ? t('files.attaching') : t('files.quote')}</button>
+    {onRead && <button type="button" className="icon-button" aria-label={t('speech.readSelection')} title={t('speech.readSelection')}
+      onPointerDown={event => event.preventDefault()} onClick={onRead}><Volume2 size={16} /></button>}
     <button type="button" className="icon-button" aria-label={t('files.cancelQuote')}
       onPointerDown={event => event.preventDefault()} onClick={onClear}><X size={17} /></button>
   </div>;

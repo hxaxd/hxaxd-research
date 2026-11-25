@@ -3,7 +3,7 @@ import { text as t, requestLocale, withLocale } from '@/app/i18n/server.mjs';
 
 import { randomUUID } from 'node:crypto';
 
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { ApiError, isApiError, type ApiErrorResponse } from '@/shared/http/api-error';
 import { idSchema } from '@/shared/schema';
@@ -25,7 +25,7 @@ export async function handleApiRequest(
         if (origin) {
           const source = new URL(origin);
           const target = new URL(request.url);
-          // Next normalizes the internal URL hostname; Host retains the browser's address.
+          // Next can rewrite the URL hostname. The Host header keeps the requested address.
           const host = request.headers.get('host') ?? target.host;
           if (
             !['127.0.0.1', 'localhost', '[::1]'].includes(source.hostname) ||
@@ -48,8 +48,6 @@ export async function handleApiRequest(
       response.headers.set('X-Request-Id', requestId);
       return response;
     } catch (error) {
-      if (error instanceof z.ZodError || error instanceof SyntaxError)
-        return errorResponse(400, 'invalid_input', t('errors.input'));
       if (isApiError(error))
         return errorResponse(error.status, error.code, error.message);
       console.error('Request failed', requestId, error);
@@ -58,10 +56,31 @@ export async function handleApiRequest(
   });
 }
 
+function invalidInput() {
+  return new ApiError(400, 'invalid_input', t('errors.input'));
+}
+
+export function parseInput<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (!result.success) throw invalidInput();
+  return result.data;
+}
+
+export function parseJsonInput<T>(schema: z.ZodType<T>, text: string): T {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) throw invalidInput();
+    throw error;
+  }
+  return parseInput(schema, value);
+}
+
 export async function validatedIds<P extends Record<string, string>>(context: {
   params: Promise<P>;
 }): Promise<P> {
   const params = await context.params;
-  for (const value of Object.values(params)) idSchema.parse(value);
+  for (const value of Object.values(params)) parseInput(idSchema, value);
   return params;
 }

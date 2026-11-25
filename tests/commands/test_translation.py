@@ -1,4 +1,3 @@
-"""Run with the project's translation Python environment."""
 import json
 import os
 from pathlib import Path
@@ -31,7 +30,8 @@ class TranslationCommands(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         self.config = self.root / "config.json"
-        self.config.write_text("{}", encoding="utf-8")
+        self.model_command = [sys.executable, str(MODEL_COMMAND)]
+        self.config.write_text(json.dumps({"modelsCommand": self.model_command}), encoding="utf-8")
         self.document = self.root / "document.json"
         self.blocks = [{"id": f"b{index}", "page": 1, "label": "text", "text": f"Paragraph {index}.",
                         "preserve": False, "bbox": [0, index, 100, index + 1]}
@@ -59,7 +59,6 @@ class TranslationCommands(unittest.TestCase):
         })
 
     def test_translate_batches_a_document_and_writes_all_translations_in_order(self):
-        self.config.write_text(json.dumps({"modelsCommand": [sys.executable, str(MODEL_COMMAND)]}), encoding="utf-8")
         output = self.root / "translated"
         result = self.command("translate", "--document", self.document, "--output", output,
                               "--target", "zh-CN", "--model", "test/translator")
@@ -73,8 +72,19 @@ class TranslationCommands(unittest.TestCase):
             ],
         ])
 
+    def test_translation_reports_an_oversized_block_and_preserves_completed_work(self):
+        document = json.loads(self.document.read_text(encoding="utf-8"))
+        document["pages"][0]["blocks"][1]["text"] = "文字" * 16000
+        self.document.write_text(json.dumps(document), encoding="utf-8")
+        output = self.root / "translated"
+        result = self.command("translate", "--document", self.document, "--output", output,
+                              "--target", "zh-CN", "--model", "test/translator")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("块 b1", result.stderr)
+        [partial] = output.glob("run-*/partial-translations.json")
+        self.assertEqual(json.loads(partial.read_text(encoding="utf-8"))["blocks"], [{"id": "b0", "text": "E=mc^2"}])
+
     def test_failed_rerun_preserves_previous_output_but_render_rejects_it_for_changed_source(self):
-        self.config.write_text(json.dumps({"modelsCommand": [sys.executable, str(MODEL_COMMAND)]}), encoding="utf-8")
         output = self.root / "translated"
         command = ("translate", "--document", self.document, "--output", output, "--target", "zh-CN", "--model")
         first = self.command(*command, "test/translator")
@@ -101,6 +111,19 @@ class TranslationCommands(unittest.TestCase):
                                 "--output", self.root / "rendered", "--target", "zh-CN")
         self.assertEqual(rendered.returncode, 1)
         self.assertIn("译文与当前原文或目标语言不匹配", rendered.stderr)
+
+    def test_malformed_model_output_identifies_the_saved_response_and_partial_translation(self):
+        self.config.write_text(json.dumps({"modelsCommand": [*self.model_command, "--malformed"]}), encoding="utf-8")
+        output = self.root / "translated"
+        result = self.command("translate", "--document", self.document, "--output", output,
+                              "--target", "zh-CN", "--model", "test/translator")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((output / "translations.json").exists())
+        [response] = output.glob("run-*/response-*.json")
+        [partial] = output.glob("run-*/partial-translations.json")
+        self.assertIn(str(response), result.stderr)
+        self.assertIn(str(partial), result.stderr)
+        self.assertEqual(json.loads(partial.read_text(encoding="utf-8"))["blocks"], [])
 
     def test_commands_use_the_configured_runtime_prompt_and_html_template(self):
         templates = self.root / "templates"

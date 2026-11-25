@@ -29,7 +29,7 @@ const texMath: Construct = {
     };
     const content: State = code => {
       if (code === null) return nok(code);
-      // Micromark uses negative codes for CR, LF and CRLF.
+      // Micromark uses negative numbers for line breaks.
       if (code === -5 || code === -4 || code === -3) {
         effects.enter('texMathLineEnding');
         effects.consume(code);
@@ -60,7 +60,7 @@ const texMath: Construct = {
   },
 };
 
-// Parse TeX delimiters before Markdown consumes backslashes, emphasis or brackets.
+// Markdown treats the backslashes in TeX delimiters as escapes.
 export function remarkTexMath(this: Processor) {
   const syntax: Extension = { text: { 92: texMath } };
   const nodes: FromMarkdownExtension = { exit: {

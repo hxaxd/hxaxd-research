@@ -1,4 +1,3 @@
-"""PaddleOCR document normalization and reading outputs."""
 import html
 from html.parser import HTMLParser
 import json
@@ -45,7 +44,7 @@ def normalize(source, raw_directory, output, title):
     pages = []
     for index, raw in enumerate(raw_pages):
         page = {"number": index + 1, "width": raw["width"], "height": raw["height"], "blocks": []}
-        # The parsed array includes figures and captions omitted from block_order.
+        # block_order leaves out figures and captions.
         for order, item in enumerate(raw["parsing_res_list"]):
             label = item["block_label"]
             block = {"id": f"p{index + 1:04}-b{item['block_id']:04}", "page": index + 1,
@@ -80,7 +79,6 @@ def block_rect(page, dimensions, block):
 
 
 def translations(source_blocks, response):
-    """Validate the external translation result once, before consuming its text."""
     items = response["blocks"]
     source = {block["id"]: block for block in source_blocks}
     expected = source.keys()

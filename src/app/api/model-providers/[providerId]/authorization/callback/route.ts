@@ -1,4 +1,4 @@
-import { handleApiRequest } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput } from '@/app/api/handle-request';
 import { authorizationCallbackSchema } from '@/app/models/schema';
 import { getAppRuntime } from '@/app/runtime';
 
@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export function POST(request: Request, context: { params: Promise<{ providerId: string }> }) {
   return handleApiRequest(request, async () => {
     const { providerId } = await context.params;
-    const { id, url } = authorizationCallbackSchema.parse(await request.json());
+    const { id, url } = parseJsonInput(authorizationCallbackSchema, await request.text());
     return getAppRuntime().models.submit(providerId, id, url);
   });
 }

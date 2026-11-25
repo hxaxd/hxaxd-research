@@ -9,11 +9,12 @@ import { defaultUrlTransform } from 'streamdown';
 import { requestJson } from '@/shared/http/request-json';
 import { Markdown } from '@/shared/ui/Markdown';
 
-import { textFileSchema } from '../schema';
+import { textFileSchema, type ReadingContext } from '../schema';
+import { resolveWorkspaceLink } from '../workspace-link';
 
 export function TextPreview({ url, markdown }: {
   url: string;
-  markdown?: { workspaceId: string; path: string; onOpenFile: (path: string) => void };
+  markdown?: { workspaceId: string; path: string; onOpenDocument: (target: ReadingContext) => void };
 }) {
   const t = useTranslations();
   const [file, setFile] = useState<z.infer<typeof textFileSchema> | null>(null);
@@ -51,9 +52,10 @@ export function TextPreview({ url, markdown }: {
           }}
           components={{ a: ({ href, children }) => (
             <a href={href} onClick={event => {
-              if (href?.startsWith(previewRoot)) {
+              const target = href && resolveWorkspaceLink(href, markdown.workspaceId, window.location.origin);
+              if (target) {
                 event.preventDefault();
-                markdown.onOpenFile(decodeURIComponent(new URL(href, base).pathname.slice(previewRoot.length)));
+                markdown.onOpenDocument(target);
               }
             }} target={href?.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{children}</a>
           ) }}

@@ -1,4 +1,4 @@
-import { handleApiRequest, validatedIds } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import { getAppRuntime } from '@/app/runtime';
 import { renameSchema } from '@/shared/schema';
 
@@ -21,7 +21,7 @@ export function PATCH(request: Request, context: Context) {
     return getAppRuntime().sessions.rename(
       workspaceId,
       conversationId,
-      renameSchema.parse(await request.json()).name,
+      parseJsonInput(renameSchema, await request.text()).name,
     );
   });
 }

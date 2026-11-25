@@ -2,7 +2,7 @@ import { text as t } from '../i18n/server.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createModelRuntime, modelCatalog, resolveModel, thinkingLevels } from './runtime.mjs';
+import { configurePiEnvironment } from './pi-environment.mjs';
 import { readAppConfig } from '../config.mjs';
 import { configureNetwork } from '../network.mjs';
 import { z } from 'zod';
@@ -14,14 +14,13 @@ const requestSchema = z.object({
   maxTokens: z.number().int().positive().optional(),
 });
 
-function describeModel(model) {
+function describeModel(model, thinkingLevels) {
   return { id: `${model.provider}/${model.id}`, name: model.name,
     contextWindow: model.contextWindow, maxTokens: model.maxTokens, thinkingLevels: thinkingLevels(model) };
 }
 
-async function invokeModel(runtime, id, request, signal, timeoutMs) {
+async function invokeModel(runtime, model, request, signal) {
   const input = requestSchema.parse(request);
-  const model = await resolveModel(runtime, id, signal, timeoutMs);
   const result = await runtime.completeSimple(model, {
     systemPrompt: input.system,
     messages: [{ role: 'user', content: input.prompt, timestamp: Date.now() }],
@@ -41,6 +40,8 @@ async function main() {
   configureNetwork(config.network);
   const timeoutMs = config.timeouts.modelCatalogMs;
   if (!values['pi-dir']) throw new Error(t('errors.piDirectory'));
+  configurePiEnvironment(values['pi-dir']);
+  const { createModelRuntime, modelCatalog, resolveModel, thinkingLevels } = await import('./runtime.mjs');
   const controller = new AbortController();
   const cancel = () => controller.abort();
   process.once('SIGINT', cancel);
@@ -48,15 +49,15 @@ async function main() {
   const runtime = await createModelRuntime(values['pi-dir'], controller.signal);
   if (values.list) {
     const catalog = values.model
-      ? { models: [describeModel(await resolveModel(runtime, values.model, controller.signal, timeoutMs))], issues: [] }
-      : await modelCatalog(runtime, controller.signal, timeoutMs).then(catalog => ({ ...catalog, models: catalog.models.map(describeModel) }));
-    console.log(JSON.stringify(catalog));
+      ? { models: [await resolveModel(runtime, values.model, controller.signal, timeoutMs)], issues: [] }
+      : await modelCatalog(runtime, controller.signal, timeoutMs);
+    console.log(JSON.stringify({ ...catalog, models: catalog.models.map(model => describeModel(model, thinkingLevels)) }));
     return;
   }
   if (!values.model || !values.input || !values.output)
     throw new Error(t('errors.modelArguments'));
-  const result = await invokeModel(runtime, values.model,
-    JSON.parse(await readFile(values.input, 'utf8')), controller.signal, timeoutMs);
+  const model = await resolveModel(runtime, values.model, controller.signal, timeoutMs);
+  const result = await invokeModel(runtime, model, JSON.parse(await readFile(values.input, 'utf8')), controller.signal);
   await writeFile(values.output, JSON.stringify(result, null, 2));
   if (['error', 'aborted', 'length'].includes(result.stopReason))
     throw new Error(t('errors.modelIncomplete', {value0: result.stopReason, value1: result.error ?? '', value2: values.output}));

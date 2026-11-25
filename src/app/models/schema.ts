@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { idSchema } from '@/shared/schema';
+import { synthesisSettingsSchema } from '@/app/speech/providers';
 
 export const thinkingLevelSchema = z.enum(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 export type ThinkingLevel = z.infer<typeof thinkingLevelSchema>;
@@ -61,7 +62,12 @@ const modelConnectionSchema = z.object({
   models: z.array(discoveredModelSchema),
 });
 export const modelConnectionIdSchema = z.string().regex(/^[\w.-]+$/).max(160);
+export const deepseekKeySchema = z.object({
+  key: z.string().trim().min(1).max(4096),
+  activateSpeech: z.boolean().default(false),
+});
 export const providerSettingsSchema = z.object({
+  keyProviders: z.array(z.object({ id: z.string(), name: z.string(), endpoint: z.string() })),
   authorizationProviders: z.array(z.object({
     id: z.string(),
     name: z.string(),
@@ -107,6 +113,10 @@ const speechConnectionSchema = z.object({
 export const speechSettingsSchema = z.object({
   activeId: z.string().nullable(),
   chatgpt: z.object({ connected: z.boolean(), model: z.string() }),
+  registeredInputs: z.array(z.object({ id: z.string(), name: z.string(), protocol: z.literal('file'),
+    audioFormat: z.literal('wav'), maxSeconds: z.number() })),
+  synthesisId: z.string().nullable(),
+  synthesisProviders: z.array(synthesisSettingsSchema),
   connections: z.array(speechConnectionSchema),
 });
 

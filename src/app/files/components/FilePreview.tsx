@@ -7,7 +7,6 @@ import { useTranslations } from 'use-intl';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 
 import {
-  BookOpen,
   Download,
   Ellipsis,
   File,
@@ -49,6 +48,7 @@ const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bm
 
 export function FilePreview({
   workspaceId,
+  inactive,
   path,
   revision,
   onPageChange,
@@ -56,12 +56,12 @@ export function FilePreview({
   onReload,
   mode,
   pageRequest,
-  onOpenFile,
   onOpenDocument,
   onCapture,
   onQuote,
 }: {
   workspaceId: string;
+  inactive: boolean;
   path: string | null;
   revision: number;
   onPageChange: (page: number, request?: PdfPageRequest) => void;
@@ -69,7 +69,6 @@ export function FilePreview({
   onReload: () => void;
   mode: ViewMode;
   pageRequest: PdfPageRequest | null;
-  onOpenFile: (path: string) => void;
   onOpenDocument: (target: ReadingContext) => void;
   onCapture: (clip: ImageClip) => Promise<void>;
   onQuote: (quote: TextQuote) => Promise<void>;
@@ -78,11 +77,9 @@ export function FilePreview({
   const [textPath, setTextPath] = useState<string | null>(null);
   if (!path)
     return (
-      <section className="reader-panel" id="reader-panel" aria-label={t('files.reader')}>
+      <section className="reader-panel" id="reader-panel" inert={inactive} tabIndex={-1} aria-label={t('files.reader')}>
         <div className="reader-empty">
-          <div className="reader-mark">
-            <BookOpen size={36} strokeWidth={1.4} aria-hidden="true" />
-          </div>
+          <div className="reader-mark" aria-hidden="true" />
           <h2>{t('files.noneOpen')}</h2>
           <button className="button secondary" onClick={onBrowse}>
             <FolderOpen size={16} aria-hidden="true" />
@@ -99,7 +96,7 @@ export function FilePreview({
   const html = ['html', 'htm'].includes(extension);
   const previewUrl = `/api/workspaces/${workspaceId}/preview/${path.split('/').map(encodeURIComponent).join('/')}`;
   return (
-    <section className="reader-panel" id="reader-panel" aria-label={t('files.reader')}
+    <section className="reader-panel" id="reader-panel" inert={inactive} tabIndex={-1} aria-label={t('files.reader')}
       data-resize-mode={extension === 'pdf' ? 'deferred' : undefined}>
       <DocumentSelection key={`${path}:${mode}:${revision}`}
         reading={{ path, ...((markdown || html) ? { mode } : {}) }} onQuote={onQuote}>
@@ -110,7 +107,7 @@ export function FilePreview({
         ) : html && mode === 'preview' ? (
           <HtmlPreview url={`${previewUrl}?revision=${revision}`} workspaceId={workspaceId} onOpenDocument={onOpenDocument} />
         ) : markdown && mode === 'preview' ? (
-          <TextPreview url={url} markdown={{ workspaceId, path, onOpenFile }} />
+          <TextPreview url={url} markdown={{ workspaceId, path, onOpenDocument }} />
         ) : html || markdown || textExtensions.has(extension) || textPath === path ? (
           <TextPreview url={url} />
         ) : imageExtensions.has(extension) ? (
@@ -146,6 +143,7 @@ export function FilePreviewHeader({ workspaceId, path, mode, onModeChange, onRel
   const t = useTranslations();
   const name = path?.split('/').pop();
   return <div className="reader-heading" hidden={!path}>
+    <FileText className="reader-file-icon" size={16} aria-hidden="true" />
     <span className="reader-title" title={path ?? undefined}>{name}</span>
     {/\.(md|markdown|html?)$/i.test(path ?? '') && <div className="preview-modes" role="group" aria-label={t('files.viewMode')}>
       <button aria-pressed={mode === 'preview'} onClick={() => onModeChange('preview')}>{t('files.preview')}</button>

@@ -19,7 +19,7 @@ export function ImageAttachment({ src, label }: { src: string; label: string }) 
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay" />
+        <Dialog.Overlay className="dialog-overlay image-lightbox-overlay" />
         <Dialog.Content className="dialog-content image-lightbox" aria-describedby={undefined}>
           <div className="dialog-heading">
             <Dialog.Title>{label}</Dialog.Title>

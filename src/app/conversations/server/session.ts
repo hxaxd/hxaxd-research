@@ -40,9 +40,11 @@ export async function createPiSession(
 ) {
   const cwd = path.join(config.workspaceDir, workspaceId);
   const tools = [workspaceContextTool(config, workspaceId), readPdfPagesTool(cwd, config.files), openDocumentTool(config.workspaceDir, workspaceId, id, reader), askUserTool(ask), webSearchTool(runtime)];
+  const settingsManager = SettingsManager.inMemory({ retry: { enabled: config.agent.retryEnabled, maxRetries: config.agent.maxRetries } });
   const resourceLoader = new DefaultResourceLoader({
     cwd,
     agentDir: config.piDir,
+    settingsManager,
     noExtensions: true,
     noSkills: true,
     additionalSkillPaths: workbenchSkillPaths(config.templateDir),
@@ -65,7 +67,7 @@ export async function createPiSession(
       modelRuntime: runtime,
       model,
       sessionManager: manager,
-      settingsManager: SettingsManager.inMemory({ retry: { enabled: config.agent.retryEnabled, maxRetries: config.agent.maxRetries } }),
+      settingsManager,
       resourceLoader,
       tools: [
         'read',

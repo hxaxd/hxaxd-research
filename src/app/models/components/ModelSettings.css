@@ -5,6 +5,7 @@
 
 .model-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
 }
@@ -18,25 +19,27 @@
 }
 
 .connection-section-heading {
+  flex-wrap: wrap;
   justify-content: space-between;
 }
 
 .connection-section-heading h3 {
-  font-size: 1.071429rem;
+  font-size: var(--type-section);
   font-weight: 600;
 }
 
 .connection-row {
   min-width: 0;
-  padding: 11px 13px;
+  padding: 10px 14px;
   border: 1px solid var(--control-line);
-  border-radius: 10px;
-  background: var(--control);
+  border-radius: var(--radius-control);
+  corner-shape: squircle;
+  background: var(--field-surface);
 }
 
 .connection-row.is-active {
-  border-color: color-mix(in srgb, var(--accent) 32%, var(--control-line));
-  background: color-mix(in srgb, var(--soft) 40%, var(--control));
+  border-color: var(--selected-edge);
+  background: color-mix(in srgb, var(--soft) 45%, var(--paper));
 }
 
 .connection-row-title {
@@ -47,7 +50,7 @@
 }
 
 .connection-row-title strong {
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   font-weight: 550;
   overflow-wrap: anywhere;
 }
@@ -84,7 +87,7 @@
 
 .connection-result {
   color: var(--accent);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   margin-top: 7px;
 }
 
@@ -114,7 +117,7 @@
 .connection-empty {
   color: var(--muted);
   padding-block: 12px;
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
 }
 
 .connection-source {

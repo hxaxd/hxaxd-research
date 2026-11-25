@@ -10,7 +10,7 @@
 }
 
 .connection-chosen-model strong {
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
   font-weight: 550;
   overflow-wrap: anywhere;
 }
@@ -48,17 +48,20 @@
   gap: 3px;
   text-align: left;
   padding: 9px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-item);
+  corner-shape: squircle;
   min-height: 44px;
 }
 
 .connection-model-option span {
   overflow-wrap: anywhere;
-  font-size: 0.928571rem;
+  font-size: var(--type-label);
 }
 
-.connection-model-option:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .connection-model-option:hover {
+    background: var(--hover);
+  }
 }
 
 .connection-model-option[aria-pressed='true'] {
@@ -83,7 +86,7 @@
   cursor: pointer;
   padding: 9px 0;
   color: var(--muted);
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   min-height: 40px;
 }
 
@@ -94,7 +97,7 @@
 }
 
 .connection-model-parameters > label {
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
   color: var(--muted);
 }
 
@@ -107,7 +110,7 @@
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  font-size: 0.857143rem;
+  font-size: var(--type-caption);
 }
 
 .connection-check input {
@@ -121,5 +124,6 @@
 }
 
 .connection-form-actions {
+  flex-wrap: wrap;
   margin-top: 8px;
 }

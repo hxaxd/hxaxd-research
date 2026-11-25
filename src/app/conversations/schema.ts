@@ -51,7 +51,7 @@ export const runSchema = z.object({
   errorCode: z.string().nullable(),
   retrying: z.boolean(),
 });
-export const queuedMessageSchema = z.object({ id: idSchema, text: z.string(), status: z.literal('queued') });
+const queuedMessageSchema = z.object({ id: idSchema, text: z.string(), status: z.literal('queued') });
 export const messageSubmissionSchema = z.union([
   runSchema, queuedMessageSchema, z.object({ id: idSchema, status: z.literal('received') }),
 ]);
@@ -62,7 +62,6 @@ const chatMessageSchema = z.object({
   images: z.array(z.object({ url: z.string() })).optional(),
   quotes: textQuotesSchema.optional(),
   toolName: z.string().optional(),
-  /** Tool call arguments, shown as the call's input. */
   args: z.record(z.string(), z.unknown()).optional(),
   pending: z.boolean().optional(),
   isError: z.boolean().optional(),
@@ -75,13 +74,17 @@ export const conversationSnapshotSchema = z.object({
   queue: z.array(queuedMessageSchema),
   error: z.string().nullable(),
 });
-export const conversationEventSchema = z.object({
-  type: z.literal('snapshot'),
-  snapshot: conversationSnapshotSchema,
-});
+export const conversationEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('snapshot'), snapshot: conversationSnapshotSchema }),
+  z.object({
+    type: z.literal('update'), from: z.number(), keep: z.number().int().nonnegative(),
+    snapshot: conversationSnapshotSchema,
+  }),
+]);
 export type Conversation = z.infer<typeof conversationSchema>;
 export type ConversationRun = z.infer<typeof runSchema>;
 export type QueuedMessage = z.infer<typeof queuedMessageSchema>;
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 export type ConversationSnapshot = z.infer<typeof conversationSnapshotSchema>;
+export type ConversationEvent = z.infer<typeof conversationEventSchema>;
 export type SendMessage = z.infer<typeof sendMessageSchema>;

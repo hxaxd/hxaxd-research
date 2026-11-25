@@ -10,6 +10,7 @@ import stripJsonComments from 'strip-json-comments';
 
 import type { AppConfig } from '@/app/config.mjs';
 import { ApiError } from '@/shared/http/api-error';
+import { speechProvider, synthesisPreferencesSchema, type RegisteredSpeechProvider, type SynthesisSelection } from '@/app/speech/providers';
 
 import {
   speechConnectionInputSchema,
@@ -27,21 +28,27 @@ const storedConnectionSchema = speechConnectionInputSchema
 const storedSchema = z.object({
   activeId: z.string().nullable(),
   chatgptModel: z.string(),
+  synthesisId: z.string().nullable().default(null),
+  synthesis: synthesisPreferencesSchema.default({}),
   connections: z.array(storedConnectionSchema),
 });
 
 type Stored = z.infer<typeof storedSchema>;
 type StoredConnection = Stored['connections'][number];
 
-export type SpeechTarget =
-  | { kind: 'chatgpt'; model: string; token: string }
-  | {
-      kind: 'custom';
-      protocol: SpeechProtocol;
-      baseUrl: string;
-      model: string;
-      key?: string;
-    };
+type CustomSpeechTarget<Protocol extends SpeechProtocol> = {
+  kind: 'custom';
+  protocol: Protocol;
+  baseUrl: string;
+  model: string;
+  key?: string;
+};
+
+export type RealtimeSpeechTarget = { kind: 'chatgpt'; protocol: 'realtime'; model: string; token: string }
+  | CustomSpeechTarget<'realtime'>;
+export type FileSpeechTarget = { kind: 'registered'; protocol: 'file'; provider: RegisteredSpeechProvider; key: string }
+  | CustomSpeechTarget<'file'>;
+export type SpeechTarget = RealtimeSpeechTarget | FileSpeechTarget;
 
 function normalizeBaseUrl(value: string) {
   const url = new URL(value);
@@ -69,11 +76,7 @@ export class SpeechConnections {
 
   private read(): Stored {
     if (!existsSync(this.file))
-      return {
-        activeId: null,
-        chatgptModel: defaultChatgptModel,
-        connections: [],
-      };
+      return { activeId: null, chatgptModel: defaultChatgptModel, synthesis: {}, synthesisId: null, connections: [] };
     let parsed: unknown;
     try {
       parsed = JSON.parse(stripJsonComments(readFileSync(this.file, 'utf8').replace(/^\uFEFF/, '')));
@@ -95,6 +98,7 @@ export class SpeechConnections {
     return {
       activeId: data.activeId,
       chatgptModel: data.chatgptModel,
+      synthesis: data.synthesis, synthesisId: data.synthesisId,
       connections: data.connections.map(publicConnection),
     };
   }
@@ -114,9 +118,10 @@ export class SpeechConnections {
     };
   }
 
-  select(activeId: string | null) {
+  select(activeId: string | null, mode: 'always' | 'if-empty' = 'always') {
     const data = this.read();
-    if (activeId !== null && activeId !== 'chatgpt' && !data.connections.some((item) => item.id === activeId))
+    if (mode === 'if-empty' && data.activeId !== null) return;
+    if (activeId !== null && activeId !== 'chatgpt' && !speechProvider(activeId) && !data.connections.some((item) => item.id === activeId))
       throw new ApiError(404, 'speech_connection_missing', t('errors.speechMissing'));
     this.write({ ...data, activeId });
   }
@@ -124,6 +129,11 @@ export class SpeechConnections {
   setChatgptModel(model: string) {
     const data = this.read();
     this.write({ ...data, chatgptModel: model });
+  }
+
+  setSynthesis({ providerId, voice }: SynthesisSelection) {
+    const data = this.read();
+    this.write({ ...data, synthesisId: providerId, synthesis: { ...data.synthesis, [providerId]: voice } });
   }
 
   create(input: SpeechConnectionInput) {

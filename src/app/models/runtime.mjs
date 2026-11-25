@@ -19,6 +19,7 @@ export class ModelAccessError extends Error {
 export async function createModelRuntime(piDir, signal) {
   const runtime = await ModelRuntime.create({
     authPath: path.join(piDir, 'auth.json'), modelsPath: path.join(piDir, 'models.json'), signal,
+    builtinAuthContext: { env: async () => undefined, fileExists: async () => false },
   });
   const openai = runtime.getProvider('openai');
   const oauth = openai.auth.oauth;

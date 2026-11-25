@@ -1,4 +1,3 @@
-# Dependencies and generated files
 /node_modules/
 /.next/
 /.runtime/
@@ -6,11 +5,9 @@
 /next-env.d.ts
 __pycache__/
 
-# Local secrets
 .env
 .env.*
 
-# Editor and operating-system files
 .vscode/
 .idea/
 .DS_Store

@@ -1,4 +1,4 @@
-import { handleApiRequest, validatedIds } from '@/app/api/handle-request';
+import { handleApiRequest, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import { stopRunSchema } from '@/app/conversations/schema';
 import { getAppRuntime } from '@/app/runtime';
 
@@ -11,7 +11,7 @@ type Context = {
 export function POST(request: Request, context: Context) {
   return handleApiRequest(request, async () => {
     const { workspaceId, conversationId } = await validatedIds(context);
-    const body = stopRunSchema.parse(await request.json());
+    const body = parseJsonInput(stopRunSchema, await request.text());
     return getAppRuntime().sessions.stop(workspaceId, conversationId, body.id, body.pending);
   });
 }

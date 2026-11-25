@@ -1,27 +1,25 @@
 import 'server-only';
 import { text as t } from '@/app/i18n/server.mjs';
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { ApiError } from '@/shared/http/api-error';
+import { ApiError, isApiError } from '@/shared/http/api-error';
 
-import { workspaceSchema, type Workspace } from './schema';
+import { createWorkspaceSchema, type Workspace } from './schema';
 
-export function getWorkspace(root: string, id: string): Workspace {
-  const file = path.join(root, id, 'workspace.json');
-  let text: string;
+type WorkspaceIdentity = Pick<Workspace, 'id' | 'name'>;
+
+function workspaceDetails(file: string, identity: WorkspaceIdentity): Workspace {
+  const { birthtime, mtime } = statSync(file);
+  return { ...identity, createdAt: birthtime.toISOString(), updatedAt: mtime.toISOString() };
+}
+
+function parseIdentity(text: string, id: string): WorkspaceIdentity {
   try {
-    text = readFileSync(file, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-      throw new ApiError(404, 'not_found', t('errors.workspaceConfigMissing'));
-    throw error;
-  }
-  try {
-    const workspace = workspaceSchema.parse(JSON.parse(text));
-    if (workspace.id !== id) throw new Error(t('errors.workspaceId'));
-    return workspace;
+    const identity = createWorkspaceSchema.parse(JSON.parse(text));
+    if (identity.id !== id) throw new Error(t('errors.workspaceId'));
+    return identity;
   } catch (error) {
     throw new ApiError(
       422,
@@ -31,11 +29,21 @@ export function getWorkspace(root: string, id: string): Workspace {
   }
 }
 
-function saveWorkspace(root: string, workspace: Workspace) {
-  writeFileSync(
-    path.join(root, workspace.id, 'workspace.json'),
-    `${JSON.stringify(workspace, null, 2)}\n`,
-  );
+export function getWorkspace(root: string, id: string): Workspace {
+  const file = path.join(root, id, 'workspace.json');
+  try {
+    return workspaceDetails(file, parseIdentity(readFileSync(file, 'utf8'), id));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      throw new ApiError(404, 'not_found', t('errors.workspaceConfigMissing'));
+    throw error;
+  }
+}
+
+function saveWorkspace(root: string, identity: WorkspaceIdentity) {
+  const file = path.join(root, identity.id, 'workspace.json');
+  writeFileSync(file, `${JSON.stringify(identity, null, 2)}\n`);
+  return workspaceDetails(file, identity);
 }
 
 export function getWorkspaceContext(root: string, id: string) {
@@ -50,27 +58,35 @@ export function getWorkspaceContext(root: string, id: string) {
   };
 }
 
-export function listWorkspaces(root: string) {
+export function listWorkspaces(root: string, issues: string[] = []) {
   return readdirSync(root, { withFileTypes: true })
-    .filter(
-      (entry) => entry.isDirectory() && existsSync(path.join(root, entry.name, 'workspace.json')),
-    )
-    .map((entry) => getWorkspace(root, entry.name))
+    .filter(entry => entry.isDirectory())
+    .flatMap(entry => {
+      try {
+        return [getWorkspace(root, entry.name)];
+      } catch (error) {
+        if (!isApiError(error)) throw error;
+        if (error.code === 'not_found') return [];
+        if (error.code !== 'workspace_config_invalid') throw error;
+        issues.push(error.message);
+        return [];
+      }
+    })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export function createWorkspace(root: string, input: { id: string; name: string }) {
-  const directory = path.join(root, input.id);
-  if (existsSync(directory)) throw new ApiError(409, 'conflict', t('errors.workspaceExists'));
-  mkdirSync(directory);
-  const now = new Date().toISOString();
-  const workspace = { ...input, createdAt: now, updatedAt: now };
-  saveWorkspace(root, workspace);
-  return workspace;
+export function createWorkspace(root: string, input: WorkspaceIdentity) {
+  try {
+    mkdirSync(path.join(root, input.id));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new ApiError(409, 'conflict', t('errors.workspaceExists'));
+    throw error;
+  }
+  return saveWorkspace(root, input);
 }
 
 export function renameWorkspace(root: string, id: string, name: string) {
-  const workspace = { ...getWorkspace(root, id), name, updatedAt: new Date().toISOString() };
-  saveWorkspace(root, workspace);
-  return { id, name, createdAt: workspace.createdAt, updatedAt: workspace.updatedAt };
+  getWorkspace(root, id);
+  return saveWorkspace(root, { id, name });
 }
