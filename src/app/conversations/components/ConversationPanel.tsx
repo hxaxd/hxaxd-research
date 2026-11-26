@@ -3,21 +3,43 @@
 import '../conversations.css';
 
 
-import { useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
 
-import type { ImageClip, ReadingContext } from '@/app/files/schema';
+import type { ReadingContext } from '@/app/files/schema';
 import { ModelSelector } from '@/app/models/components/ModelSelector';
 import { thinkingLevelSchema, type ConfiguredModel, type ThinkingLevel } from '@/app/models/schema';
 
-import type { AssistantQuote, Conversation, ConversationQuote, SendMessage } from '../schema';
+import type { AssistantQuote, Conversation, SendMessage } from '../schema';
 import type { SkillCommand } from '../skill-command';
 import { ConversationComposer } from './ConversationComposer';
 import { ConversationMessages } from './ConversationMessages';
 import { useConversationStream } from './use-conversation-stream';
-import type { Delivery, useMessageDelivery } from './use-message-delivery';
+import type { ConversationDrafts } from './use-conversation-drafts';
+import { useMessageDelivery, type Delivery } from './use-message-delivery';
 
-export function ConversationPanel({
+export const ConversationPanel = memo(function ConversationPanel(props: Omit<ConversationProps, 'delivery'>) {
+  const delivery = useMessageDelivery();
+  // Preserve pending sends across conversation switches; reset only the active view.
+  return <ActiveConversation key={props.conversation.id} {...props} delivery={delivery} />;
+});
+
+type ConversationProps = {
+  workspaceId: string;
+  conversation: Conversation;
+  delivery: ReturnType<typeof useMessageDelivery>;
+  drafts: ConversationDrafts;
+  skillCommands: SkillCommand[];
+  models: ConfiguredModel[];
+  model: string;
+  onModelChange: (id: string) => void;
+  onClearReading: () => void;
+  reading: ReadingContext | null;
+  onQuote: (quote: AssistantQuote) => Promise<void>;
+  onOpenDocument: (target: ReadingContext) => void;
+};
+
+function ActiveConversation({
   workspaceId,
   conversation,
   delivery,
@@ -25,33 +47,12 @@ export function ConversationPanel({
   models,
   model,
   onModelChange,
-  text, onTextChange, onClearReading,
+  drafts,
+  onClearReading,
   reading,
-  clips,
-  onClipsChange,
-  quotes,
-  onQuotesChange,
   onQuote,
   onOpenDocument,
-}: {
-  workspaceId: string;
-  conversation: Conversation;
-  delivery: ReturnType<typeof useMessageDelivery>;
-  skillCommands: SkillCommand[];
-  models: ConfiguredModel[];
-  model: string;
-  onModelChange: (id: string) => void;
-  text: string;
-  onTextChange: (text: string) => void;
-  onClearReading: () => void;
-  reading: ReadingContext | null;
-  clips: ImageClip[];
-  onClipsChange: (clips: ImageClip[]) => void;
-  quotes: ConversationQuote[];
-  onQuotesChange: (quotes: ConversationQuote[]) => void;
-  onQuote: (quote: AssistantQuote) => Promise<void>;
-  onOpenDocument: (target: ReadingContext) => void;
-}) {
+}: ConversationProps) {
   const [preferences, setPreferences] = useState<Record<string, ThinkingLevel>>(() => {
     if (typeof window === 'undefined') return {};
     try {
@@ -101,16 +102,12 @@ export function ConversationPanel({
         thinkingLevel={thinking}
         run={snapshot?.run ?? null}
         queue={snapshot?.queue ?? []}
-        text={text} onTextChange={onTextChange} onClearReading={onClearReading}
+        drafts={drafts} conversationId={conversation.id} onClearReading={onClearReading}
         onOpenReading={() => { if (reading) onOpenDocument(reading); }}
         reading={reading}
         connected={connected}
         delivering={outgoing?.some(item => item.status === 'sending' || item.status === 'retrying' || item.status === 'stopping') ?? false}
         onSend={input => delivery.send(url, input)}
-        clips={clips}
-        onClipsChange={onClipsChange}
-        quotes={quotes}
-        onQuotesChange={onQuotesChange}
         supportsImages={selectedModel?.input.includes('image') ?? false}
         modelControl={<ModelSelector models={models} model={model} onModelChange={onModelChange} thinking={thinking}
           connected={connected} disabled={running}

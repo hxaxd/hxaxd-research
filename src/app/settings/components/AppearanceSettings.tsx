@@ -91,6 +91,7 @@ function CssEditor({
       />
       <div className="css-actions">
         <button
+          type="button"
           className="button primary"
           onClick={() => {
             onChange({ css: draft });
@@ -100,6 +101,7 @@ function CssEditor({
           {t('settings.applyCss')}
         </button>
         <button
+          type="button"
           className="button secondary"
           onClick={() => {
             setDraft('');
@@ -111,14 +113,15 @@ function CssEditor({
         </button>
         <span className="header-spacer" />
         <button
+          type="button"
           className="button secondary"
           onClick={() => input.current!.click()}
         >
-          <Upload size={14} />
+          <Upload size={14} aria-hidden="true" />
           {t('common.import')}
         </button>
-        <button className="button secondary" onClick={exportCss}>
-          <Download size={14} />
+        <button type="button" className="button secondary" onClick={exportCss}>
+          <Download size={14} aria-hidden="true" />
           {t('settings.exportTheme')}
         </button>
       </div>

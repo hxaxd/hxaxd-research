@@ -49,7 +49,6 @@
   text-align: left;
   padding: 9px 10px;
   border-radius: var(--radius-item);
-  corner-shape: squircle;
   min-height: 44px;
 }
 

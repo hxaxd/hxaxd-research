@@ -101,9 +101,29 @@ test('stream updates preserve prior messages and reconnect with a complete snaps
   } finally { events.close(); }
 });
 
+test('live tool results retain their arguments while the model continues replying', async () => {
+  await writeFile(path.join(workspace.directory, 'note.txt'), 'alpha');
+  const events = await conversationEvents();
+  try {
+    let current: ConversationSnapshot = (await events.read()).snapshot;
+    expect((await message('[EDIT] [HOLD]')).status).toBe(202);
+    while (!current.messages.some(item => item.role === 'assistant' && item.text === '回答中')) {
+      const { keep, snapshot } = await events.read();
+      current = { ...snapshot, messages: [...current.messages.slice(0, keep), ...snapshot.messages] };
+    }
+    expect(current.run?.status).toBe('running');
+    expect(current.messages).toContainEqual(expect.objectContaining({
+      role: 'tool', toolName: 'edit', isError: false,
+      args: { path: 'note.txt', oldText: 'alpha', newText: 'beta' },
+    }));
+  } finally { events.close(); }
+});
+
 test('disconnecting the event stream keeps generation alive; competing sends fail and stop actually cancels', async () => {
   const response = await message('[SLOW]');
+  expect(response.status).toBe(202);
   const run = await response.json();
+  expect(run).toMatchObject({ status: 'accepted', finishedAt: null });
   const events = await conversationEvents();
   const event = await events.read();
   expect(event.type).toBe('snapshot');

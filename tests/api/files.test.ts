@@ -54,6 +54,25 @@ test('application configuration controls preview and upload limits through the f
   expect(await (await api('/file?path=imported/1.txt')).text()).toBe(second);
 });
 
+test('text previews never cut a UTF-8 character in half', async () => {
+  const prefix = '中'.repeat(9) + 'ab';
+  const text = prefix + '文末';
+  await writeFile(path.join(workspace.directory, 'chinese.txt'), text);
+  const response = await api('/file?path=chinese.txt&format=text');
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ text: prefix, truncated: true, size: Buffer.byteLength(text) });
+});
+
+test('the material tree hides only the root workspace identity file', async () => {
+  const nested = path.join(workspace.directory, 'nested');
+  await mkdir(nested);
+  await writeFile(path.join(nested, 'workspace.json'), '{}');
+  const paths = async (query = '') => (await (await api('/files' + query)).json()).map((entry: { path: string }) => entry.path);
+  expect(await paths()).not.toContain('workspace.json');
+  expect(await paths('?q=workspace.json')).toEqual(['nested/workspace.json']);
+  expect((await api('/file?path=workspace.json')).status).toBe(200);
+});
+
 test('batch imports accept the configured file count and reject larger batches without saving files', async () => {
   function upload(folderName: string, names: string[]) {
     const form = new FormData();
@@ -152,6 +171,13 @@ test('folders can be marked and unmarked as papers, choosing the shallowest PDF 
   expect(marked.status).toBe(200);
   expect(await marked.json()).toMatchObject({ marker: { type: 'paper', title: 'Original', main: 'paper/Original.pdf' } });
   expect(JSON.parse(await readFile(path.join(root, 'paper', 'research.json'), 'utf8'))).toEqual({ type: 'paper', title: 'Original', main: 'Original.pdf' });
+  const metadata = { title: 'Published title', tags: ['survey'], custom: { reviewed: true } };
+  await writeFile(path.join(root, 'paper', 'research.json'), JSON.stringify({ ...metadata, type: 'dataset', main: 'old.pdf' }));
+  const updated = await mark({ path: 'paper', type: 'paper' });
+  expect(updated.status).toBe(200);
+  expect(await updated.json()).toMatchObject({ marker: { type: 'paper', title: metadata.title, main: 'paper/Original.pdf' } });
+  expect(JSON.parse(await readFile(path.join(root, 'paper', 'research.json'), 'utf8')))
+    .toEqual({ ...metadata, type: 'paper', main: 'Original.pdf' });
   expect((await mark({ path: 'empty', type: 'paper' })).status).toBe(400);
   expect((await mark({ path: 'paper/Original.pdf', type: 'paper' })).status).toBe(400);
   expect((await mark({ path: '../outside', type: 'paper' })).status).toBe(400);
@@ -242,18 +268,56 @@ test('HTML previews serve the document and its relative assets', async () => {
   expect((await api('/preview/missing')).status).toBe(404);
 });
 
-test('material events report external file changes and exclude internal conversation files', async () => {
-  const root = workspace.directory;
-  await mkdir(path.join(root, '.pi'));
-  const events = await subscribe(server.origin + '/api' + workspace.resource + '/files/events');
+test('material events reconnect after the watched workspace directory is replaced', async () => {
+  const controller = new AbortController();
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
+  const open = async () => {
+    const response = await api('/files/events', { signal });
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain(': connected');
+    return reader;
+  };
   try {
-    await writeFile(path.join(root, '.pi', 'session.jsonl'), '{}');
+    const incoming = workspace.directory + '-new';
+    await mkdir(incoming);
+    await writeFile(path.join(incoming, 'workspace.json'), await readFile(path.join(workspace.directory, 'workspace.json')));
+    const readers = [await open(), await open()];
+    await rename(workspace.directory, workspace.directory + '-old');
+    await rename(incoming, workspace.directory);
+    // Root events can be absent or arrive before detachment; wait for the streams themselves to end.
+    await Promise.allSettled(readers.map(async reader => { while (!(await reader.read()).done) {} }));
+    expect(signal.aborted).toBe(false);
+
+    const events = await subscribe(server.origin + '/api' + workspace.resource + '/files/events');
+    try {
+      await writeFile(path.join(workspace.directory, 'recovered.txt'), 'new workspace contents');
+      expect((await events.read()).paths).toContain('recovered.txt');
+    } finally { events.close(); }
+  } finally { controller.abort(); }
+});
+
+test('material events reach both subscribers, skipping internal paths even after one disconnects', async () => {
+  const root = workspace.directory;
+  const ignored = ['.pi', '.git', 'nested/node_modules', '.venv', 'nested/__pycache__'];
+  for (const directory of ignored) await mkdir(path.join(root, directory), { recursive: true });
+  const url = server.origin + '/api' + workspace.resource + '/files/events';
+  const first = await subscribe(url);
+  const second = await subscribe(url);
+  try {
+    for (const directory of ignored) await writeFile(path.join(root, directory, 'internal.txt'), 'ignored');
     await writeFile(path.join(root, 'external.md'), '# 外部新增');
-    const event = await events.read();
-    expect(event.paths).toContain('external.md');
-    expect(event.paths.some((name: string) => name.startsWith('.pi'))).toBe(false);
+    const batch = await first.read();
+    expect(batch.paths).toEqual(['external.md']);
+    expect(await second.read()).toEqual(batch);
+    first.close();
+    await writeFile(path.join(root, 'after.md'), 'still listening');
+    let event;
+    do { event = await second.read(); } while (event.paths.every((file: string) => file === 'external.md'));
+    expect(event.paths).toContain('after.md');
   } finally {
-    events.close();
+    first.close();
+    second.close();
   }
 });
 

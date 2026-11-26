@@ -1,5 +1,5 @@
 import { text as t } from '@/app/i18n/server.mjs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { handleApiRequest, parseInput, parseJsonInput, validatedIds } from '@/app/api/handle-request';
@@ -47,9 +47,22 @@ export function PATCH(request: Request, context: Context) {
     }
     const main = await findMainPdf(directory, request.signal);
     if (!main) throw new ApiError(400, 'invalid_input', t('errors.paperPdfMissing'));
-    const marker: FolderMarker = { type: input.type, title: path.parse(main).name, main };
-    await writeFile(target, `${JSON.stringify(marker, null, 2)}\n`);
-    return Response.json({ path: relative, marker: { ...marker, main: `${relative}/${main}` } });
+    let existing: unknown;
+    try {
+      existing = JSON.parse(await readFile(target, 'utf8'));
+    } catch (error) {
+      if (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    const document = {
+      title: path.parse(main).name,
+      ...(existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {}),
+      type: input.type,
+      main,
+    };
+    await writeFile(target, `${JSON.stringify(document, null, 2)}\n`);
+    const marker: FolderMarker = { type: input.type, main: `${relative}/${main}`,
+      ...(typeof document.title === 'string' && { title: document.title }) };
+    return Response.json({ path: relative, marker });
   });
 }
 

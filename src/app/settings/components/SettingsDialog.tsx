@@ -24,13 +24,14 @@ export function ThemeToggle() {
   const dark = appearance.resolvedMode === 'dark';
   return (
     <button
+      type="button"
       className="icon-button theme-toggle"
       aria-label={dark ? t('settings.switchLight') : t('settings.switchDark')}
       title={dark ? t('settings.switchLight') : t('settings.switchDark')}
       aria-pressed={dark}
       onClick={() => appearance.setMode(dark ? 'light' : 'dark')}
     >
-      {dark ? <Sun size={18} /> : <Moon size={18} />}
+      {dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
     </button>
   );
 }
@@ -40,11 +41,12 @@ export function SettingsButton() {
   return (
     <Dialog.Trigger asChild>
       <button
+        type="button"
         className="icon-button"
         aria-label={t('settings.title')}
         title={t('settings.title')}
       >
-        <Settings size={18} />
+        <Settings size={18} aria-hidden="true" />
       </button>
     </Dialog.Trigger>
   );
@@ -55,7 +57,12 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
   const viewport = useWorkbenchViewport();
   const t = useTranslations();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<SettingsTab>('general');
+  const [{ tab, visited }, setPage] = useState<{ tab: SettingsTab; visited: ReadonlySet<SettingsTab> }>(
+    () => ({ tab: 'general', visited: new Set(['general']) }),
+  );
+  function selectTab(tab: SettingsTab) {
+    setPage(current => ({ tab, visited: current.visited.has(tab) ? current.visited : new Set([...current.visited, tab]) }));
+  }
   const returnFocus = useRef<HTMLElement | null>(null);
 
   const modelsChanged = useCallback(async () => {
@@ -66,7 +73,8 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
     const onOpen = (event: Event) => {
       const detail = (event as CustomEvent<{ tab?: SettingsTab; returnFocus?: HTMLElement | null }>).detail;
       returnFocus.current = detail?.returnFocus ?? null;
-      setTab(detail?.tab ?? 'general');
+      const tab = detail?.tab ?? 'general';
+      setPage({ tab, visited: new Set([tab]) });
       setOpen(true);
     };
     window.addEventListener(settingsEvent, onOpen);
@@ -75,7 +83,7 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
 
   return (
     <Dialog.Root open={open} onOpenChange={value => {
-      if (value) { setTab('general'); returnFocus.current = null; }
+      if (value) { setPage({ tab: 'general', visited: new Set(['general']) }); returnFocus.current = null; }
       setOpen(value);
     }}>
       {children}
@@ -93,7 +101,7 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
           <div className="dialog-heading">
             <Dialog.Title>{t('settings.title')}</Dialog.Title>
             <Dialog.Close className="icon-button" aria-label={t('settings.close')}>
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </Dialog.Close>
           </div>
           <div className="settings-layout">
@@ -102,7 +110,7 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
                 type="button"
                 className={tab === 'general' ? 'is-active' : undefined}
                 aria-current={tab === 'general' ? 'page' : undefined}
-                onClick={() => setTab('general')}
+                onClick={() => selectTab('general')}
               >
                 <SlidersHorizontal size={16} aria-hidden="true" />{t('settings.general')}
               </button>
@@ -110,7 +118,7 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
                 type="button"
                 className={tab === 'appearance' ? 'is-active' : undefined}
                 aria-current={tab === 'appearance' ? 'page' : undefined}
-                onClick={() => setTab('appearance')}
+                onClick={() => selectTab('appearance')}
               >
                 <Palette size={16} aria-hidden="true" />{t('settings.appearance')}
               </button>
@@ -118,7 +126,7 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
                 type="button"
                 className={tab === 'models' ? 'is-active' : undefined}
                 aria-current={tab === 'models' ? 'page' : undefined}
-                onClick={() => setTab('models')}
+                onClick={() => selectTab('models')}
               >
                 <Cpu size={16} aria-hidden="true" />{t('models.model')}
               </button>
@@ -126,24 +134,24 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
                 type="button"
                 className={tab === 'assistant' ? 'is-active' : undefined}
                 aria-current={tab === 'assistant' ? 'page' : undefined}
-                onClick={() => setTab('assistant')}
+                onClick={() => selectTab('assistant')}
               >
                 <Bot size={16} aria-hidden="true" />{t('settings.assistant')}
               </button>
             </nav>
             <div className="settings-body">
-              <div className="settings-page" hidden={tab !== 'general'}>
+              {visited.has('general') && <div className="settings-page" hidden={tab !== 'general'}>
                 <GeneralSettings />
-              </div>
-              <div className="settings-page" hidden={tab !== 'appearance'}>
+              </div>}
+              {visited.has('appearance') && <div className="settings-page" hidden={tab !== 'appearance'}>
                 <AppearanceSettings />
-              </div>
-              <div className="settings-page" hidden={tab !== 'models'}>
+              </div>}
+              {visited.has('models') && <div className="settings-page" hidden={tab !== 'models'}>
                 <ModelSettings onModelsChanged={modelsChanged} />
-              </div>
-              <div className="settings-page" hidden={tab !== 'assistant'}>
+              </div>}
+              {visited.has('assistant') && <div className="settings-page" hidden={tab !== 'assistant'}>
                 <AssistantSettings />
-              </div>
+              </div>}
             </div>
           </div>
         </Dialog.Content>

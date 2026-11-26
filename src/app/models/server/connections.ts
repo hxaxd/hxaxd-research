@@ -33,7 +33,9 @@ function read(config: AppConfig) {
 
 function knownModel(runtime: ModelRuntime, id: string, api: string, connectionId?: string) {
   const candidates = runtime.getModels().filter(model => model.id === id && model.provider !== connectionId);
-  return candidates.find(model => model.api === api) ?? candidates[0];
+  // OpenAI-compatible connections inherit OpenAI's own capabilities before gateway overrides.
+  return candidates.find(model => model.api === api && model.provider === 'openai')
+    ?? candidates.find(model => model.api === api) ?? candidates[0];
 }
 
 function describe(id: string, model?: CatalogModel): DiscoveredModel {
@@ -121,20 +123,28 @@ export async function discoverModels(config: AppConfig, runtime: ModelRuntime, i
     if (key) headers['x-api-key'] = key;
   } else if (key) headers[input.api === 'google-generative-ai' ? 'x-goog-api-key' : 'Authorization'] =
     input.api === 'google-generative-ai' ? key : `Bearer ${key}`;
-  let response: Response;
+  const timeout = AbortSignal.timeout(config.timeouts.modelCatalogMs);
+  let catalog: unknown;
   try {
-    response = await fetch(`${input.baseUrl.replace(/\/+$/, '')}/models`, {
-      headers, redirect: key ? 'error' : 'follow',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(config.timeouts.modelCatalogMs)]),
+    const response = await fetch(`${input.baseUrl.replace(/\/+$/, '')}/models`, {
+      headers, redirect: key ? 'error' : 'follow', signal: AbortSignal.any([signal, timeout]),
     });
-  } catch {
-    throw new ApiError(502, 'model_discovery_failed', t('errors.discoveryNetwork'));
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ApiError(502, 'model_discovery_failed', t('errors.discoveryStatus', {value0: response.status}));
+    }
+    catalog = await response.json();
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (signal.aborted) throw new ApiError(408, 'request_cancelled', t('common.cancelled'));
+    if (timeout.aborted || (error instanceof Error && error.name === 'TimeoutError'))
+      throw new ApiError(504, 'model_discovery_timeout', t('errors.discoveryTimeout'));
+    if (!(error instanceof SyntaxError)) throw new ApiError(502, 'model_discovery_failed', t('errors.discoveryNetwork'));
   }
-  if (!response.ok) throw new ApiError(502, 'model_discovery_failed', t('errors.discoveryStatus', {value0: response.status}));
   const schema = input.api === 'google-generative-ai'
     ? z.object({ models: z.array(z.object({ name: z.string() })) }).transform(data => data.models.map(model => model.name.replace(/^models\//, '')))
     : z.object({ data: z.array(z.object({ id: z.string() })) }).transform(data => data.data.map(model => model.id));
-  const parsed = schema.safeParse(await response.json().catch(() => null));
+  const parsed = schema.safeParse(catalog);
   if (!parsed.success) throw new ApiError(502, 'model_catalog_invalid', t('errors.discoveryFormat'));
   return { models: [...new Set(parsed.data)].map(id => describe(id, knownModel(runtime, id, input.api, input.connectionId))) };
 }

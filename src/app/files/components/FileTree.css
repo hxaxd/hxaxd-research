@@ -13,9 +13,8 @@
 .file-tree > .file-open {
   width: 100%;
   border-radius: var(--radius-item);
-  corner-shape: squircle;
   /* File rows leave room for the arrow used by folders. */
-  padding-inline-start: 26px;
+  padding-inline-start: 24px;
 }
 
 @media (hover: hover) {
@@ -31,7 +30,6 @@
   align-items: center;
   min-width: 0;
   border-radius: var(--radius-item);
-  corner-shape: squircle;
   transition: background-color var(--duration-fast) ease;
 }
 

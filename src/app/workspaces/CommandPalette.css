@@ -6,9 +6,8 @@
   width: min(620px, calc(var(--viewport-width) - 32px));
   overflow: hidden;
   translate: -50% 0;
-  border: 1px solid var(--surface-rim);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-dialog);
-  corner-shape: squircle;
   background: var(--floating-surface);
   box-shadow: var(--dialog-shadow);
   transform-origin: top center;
@@ -68,7 +67,6 @@
   min-height: 36px;
   padding: 6px 10px;
   border-radius: var(--radius-item);
-  corner-shape: squircle;
   cursor: pointer;
   font-size: var(--type-label);
 }

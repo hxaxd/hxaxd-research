@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { initializeConfig, readAppConfig } from './config.mjs';
@@ -16,6 +16,8 @@ for (const entry of [
   'app/conversations/skills',
   'app/translation/prompts',
 ]) {
-  cpSync(path.join(root, 'src', entry), path.join(templateDir, entry), { recursive: true });
+  const target = path.join(templateDir, entry);
+  rmSync(target, { recursive: true, force: true });
+  cpSync(path.join(root, 'src', entry), target, { recursive: true });
 }
 console.log(`Installed templates in ${templateDir}`);

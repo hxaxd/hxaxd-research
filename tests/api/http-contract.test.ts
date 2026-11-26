@@ -52,9 +52,11 @@ test('real workspace requests enforce their origin and return request-localized 
     headers: { 'Content-Type': 'application/json', Origin: origin },
     body: JSON.stringify({ id, name }),
   });
-  const rejected = await create('http://evil.example');
-  expect(rejected.statusCode).toBe(403);
-  expect(await rejected.body.json()).toMatchObject({ error: { code: 'invalid_origin' } });
+  for (const origin of ['http://evil.example', 'null', 'http://[malformed']) {
+    const rejected = await create(origin);
+    expect(rejected.statusCode).toBe(403);
+    expect(await rejected.body.json()).toMatchObject({ error: { code: 'invalid_origin' } });
+  }
   const created = await create(base);
   expect(created.statusCode).toBe(201);
   expect(await created.body.json()).toMatchObject({ id, name });

@@ -13,7 +13,7 @@ import {
   FileText,
   FolderOpen,
 } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import type { ImageClip, PdfPageRequest, ReadingContext, ViewMode, TextQuote } from '../schema';
 
 import { PdfViewer } from './PdfViewer';
@@ -22,6 +22,7 @@ import { DocumentSelection } from './DocumentSelection';
 import { ImagePreview } from './ImagePreview';
 import { HtmlPreview } from './HtmlPreview';
 import { FileMenuItems } from './FileMenuItems';
+import { FileTypeIcon } from '../file-icon';
 
 const textExtensions = new Set([
   'tex',
@@ -46,7 +47,7 @@ const textExtensions = new Set([
 ]);
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif']);
 
-export function FilePreview({
+export const FilePreview = memo(function FilePreview({
   workspaceId,
   inactive,
   path,
@@ -75,13 +76,14 @@ export function FilePreview({
 }) {
   const t = useTranslations();
   const [textPath, setTextPath] = useState<string | null>(null);
+  const capturePdf = useCallback((clip: Omit<ImageClip, 'path'>) => onCapture({ ...clip, path: path! }), [onCapture, path]);
   if (!path)
     return (
       <section className="reader-panel" id="reader-panel" inert={inactive} tabIndex={-1} aria-label={t('files.reader')}>
         <div className="reader-empty">
           <div className="reader-mark" aria-hidden="true" />
           <h2>{t('files.noneOpen')}</h2>
-          <button className="button secondary" onClick={onBrowse}>
+          <button type="button" className="button secondary" onClick={onBrowse}>
             <FolderOpen size={16} aria-hidden="true" />
             {t('files.browse')}
           </button>
@@ -102,12 +104,12 @@ export function FilePreview({
         reading={{ path, ...((markdown || html) ? { mode } : {}) }} onQuote={onQuote}>
         {extension === 'pdf' ? (
           <PdfViewer url={url} name={name} onPageChange={onPageChange} pageRequest={pageRequest?.path === path ? pageRequest : null}
-            onCapture={clip => onCapture({ ...clip, path })}
+            onCapture={capturePdf}
             onReload={onReload} />
         ) : html && mode === 'preview' ? (
           <HtmlPreview url={`${previewUrl}?revision=${revision}`} workspaceId={workspaceId} onOpenDocument={onOpenDocument} />
         ) : markdown && mode === 'preview' ? (
-          <TextPreview url={url} markdown={{ workspaceId, path, onOpenDocument }} />
+          <TextPreview url={url} workspaceId={workspaceId} path={path} onOpenDocument={onOpenDocument} />
         ) : html || markdown || textExtensions.has(extension) || textPath === path ? (
           <TextPreview url={url} />
         ) : imageExtensions.has(extension) ? (
@@ -117,7 +119,7 @@ export function FilePreview({
             <File size={36} aria-hidden="true" />
             <h2>{name}</h2>
             <p>{t('files.unsupported')}</p>
-            <button className="button secondary" onClick={() => setTextPath(path)}>
+            <button type="button" className="button secondary" onClick={() => setTextPath(path)}>
               <FileText size={17} aria-hidden="true" />
               {t('files.asText')}
             </button>
@@ -130,7 +132,7 @@ export function FilePreview({
       </DocumentSelection>
     </section>
   );
-}
+});
 
 export function FilePreviewHeader({ workspaceId, path, mode, onModeChange, onReload, toolbarRef }: {
   workspaceId: string;
@@ -143,16 +145,16 @@ export function FilePreviewHeader({ workspaceId, path, mode, onModeChange, onRel
   const t = useTranslations();
   const name = path?.split('/').pop();
   return <div className="reader-heading" hidden={!path}>
-    <FileText className="reader-file-icon" size={16} aria-hidden="true" />
+    <FileTypeIcon name={name ?? ''} className="reader-file-icon" size={15} />
     <span className="reader-title" title={path ?? undefined}>{name}</span>
     {/\.(md|markdown|html?)$/i.test(path ?? '') && <div className="preview-modes" role="group" aria-label={t('files.viewMode')}>
-      <button aria-pressed={mode === 'preview'} onClick={() => onModeChange('preview')}>{t('files.preview')}</button>
-      <button aria-pressed={mode === 'source'} onClick={() => onModeChange('source')}>{t('files.source')}</button>
+      <button type="button" aria-pressed={mode === 'preview'} onClick={() => onModeChange('preview')}>{t('files.preview')}</button>
+      <button type="button" aria-pressed={mode === 'source'} onClick={() => onModeChange('source')}>{t('files.source')}</button>
     </div>}
     <div className="reader-tools" ref={toolbarRef} />
     {path && !/\.pdf$/i.test(path) && <Menu.Root modal={false}>
       <Menu.Trigger className="icon-button" aria-label={t('files.actions')} title={t('files.actions')}>
-        <Ellipsis size={18} />
+        <Ellipsis size={18} aria-hidden="true" />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="menu-surface" align="end" sideOffset={6}>

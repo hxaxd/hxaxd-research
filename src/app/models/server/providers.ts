@@ -14,7 +14,7 @@ import { ApiError } from "@/shared/http/api-error";
 
 import type { Authorization, ModelCatalog, ProviderSettings } from "../schema";
 import { chatgptLogin } from "./chatgpt-login";
-import { createModelRuntime, modelCatalog, resolveModel, ModelAccessError, thinkingLevels } from '../runtime.mjs';
+import { createModelRuntime, invalidateSubscriptionCatalog, modelCatalog, resolveModel, ModelAccessError, thinkingLevels } from '../runtime.mjs';
 import { SpeechConnections, type SpeechTarget } from './speech-connections';
 import type { SpeechConnectionInput, SpeechSettings } from '../schema';
 import { listModelConnections } from './connections';
@@ -133,8 +133,12 @@ export class ModelProviders {
     }
   }
 
-  async list(): Promise<ModelCatalog> {
-    const catalog = await modelCatalog(await this.getRuntime(), undefined, this.config.timeouts.modelCatalogMs);
+  async list(signal: AbortSignal, refresh = false): Promise<ModelCatalog> {
+    const runtime = await this.getRuntime();
+    if (signal.aborted) throw new ApiError(408, 'request_cancelled', t('common.cancelled'));
+    if (refresh) invalidateSubscriptionCatalog(runtime, true);
+    const catalog = await modelCatalog(runtime, signal, this.config.timeouts.modelCatalogMs);
+    if (signal.aborted) throw new ApiError(408, 'request_cancelled', t('common.cancelled'));
     return { ...catalog, models: catalog.models.map(model => ({
       id: `${model.provider}/${model.id}`, name: model.name, provider: model.provider,
       input: model.input, thinkingLevels: thinkingLevels(model),
@@ -159,13 +163,17 @@ export class ModelProviders {
   async connectDeepseek(key: string, activateSpeech: boolean, signal: AbortSignal) {
     const runtime = await this.getRuntime();
     if (!matchesProvider(runtime, deepseek)) throw new ApiError(409, 'deepseek_endpoint_conflict', t('errors.deepseekEndpoint'));
+    const timeout = AbortSignal.timeout(this.config.timeouts.modelCatalogMs);
     let response: Response;
     try {
       response = await fetch(`${deepseek.origin}/v1/models`, {
         headers: { Authorization: `Bearer ${key}` }, redirect: 'error',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(this.config.timeouts.modelCatalogMs)]),
+        signal: AbortSignal.any([signal, timeout]),
       });
-    } catch {
+    } catch (error) {
+      if (signal.aborted) throw new ApiError(408, 'request_cancelled', t('common.cancelled'));
+      if (timeout.aborted || (error instanceof Error && error.name === 'TimeoutError'))
+        throw new ApiError(504, 'model_discovery_timeout', t('errors.discoveryTimeout'));
       throw new ApiError(502, 'deepseek_unreachable', t('errors.discoveryNetwork'));
     }
     await response.body?.cancel();
@@ -303,7 +311,10 @@ export class ModelProviders {
         { getDeviceId: () => deviceId },
       )
       .then(() => {
-        if (providerId === 'openai') this.speech.select('chatgpt', 'if-empty');
+        if (providerId === 'openai') {
+          invalidateSubscriptionCatalog(runtime);
+          this.speech.select('chatgpt', 'if-empty');
+        }
         login.snapshot = {
           ...login.snapshot,
           status: "connected",
@@ -363,8 +374,10 @@ export class ModelProviders {
       await this.cancel(providerId, this.login!.snapshot.id);
     const runtime = await this.getRuntime();
     await runtime.logout(providerId);
-    if (providerId === 'openai' && this.speech.readSettings().activeId === 'chatgpt')
-      this.speech.select(null);
+    if (providerId === 'openai') {
+      invalidateSubscriptionCatalog(runtime);
+      if (this.speech.readSettings().activeId === 'chatgpt') this.speech.select(null);
+    }
     if (this.login?.snapshot.providerId === providerId) this.login = undefined;
     return this.settings();
   }

@@ -27,9 +27,9 @@ export function MobileHeader({ pane, navigate, workspace, reader, conversation }
   const action = t(inChat ? 'files.materials' : 'workspaces.backToChat');
   return (
     <header className="mobile-header">
-      <button ref={back} className="icon-button" aria-label={action} title={action}
+      <button type="button" ref={back} className="icon-button" aria-label={action} title={action}
         aria-controls={target + '-panel'} onClick={() => navigate(target)}>
-        {inChat ? <FolderOpen size={21} /> : <ArrowLeft size={21} />}
+        {inChat ? <FolderOpen size={21} aria-hidden="true" /> : <ArrowLeft size={21} aria-hidden="true" />}
       </button>
       <div className="mobile-heading">{inChat ? conversation : pane === 'reader' ? reader : workspace}</div>
       {pane !== 'reader' && <SettingsButton />}

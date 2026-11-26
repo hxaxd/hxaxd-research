@@ -9,6 +9,7 @@ import { GET as catalog } from '@/app/api/models/route';
 import { POST as createConnection } from '@/app/api/model-providers/connections/route';
 import { PATCH as updateConnection, DELETE as removeConnection } from '@/app/api/model-providers/connections/[id]/route';
 import { POST as discover } from '@/app/api/model-providers/discover/route';
+import { PUT as connectDeepseek } from '@/app/api/model-providers/deepseek/key/route';
 import { POST as createSpeech } from '@/app/api/speech/connections/route';
 import { GET as speechSettings } from '@/app/api/speech/route';
 import { POST as createConversation } from '@/app/api/workspaces/[workspaceId]/conversations/route';
@@ -66,13 +67,86 @@ test('a failed account catalog leaves other configured providers usable', async 
   const server = await startModelServer();
   try {
     await writeFile(path.join(app.piDir, 'models.json'), JSON.stringify(server.config));
-    const { callback } = await login({ catalogStatus: 503 });
+    const { callback } = await login({ catalog: () => new Response(null, { status: 503 }) });
     await openCallback(callback);
     await expect.poll(async () => (await state()).authorization.status).toBe('connected');
     const result = await (await catalog(request('/models'))).json();
     expect(result.models).toContainEqual(expect.objectContaining({ id: 'test/test-model' }));
     expect(result.issues).toContainEqual({ provider: 'openai', message: expect.stringContaining('503') });
   } finally { await server.close(); }
+});
+
+test('the subscription catalog filters GPT 6.2 and shares only successful responses until refresh', async () => {
+  let attempts = 0;
+  let status = 503;
+  let name = '订阅 GPT 6.2 Sol';
+  const { callback } = await login({ catalog: async () => {
+    attempts++;
+    await new Promise(resolve => setTimeout(resolve, 25));
+    return status !== 200 ? new Response(null, { status }) : Response.json({ models: [
+      { slug: 'gpt-6.2-sol', display_name: name, visibility: 'list' },
+      { slug: 'gpt-6.2-astra', display_name: 'GPT 6.2 Astra', visibility: 'hidden' },
+    ] });
+  } });
+  await openCallback(callback);
+  await expect.poll(async () => (await state()).authorization.status).toBe('connected');
+  const list = async (refresh = false) => (await catalog(request('/models', 'GET', undefined,
+    refresh ? { 'Cache-Control': 'no-cache' } : undefined))).json();
+
+  const failed = await list();
+  expect(failed.issues).toContainEqual({ provider: 'openai', message: expect.stringContaining('503') });
+  status = 200;
+  const [first, second] = await Promise.all([list(), list()]);
+  const model = { id: 'openai/gpt-6.2-sol', name, provider: 'openai', input: ['text', 'image'], thinkingLevels: ['low', 'medium', 'high', 'xhigh', 'max'] };
+  expect(first).toEqual({ models: [model], issues: [] });
+  expect(second).toEqual(first);
+  name = '更新后的订阅目录';
+  expect(await list()).toEqual(first);
+  expect(attempts).toBe(2);
+  expect((await list(true)).models).toEqual([{ ...model, name }]);
+  expect(attempts).toBe(3);
+});
+
+test('cancelling a model list caller does not poison the shared catalog or its next refresh', async () => {
+  const started = Promise.withResolvers<void>();
+  const upstream = Promise.withResolvers<Response>();
+  let recovered = false;
+  const { callback } = await login({ catalog: () => {
+    if (recovered) return Response.json({ models: [{ slug: 'gpt-6-luna', display_name: 'Recovered', visibility: 'list' }] });
+    started.resolve();
+    return upstream.promise;
+  } });
+  await openCallback(callback);
+  await expect.poll(async () => (await state()).authorization.status).toBe('connected');
+  const controller = new AbortController();
+  const cancelled = catalog(new Request(request('/models'), { signal: controller.signal }));
+  try {
+    await started.promise;
+    controller.abort();
+    expect((await cancelled).status).toBe(408);
+
+    const refresh = catalog(request('/models', 'GET', undefined, { 'Cache-Control': 'no-cache' }));
+    upstream.resolve(new Response(null, { status: 503 }));
+    expect((await (await refresh).json()).issues).toContainEqual({ provider: 'openai', message: expect.stringContaining('503') });
+    recovered = true;
+    expect((await (await catalog(request('/models'))).json()).models).toContainEqual(expect.objectContaining({ name: 'Recovered' }));
+  } finally {
+    upstream.resolve(new Response(null, { status: 503 }));
+  }
+});
+
+test('a compatible GPT 6.2 connection inherits image input and supported reasoning levels', async () => {
+  const ids = ['gpt-6.2-sol', 'gpt-6.2-astra'];
+  const created = await createConnection(request('/model-providers/connections', 'POST', {
+    api: 'openai-responses', baseUrl: 'http://127.0.0.1:9000/v1', models: ids.map(id => ({ id })),
+  }));
+  expect(created.status).toBe(200);
+  const { connections: [connection] } = await created.json();
+  expect(connection.models).toEqual(ids.map(id => expect.objectContaining({ id, recognized: true,
+    vision: true, reasoning: true, contextWindow: expect.any(Number), maxTokens: expect.any(Number) })));
+  expect((await (await catalog(request('/models'))).json()).models).toEqual(ids.map(id => expect.objectContaining({
+    id: `${connection.id}/${id}`, input: ['text', 'image'], thinkingLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+  })));
 });
 
 test('malformed model configuration is reported through the catalog without replacing the file', async () => {
@@ -174,6 +248,29 @@ test('model discovery reads IDs and distinguishes catalog capabilities from unkn
     expect(result.models).toContainEqual(expect.objectContaining({ id: 'gpt-6-luna', recognized: true, contextWindow: expect.any(Number) }));
     expect(result.models).toContainEqual(expect.objectContaining({ id: 'test-model', name: 'test-model', recognized: false }));
   } finally { await server.close(); }
+});
+
+test('model discovery and DeepSeek connection distinguish request cancellation from upstream timeouts', async () => {
+  const config = JSON.parse(await readFile(app.configFile, 'utf8'));
+  await writeFile(app.configFile, JSON.stringify({ ...config, timeouts: { modelCatalogMs: 50 } }));
+  vi.stubGlobal('fetch', (_url: string, { signal }: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    if (signal?.aborted) reject(signal.reason);
+    else signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+  }));
+  for (const [handle, input] of [
+    [discover, request('/model-providers/discover', 'POST', { api: 'openai-completions', baseUrl: 'https://service.example/v1' })],
+    [connectDeepseek, request('/model-providers/deepseek/key', 'PUT', { key: 'test-key' })],
+  ] as const) {
+    const cancelled = await handle(new Request(input.clone(), { signal: AbortSignal.abort() }));
+    expect(cancelled.status).toBe(408);
+    expect(await cancelled.json()).toMatchObject({ error: { code: 'request_cancelled' } });
+    const timedOut = await handle(input);
+    expect(timedOut.status).toBe(504);
+    expect(await timedOut.json()).toMatchObject({ error: { code: 'model_discovery_timeout' } });
+  }
+  expect((await (await settings(request('/model-providers'))).json()).providers).not.toContainEqual(
+    expect.objectContaining({ id: 'deepseek' }),
+  );
 });
 
 test('model discovery reuses saved text and speech credentials only on their origin and never returns them', async () => {

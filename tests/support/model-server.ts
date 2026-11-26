@@ -80,6 +80,9 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
       frame({ tool_calls: [{ index: 0, id: 'edit-note', type: 'function', function: {
         name: 'edit', arguments: JSON.stringify({ path: 'note.txt', oldText: 'alpha', newText: 'beta' }),
       } }] }, 'tool_calls');
+    } else if (prompt.includes('[EDIT]') && prompt.includes('[HOLD]')) {
+      frame({ role: 'assistant', content: '回答中' }, null);
+      return;
     } else if (prompt.includes('[REASONING]')) {
       frame({ content: JSON.stringify({ reasoning: body.reasoning_effort }) }, 'stop');
     } else {

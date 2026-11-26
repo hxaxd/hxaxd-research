@@ -36,7 +36,7 @@ export function submit(id: string, url: URL | string) {
 }
 export function disconnect() { return disconnectRoute(request(provider, 'DELETE'), context()); }
 export async function state() { return (await settings(request('/model-providers'))).json(); }
-export async function login(options: { invalidNonce?: boolean; catalogStatus?: number; tokenStatus?: number; tokenError?: string; networkFailure?: boolean; scope?: string } = {}) {
+export async function login(options: { invalidNonce?: boolean; catalog?: () => Response | Promise<Response>; tokenStatus?: number; tokenError?: string; networkFailure?: boolean; scope?: string } = {}) {
   const id = randomUUID();
   expect((await connect({ id })).status).toBe(200);
   await expect.poll(async () => (await state()).authorization?.url).toBeTruthy();
@@ -49,7 +49,7 @@ export async function login(options: { invalidNonce?: boolean; catalogStatus?: n
     const url = String(input);
     if (url === 'https://auth.openai.com/.well-known/jwks.json') return Response.json({ keys: [publicKey] });
     if (url === 'https://api.openai.com/v1/models') {
-      if (options.catalogStatus) return new Response(null, { status: options.catalogStatus });
+      if (options.catalog) return options.catalog();
       return Response.json({ models: [
         { slug: 'gpt-6-luna', display_name: '账号可用模型', visibility: 'list' },
         { slug: 'not-in-sdk', display_name: '未知模型', visibility: 'list' },

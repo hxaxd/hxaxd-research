@@ -29,12 +29,12 @@ function SizeControl({ label, value, min, max, step, unit, defaultValue, onChang
   return <div className="settings-row">
     <label htmlFor={id}>{label}</label>
     <div className="settings-size-control">
-      <button className="icon-button" aria-label={t('settings.decrease', { value0: label })} disabled={value <= min} onClick={() => onChange(value - step)}><Minus size={16} /></button>
+      <button type="button" className="icon-button" aria-label={t('settings.decrease', { value0: label })} disabled={value <= min} onClick={() => onChange(value - step)}><Minus size={16} aria-hidden="true" /></button>
       <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={`${value}${unit}`}
         style={{ '--range-fill': `${100 * (value - min) / (max - min)}%` } as CSSProperties} onChange={event => onChange(Number(event.target.value))} />
-      <button className="icon-button" aria-label={t('settings.increase', { value0: label })} disabled={value >= max} onClick={() => onChange(value + step)}><Plus size={16} /></button>
+      <button type="button" className="icon-button" aria-label={t('settings.increase', { value0: label })} disabled={value >= max} onClick={() => onChange(value + step)}><Plus size={16} aria-hidden="true" /></button>
       <output htmlFor={id}>{value}{unit}</output>
-      <button className="icon-button" aria-label={t('settings.reset', { value0: label })} title={t('settings.reset', { value0: label })} disabled={value === defaultValue} onClick={() => onChange(defaultValue)}><RotateCcw size={16} /></button>
+      <button type="button" className="icon-button" aria-label={t('settings.reset', { value0: label })} title={t('settings.reset', { value0: label })} disabled={value === defaultValue} onClick={() => onChange(defaultValue)}><RotateCcw size={16} aria-hidden="true" /></button>
     </div>
   </div>;
 }

@@ -12,7 +12,7 @@ import { Check, ChevronLeft, ChevronRight, Ellipsis, FileText, ListTree, Minus, 
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from 'pdfjs-dist';
 import { clsx } from 'clsx';
 import type { PDFViewer as Viewer, PDFLinkService } from 'pdfjs-dist/web/pdf_viewer.mjs';
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 
 import { useAppearance } from '@/app/settings/components/use-appearance';
 import type { ImageClip, PdfPageRequest } from '../schema';
@@ -32,25 +32,29 @@ function subscribeColors(listener: () => void) {
   };
 }
 
-function OutlineItems({ items, navigate }: { items: Outline; navigate: (dest: string | unknown[]) => void }) {
-  return (
-    <ul>
-      {items.map((item, index) => (
-        <li key={index}>
-          {item.items.length ? (
-            <details open>
-              <summary>
-                <button disabled={!item.dest} onClick={() => navigate(item.dest!)}>{item.title}</button>
-              </summary>
-              <OutlineItems items={item.items} navigate={navigate} />
-            </details>
-          ) : (
-            <button disabled={!item.dest} onClick={() => navigate(item.dest!)}>{item.title}</button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+type OutlineNavigate = (dest: string | unknown[]) => void;
+
+function OutlineItems({ items, navigate, id, hidden }: { items: Outline; navigate: OutlineNavigate; id?: string; hidden?: boolean }) {
+  return <ul id={id} hidden={hidden}>
+    {items.map((item, index) => <OutlineItem key={index} item={item} navigate={navigate} />)}
+  </ul>;
+}
+
+function OutlineItem({ item, navigate }: { item: Outline[number]; navigate: OutlineNavigate }) {
+  const t = useTranslations();
+  const [open, setOpen] = useState(true);
+  const id = useId();
+  const branch = item.items.length > 0;
+  return <li>
+    <div className="pdf-outline-row">
+      {branch && <button type="button" className="icon-button pdf-outline-toggle" aria-expanded={open} aria-controls={id}
+        aria-label={t('files.toggleOutlineSection', { value0: item.title })} onClick={() => setOpen(value => !value)}>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>}
+      <button type="button" disabled={!item.dest} onClick={() => navigate(item.dest!)}>{item.title}</button>
+    </div>
+    {branch && <OutlineItems items={item.items} navigate={navigate} id={id} hidden={!open} />}
+  </li>;
 }
 
 function PdfMenuChoice({ value, disabled, children }: { value: string; disabled?: boolean; children: ReactNode }) {
@@ -287,21 +291,21 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
       style={{ '--pdf-dark-filter': pdfDarkFilter } as CSSProperties}>
       <ReaderToolbar>
       <div className="pdf-controls" role="toolbar" aria-label={t('files.pdfTools')} inert={selecting}>
-        <button className="icon-button pdf-toolbar-extra" aria-label={t('files.outline')} title={t('files.outline')} aria-expanded={outlineOpen} disabled={!count}
-          onClick={() => setOutlineOpen(value => !value)}><ListTree size={17} /></button>
+        <button type="button" className="icon-button pdf-toolbar-outline" aria-label={t('files.outline')} title={t('files.outline')} aria-expanded={outlineOpen} disabled={!count}
+          onClick={() => setOutlineOpen(value => !value)}><ListTree size={17} aria-hidden="true" /></button>
         <div className="pdf-navigation">
-          <button className="icon-button" aria-label={t('files.previousPage')} disabled={!count || page <= 1} onClick={() => jumpTo(page - 1)}><ChevronLeft size={17} /></button>
+          <button type="button" className="icon-button" aria-label={t('files.previousPage')} disabled={!count || page <= 1} onClick={() => jumpTo(page - 1)}><ChevronLeft size={17} aria-hidden="true" /></button>
           <form onSubmit={event => { event.preventDefault(); const input = event.currentTarget.elements.namedItem('page') as HTMLInputElement; jumpTo(Number(input.value)); input.blur(); }}>
-            <input key={page} name="page" type="number" min={1} max={count || 1} defaultValue={page} aria-label={t('files.goToPage')} disabled={!count} />
+            <input key={page} name="page" type="number" inputMode="numeric" autoComplete="off" min={1} max={count || 1} defaultValue={page} aria-label={t('files.goToPage')} disabled={!count} />
             <span>/ {count || '—'}</span>
           </form>
-          <button className="icon-button" aria-label={t('files.nextPage')} disabled={!count || page >= count} onClick={() => jumpTo(page + 1)}><ChevronRight size={17} /></button>
+          <button type="button" className="icon-button" aria-label={t('files.nextPage')} disabled={!count || page >= count} onClick={() => jumpTo(page + 1)}><ChevronRight size={17} aria-hidden="true" /></button>
         </div>
-        <button className="icon-button pdf-toolbar-extra" disabled={!count} aria-label={t('files.capture')} title={t('files.capture')} onClick={startCapture}>
+        <button type="button" className="icon-button pdf-toolbar-capture" disabled={!count} aria-label={t('files.capture')} title={t('files.capture')} onClick={startCapture}>
           <Scan size={17} aria-hidden="true" />
         </button>
         <Menu.Root modal={false}>
-          <Menu.Trigger className="icon-button" aria-label={t('files.pdfOptions')} title={t('files.pdfOptions')}><Ellipsis size={18} /></Menu.Trigger>
+          <Menu.Trigger className="icon-button" aria-label={t('files.pdfOptions')} title={t('files.pdfOptions')}><Ellipsis size={18} aria-hidden="true" /></Menu.Trigger>
           <Menu.Portal>
             <Menu.Content className="menu-surface pdf-menu" align="end" sideOffset={6} collisionPadding={10} aria-label={t('files.pdfOptions')}>
               <Menu.RadioGroup value={mode} onValueChange={changeMode} aria-label={t('files.scrollMode')}>
@@ -355,7 +359,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
       <div className="pdf-stage">
         {outlineOpen && (
           <nav className="pdf-outline" aria-label={t('files.documentOutline')}>
-            <div className="pdf-outline-heading"><strong>{t('files.outline')}</strong><button className="icon-button" aria-label={t('files.closeOutline')} onClick={() => setOutlineOpen(false)}><ChevronLeft size={16} /></button></div>
+            <div className="pdf-outline-heading"><strong>{t('files.outline')}</strong><button type="button" className="icon-button" aria-label={t('files.closeOutline')} onClick={() => setOutlineOpen(false)}><ChevronLeft size={16} aria-hidden="true" /></button></div>
             {outline === null ? <p>{t('files.outlineLoading')}</p> : outline.length ? (
               <OutlineItems items={outline} navigate={dest => { void engine.current!.links.goToDestination(dest).catch((error: Error) => setError(error.message)); setOutlineOpen(false); }} />
             ) : <p>{t('files.noOutline')}</p>}
@@ -368,7 +372,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
         }}>
           <div className="pdfViewer" ref={pages} />
         </div>
-        {!count && !error && <div className="pdf-loading" role="status"><FileText size={28} /><span>{t('files.pdfLoading')}</span></div>}
+        {!count && !error && <div className="pdf-loading" role="status"><FileText size={28} aria-hidden="true" /><span>{t('files.pdfLoading')}</span></div>}
         {exporting && <p role="status" className="pdf-download-status">{t('files.pdfExporting')}</p>}
         {exportError && <p role="alert" className="pdf-download-status error-message">{t('files.pdfExportFailed')}</p>}
         {error && <p role="alert" className="pdf-error error-message">{error}</p>}

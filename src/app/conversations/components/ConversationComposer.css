@@ -1,5 +1,5 @@
 .composer-area {
-  --composer-action-size: 36px;
+  --composer-action-size: 34px;
   flex: none;
   min-width: 0;
   max-height: 65%;
@@ -9,18 +9,16 @@
 }
 
 .composer {
-  border: 1px solid var(--surface-rim);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-dialog);
-  corner-shape: squircle;
-  padding: 7px;
+  padding: 8px 9px 7px;
   background-color: var(--composer);
-  background-image: linear-gradient(165deg, var(--surface-light), transparent 70%);
   box-shadow: var(--composer-shadow);
   transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 
 .composer:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--control-line));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--control-line));
   box-shadow: var(--focus-ring), var(--composer-shadow);
 }
 
@@ -92,7 +90,6 @@
   min-height: var(--composer-action-size);
   padding: 0;
   border-radius: 50%;
-  corner-shape: round;
 }
 
 .composer .send-button,
@@ -164,8 +161,9 @@
 
 .composer-context {
   gap: 4px;
-  margin-inline: 6px;
-  padding-block-end: 2px;
+  margin-inline: 4px;
+  margin-bottom: 2px;
+  padding-block-end: 4px;
   border-bottom: 1px solid var(--pane-divider);
 }
 
@@ -184,9 +182,8 @@
 }
 
 .reading-open {
-  padding-inline: 5px;
+  padding-inline: 6px;
   border-radius: var(--radius-item);
-  corner-shape: squircle;
 }
 .reading-open svg { color: var(--accent); }
 .reading-open small { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -199,7 +196,6 @@
 
 .references-trigger {
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   justify-content: center;
   flex: none;
   min-width: var(--composer-action-size);
@@ -254,7 +250,6 @@
   padding: 4px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--paper);
 }
 
@@ -294,7 +289,6 @@
   padding: 4px 8px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--control);
 }
 

@@ -1,11 +1,11 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { memo, type CSSProperties, type ReactNode } from 'react';
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { SettingsButton, ThemeToggle } from '@/app/settings/components/SettingsDialog';
 import './desktop.css';
 
-export function DesktopHeader({ style, workspace, reader, conversation, materialsOpen, conversationOpen, toggleMaterials, toggleConversation }: {
+export const DesktopHeader = memo(function DesktopHeader({ style, workspace, reader, conversation, materialsOpen, conversationOpen, toggleMaterials, toggleConversation }: {
   style: CSSProperties;
   workspace: ReactNode;
   reader: ReactNode;
@@ -22,20 +22,20 @@ export function DesktopHeader({ style, workspace, reader, conversation, material
     <header className="app-header workbench-header" style={style}>
       <div className="header-materials">
         {workspace}
-        <button className="icon-button" aria-label={materialsLabel} title={materialsLabel}
+        <button type="button" className="icon-button" aria-label={materialsLabel} title={materialsLabel}
           aria-expanded={materialsOpen} aria-controls="materials-panel" onClick={toggleMaterials}>
-          {materialsOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          {materialsOpen ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
         </button>
       </div>
       <div className="header-center">{reader}</div>
       <div className="header-actions">
         {conversationOpen && conversation}
-        <button className="icon-button" aria-label={conversationLabel} title={conversationLabel}
+        <button type="button" className="icon-button" aria-label={conversationLabel} title={conversationLabel}
           aria-expanded={conversationOpen} aria-controls="conversation-panel" onClick={toggleConversation}>
-          {conversationOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+          {conversationOpen ? <PanelRightClose size={18} aria-hidden="true" /> : <PanelRightOpen size={18} aria-hidden="true" />}
         </button>
         <ThemeToggle /><SettingsButton />
       </div>
     </header>
   );
-}
+});

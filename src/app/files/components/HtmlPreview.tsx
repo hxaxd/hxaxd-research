@@ -1,5 +1,6 @@
 'use client';
 
+import * as Dialog from '@radix-ui/react-dialog';
 import renderMathInElement from 'katex/contrib/auto-render';
 import { Play, Square } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -74,7 +75,6 @@ export function HtmlPreview({ url, workspaceId, onOpenDocument }: {
   }, [url, workspaceId, onOpenDocument, interactive]);
 
   async function runScripts() {
-    if (!window.confirm(t('files.trustHtml'))) return;
     const controller = new AbortController();
     pending.current = controller;
     setLoading(true);
@@ -102,10 +102,28 @@ export function HtmlPreview({ url, workspaceId, onOpenDocument }: {
   const label = t(interactive === null ? 'files.runHtml' : 'files.stopHtml');
   return <>
     <ReaderToolbar>
-      <button type="button" className="icon-button" title={label} aria-label={label} disabled={loading}
-        onClick={() => interactive === null ? void runScripts() : setInteractive(null)}>
-        {interactive === null ? <Play size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
-      </button>
+      <Dialog.Root>
+        <Dialog.Trigger asChild>
+          <button type="button" className="icon-button" title={label} aria-label={label} aria-disabled={loading || undefined}
+            onClick={event => {
+              if (loading || interactive !== null) event.preventDefault();
+              if (interactive !== null) setInteractive(null);
+            }}>
+            {interactive === null ? <Play size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
+          </button>
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className="dialog-overlay" />
+          <Dialog.Content className="dialog-content">
+            <div className="dialog-heading"><Dialog.Title>{t('files.trustHtmlTitle')}</Dialog.Title></div>
+            <Dialog.Description>{t('files.trustHtml')}</Dialog.Description>
+            <div className="dialog-actions">
+              <Dialog.Close className="button secondary">{t('common.cancel')}</Dialog.Close>
+              <Dialog.Close className="button primary" onClick={() => void runScripts()}>{t('files.confirmRunHtml')}</Dialog.Close>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </ReaderToolbar>
     {error && <p role="alert" className="error-message">{t('files.htmlRunFailed')}</p>}
     <iframe ref={frame} key={interactive === null ? 'preview' : 'interactive'} className="html-preview" title={t('files.htmlPreview')}

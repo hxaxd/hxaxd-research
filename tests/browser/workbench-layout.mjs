@@ -8,7 +8,7 @@ export async function checkLayout(browser, url) {
     await draft.fill('布局切换中的草稿');
     await page.getByRole('button', { name: '设置', exact: true }).click();
 
-    for (const [width, split] of [[705, true], [393, false], [1366, true], [620, hasTouch], [705, true]]) {
+    for (const [width, split] of [[705, true], [393, false], [1366, true], [619, false], [620, true], [705, true]]) {
       await page.setViewportSize({ width, height: 780 });
       await page.waitForFunction(split => {
         const dialog = document.querySelector('.settings-dialog');
@@ -62,6 +62,25 @@ export async function checkLayout(browser, url) {
         .catch(async cause => { throw new Error(`At ${width}px (touch=${hasTouch}), reopening changed reader width from ${readerWidth} to ${(await page.locator('.reader-panel').boundingBox()).width}`, { cause }); });
       assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
       assert.ok(Math.abs((await toggle.boundingBox()).x - left) <= 1, 'Chat toggle moved when opening');
+    }
+    if (!hasTouch) {
+      const divider = page.locator('[role="separator"][aria-controls="conversation-panel"]');
+      const before = Number(await divider.getAttribute('aria-valuenow'));
+      await divider.press('ArrowLeft');
+      assert.equal(Number(await divider.getAttribute('aria-valuenow')), before + 16);
+      const bounds = await divider.boundingBox();
+      const x = bounds.x + bounds.width / 2;
+      const y = bounds.y + bounds.height / 2;
+      await divider.evaluate(el => el.addEventListener('gotpointercapture', event => {
+        el.releasePointerCapture(event.pointerId);
+      }, { once: true }));
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 50, y, { steps: 3 });
+      await page.locator('[data-layout-moving]').waitFor({ state: 'detached', timeout: 3000 });
+      await page.mouse.up();
+      assert.equal(Number(await divider.getAttribute('aria-valuenow')), before + 16);
+      assert.equal(await draft.inputValue(), '布局切换中的草稿');
     }
     await page.close();
   }

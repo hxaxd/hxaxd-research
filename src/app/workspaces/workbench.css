@@ -80,14 +80,14 @@
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
-  corner-shape: squircle;
   background: var(--paper);
 }
 
 .first-workspace h1 {
-  font-size: 1.642857rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  margin-bottom: 24px;
+  letter-spacing: -0.02em;
+  margin-bottom: 22px;
 }
 
 .workspace-list {
@@ -95,7 +95,7 @@
   width: min(100%, 24rem);
   max-height: 44dvh;
   overflow-y: auto;
-  gap: 4px;
+  gap: 6px;
   margin: 0 0 20px;
 }
 
@@ -106,7 +106,6 @@
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--field-surface);
   color: var(--ink);
   text-decoration: none;

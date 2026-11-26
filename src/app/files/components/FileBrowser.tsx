@@ -3,18 +3,18 @@
 import './FileBrowser.css';
 
 import { Search, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { FileRow, FileTree, FileTreeFolder, useFileList } from './FileTree';
+import { FileRow, FileTree, FileTreeFolder, useFileList, type FileListRevisions } from './FileTree';
 
-export function FileBrowser({ workspaceId, papersOnly, revision, activePath, onOpenFile, onChanged }: {
+export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, revisions, activePath, onOpenFile, onChanged }: {
   workspaceId: string;
   papersOnly: boolean;
-  revision: number;
+  revisions: FileListRevisions;
   activePath: string | null;
   onOpenFile: (path: string) => void;
-  onChanged: () => void;
+  onChanged: (paths?: string[]) => void;
 }) {
   const t = useTranslations();
   const [query, setQuery] = useState('');
@@ -27,8 +27,8 @@ export function FileBrowser({ workspaceId, papersOnly, revision, activePath, onO
   const params: Record<string, string> = papersOnly ? { view: 'papers' } : {};
   if (search) params.q = search;
   const searching = query.trim() !== search;
-  const { files, error } = useFileList(workspaceId, params, revision, flat && !searching);
-  const tree = { workspaceId, revision, activePath, onOpenFile, onChanged };
+  const { files, error } = useFileList(workspaceId, params, revisions.revision, flat && !searching);
+  const tree = { workspaceId, revisions, activePath, onOpenFile, onChanged };
   return (
     <section className="file-browser">
       <label className="file-search">
@@ -36,8 +36,8 @@ export function FileBrowser({ workspaceId, papersOnly, revision, activePath, onO
         <input type="search" value={query} onChange={event => setQuery(event.target.value)}
           onKeyDown={event => { if (event.key === 'Escape' && query) { event.stopPropagation(); setQuery(''); } }}
           aria-label={t('files.search')} placeholder={t('files.search')} maxLength={200} />
-        {query && <button className="icon-button" aria-label={t('files.clearSearch')} title={t('files.clearSearch')}
-          onClick={() => setQuery('')}><X size={13} /></button>}
+        {query && <button type="button" className="icon-button" aria-label={t('files.clearSearch')} title={t('files.clearSearch')}
+          onClick={() => setQuery('')}><X size={13} aria-hidden="true" /></button>}
       </label>
       {!flat && !searching && <FileTree {...tree} directory="" />}
       {(flat || searching) && <>
@@ -52,4 +52,4 @@ export function FileBrowser({ workspaceId, papersOnly, revision, activePath, onO
       </>}
     </section>
   );
-}
+});

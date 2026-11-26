@@ -1,14 +1,17 @@
 @import 'katex/dist/katex.min.css';
 
-.markdown .katex-display {
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+.markdown {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.78;
 }
 
-.markdown {
-  overflow-wrap: anywhere;
-  line-height: 1.9;
+.markdown .katex-display {
+  max-width: 100%;
+  margin: 1.15em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
 }
 
 .markdown p + p {
@@ -17,11 +20,31 @@
 
 .markdown h1,
 .markdown h2,
+.markdown h3,
+.markdown h4 {
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+}
+
+.markdown h1 {
+  font-size: 1.25rem;
+  margin: 20px 0 10px;
+}
+
+.markdown h2 {
+  font-size: 1.125rem;
+  margin: 18px 0 8px;
+}
+
 .markdown h3 {
-  font-size: 1.142857rem;
-  font-weight: 600;
-  margin: 18px 0 9px;
-  line-height: 1.6;
+  font-size: 1rem;
+  margin: 15px 0 6px;
+}
+
+.markdown h4 {
+  font-size: 0.928571rem;
+  margin: 14px 0 6px;
 }
 
 .markdown ul,
@@ -42,15 +65,22 @@
   margin-top: 5px;
 }
 
+.markdown hr {
+  margin: 22px 0;
+  border: 0;
+  border-top: 1px solid var(--pane-divider);
+}
+
 .markdown pre {
+  max-width: 100%;
   overflow-x: auto;
-  background: var(--ground);
-  border: 1px solid var(--line);
+  background: var(--field-surface);
+  border: 1px solid var(--pane-divider);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
-  padding: 13px;
-  margin: 12px 0;
+  padding: 13px 14px;
+  margin: 14px 0;
   font-size: var(--type-caption);
+  line-height: 1.65;
 }
 
 .markdown code {
@@ -58,10 +88,11 @@
 }
 
 .markdown :not(pre) > code {
-  padding: 2px 4px;
-  border-radius: 3px;
-  background: var(--ground);
-  font-size: 0.9em;
+  padding: 1px 5px;
+  border: 1px solid var(--pane-divider);
+  border-radius: 4px;
+  background: var(--field-surface);
+  font-size: 0.875em;
 }
 
 .markdown a {
@@ -72,37 +103,35 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .markdown a:hover { text-decoration-color: currentColor; }
+  .markdown a:hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 .markdown table {
   display: block;
+  max-width: 100%;
   overflow-x: auto;
   border-collapse: collapse;
-  margin: 12px 0;
+  margin: 14px 0;
 }
 
 .markdown th,
 .markdown td {
-  padding: 7px 10px;
-  border: 1px solid var(--line);
+  padding: 8px 12px;
+  border: 1px solid var(--pane-divider);
   font-size: var(--type-caption);
+  text-align: left;
+  vertical-align: top;
 }
 
-.markdown blockquote {
-  margin: 12px 0;
-  padding-left: 12px;
-  border-left: 3px solid var(--strong-line);
+.markdown blockquote,
+.markdown [data-streamdown='blockquote'] {
+  margin: 1.1em 0;
+  padding: 2px 0 2px 14px;
+  border-left: 2.5px solid var(--strong-line);
   color: var(--muted);
-}
-
-.markdown {
-  min-width: 0;
-}
-
-.markdown pre,
-.markdown table {
-  max-width: 100%;
+  font-style: normal;
 }
 
 .markdown img {
@@ -117,28 +146,53 @@
   white-space: pre;
 }
 
+/* Enforce vertical card layout regardless of external Tailwind utility scans. */
 .markdown :is([data-streamdown='table-wrapper'], [data-streamdown='code-block']) {
+  display: flex;
+  flex-direction: column;
+  margin: 1.25em 0;
   gap: 0;
   padding: 0;
   border: 1px solid var(--pane-divider);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--field-surface);
 }
 
-.markdown [data-streamdown='table-wrapper'] > div:first-child:not(:has(table)),
+.markdown [data-streamdown='table-wrapper'] > div:first-child:not(:has(table)) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 2px 6px;
+  min-height: 28px;
+}
+
+.markdown [data-streamdown='table-wrapper'] > div:first-child:not(:has(table)) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-item);
+}
+
 .markdown [data-streamdown='code-block-header'] {
-  padding-inline: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 10px;
   min-height: 32px;
+  color: var(--muted);
+  font-size: 0.785714rem;
 }
 
 .markdown [data-streamdown='table-wrapper'] > div:has(> table),
 .markdown [data-streamdown='code-block-body'] {
+  width: 100%;
   min-width: 0;
+  overflow-x: auto;
   border: 0;
   border-top: 1px solid var(--pane-divider);
-  border-radius: 0 0 var(--radius-control) var(--radius-control);
-  corner-shape: squircle;
+  border-radius: 0 0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px);
   background: var(--paper);
 }
 
@@ -146,16 +200,39 @@
   display: table;
   width: 100%;
   margin: 0;
+  border-collapse: collapse;
 }
 
 .markdown [data-streamdown='table'] :is(th, td) {
   border-width: 0 0 1px;
+  border-style: solid;
   border-color: var(--pane-divider);
-  padding: 7px 12px;
+  padding: 9px 14px;
+  text-align: left;
 }
 
-.markdown [data-streamdown='table'] th { background: var(--inset); }
-.markdown [data-streamdown='table'] tbody tr:last-child td { border-bottom: 0; }
+.markdown [data-streamdown='table'] th {
+  background: var(--field-surface);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.markdown [data-streamdown='table'] tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .markdown [data-streamdown='table'] tbody tr:hover td {
+    background: color-mix(in srgb, var(--hover) 40%, transparent);
+  }
+}
+
+.markdown [data-streamdown='code-block-body'] {
+  padding: 13px 14px;
+}
+
 .markdown [data-streamdown='code-block-body'] pre {
   padding: 0;
   margin: 0;

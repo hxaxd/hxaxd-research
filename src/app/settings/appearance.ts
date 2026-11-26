@@ -17,29 +17,29 @@ type Palette = {
 // The first palette for each mode is its default.
 export const palettes: Palette[] = [
   { id: 'paper', mode: 'light', name: 'settings.paper',
-    base: '#e9eaf2', navText: '#28293a', navAccent: '#48428a',
-    panel: '#fdfdff', canvas: '#e2e3ed', surface: '#ececf5', text: '#252637', muted: '#575b70',
-    line: '#e0e1eb', strong: '#9699af', accent: '#51489e', danger: '#a1384a', dangerSurface: '#fcecf0' },
+    base: '#f3f4f6', navText: '#18181b', navAccent: '#1e48b8',
+    panel: '#ffffff', canvas: '#eaedf1', surface: '#e5e7eb', text: '#111827', muted: '#4b5563',
+    line: '#e5e7eb', strong: '#9ca3af', accent: '#2557d6', danger: '#b91c1c', dangerSurface: '#fef2f2' },
   { id: 'celadon', mode: 'light', name: 'settings.celadon',
-    base: '#e3eceb', navText: '#223336', navAccent: '#245b5a',
-    panel: '#fafdfc', canvas: '#dbe7e6', surface: '#e8f0ee', text: '#203234', muted: '#526567',
-    line: '#d9e6e3', strong: '#8caaa6', accent: '#286763', danger: '#a13843', dangerSurface: '#fbecef' },
+    base: '#eef4f2', navText: '#162726', navAccent: '#15534d',
+    panel: '#fcfefd', canvas: '#e3ece9', surface: '#dfe9e6', text: '#162726', muted: '#445d5b',
+    line: '#d8e4e0', strong: '#8aa6a0', accent: '#1b635b', danger: '#b42336', dangerSurface: '#fdf2f3' },
   { id: 'parchment', mode: 'light', name: 'settings.parchment',
-    base: '#ece9e4', navText: '#312d29', navAccent: '#684630',
-    panel: '#fdfcf9', canvas: '#e5e1dc', surface: '#efebe5', text: '#302c2a', muted: '#655e57',
-    line: '#e3ded7', strong: '#aaa095', accent: '#735239', danger: '#a13a32', dangerSurface: '#faece7' },
+    base: '#f3efe8', navText: '#1f1c18', navAccent: '#833f1f',
+    panel: '#fdfbf7', canvas: '#e9e3d9', surface: '#e6dfd4', text: '#1f1c18', muted: '#5b5349',
+    line: '#e4ddd2', strong: '#a69b8d', accent: '#9a4b26', danger: '#b42d25', dangerSurface: '#fdf2ef' },
   { id: 'graphite', mode: 'dark', name: 'settings.graphite',
-    base: '#242531', navText: '#ebeaf5', navAccent: '#c5c0ff',
-    panel: '#282936', canvas: '#1b1c26', surface: '#373848', text: '#eeedf6', muted: '#b1b3c7',
-    line: '#3b3d51', strong: '#696d89', accent: '#c5c0ff', danger: '#ffa5b3', dangerSurface: '#442b3a' },
+    base: '#121316', navText: '#e6e8ee', navAccent: '#82aeff',
+    panel: '#191b1f', canvas: '#0d0e11', surface: '#24272e', text: '#eceef2', muted: '#9ca3af',
+    line: '#272a32', strong: '#525866', accent: '#7aa7ff', danger: '#ff8b94', dangerSurface: '#361f24' },
   { id: 'ink', mode: 'dark', name: 'settings.ink',
-    base: '#212b35', navText: '#e8f1f7', navAccent: '#9bd5e9',
-    panel: '#25323e', canvas: '#17212c', surface: '#344552', text: '#eaf1f7', muted: '#a5b8c8',
-    line: '#394c5a', strong: '#647f93', accent: '#9bd5e9', danger: '#f9a7b0', dangerSurface: '#3c2a38' },
+    base: '#16202a', navText: '#e6f0f7', navAccent: '#7dd3fc',
+    panel: '#1d2a36', canvas: '#101820', surface: '#283847', text: '#eaf2f8', muted: '#9cb3c5',
+    line: '#2a3b4c', strong: '#526f87', accent: '#7dd3fc', danger: '#fca5a5', dangerSurface: '#35222c' },
   { id: 'lamplight', mode: 'dark', name: 'settings.lamplight',
-    base: '#2b2829', navText: '#f1eae5', navAccent: '#ebc39f',
-    panel: '#322e2e', canvas: '#211e20', surface: '#423b3b', text: '#f1ebe6', muted: '#bfb0ab',
-    line: '#4d4344', strong: '#806c69', accent: '#ebc39f', danger: '#ffa9a3', dangerSurface: '#472e2d' },
+    base: '#171513', navText: '#eee8e1', navAccent: '#e8b47b',
+    panel: '#201d1a', canvas: '#110f0e', surface: '#2c2723', text: '#f0ebe4', muted: '#b2a699',
+    line: '#312b26', strong: '#665b51', accent: '#e8b47b', danger: '#ff948a', dangerSurface: '#38201e' },
 ];
 
 const modes = ['light', 'dark'] as const;
@@ -58,36 +58,40 @@ export function paletteTokens(palette: Palette) {
     '--sidebar': palette.base,
     '--nav-ink': palette.navText,
     '--nav-accent': palette.navAccent,
-    '--nav-muted': 'color-mix(in srgb, var(--nav-ink) 80%, var(--sidebar))',
-    '--nav-line': 'color-mix(in srgb, var(--nav-ink) 14%, var(--sidebar))',
-    '--nav-hover': 'color-mix(in srgb, var(--nav-ink) 6%, var(--sidebar))',
-    '--nav-selected': 'color-mix(in srgb, var(--nav-accent) 13%, var(--sidebar))',
+    '--nav-muted': 'color-mix(in srgb, var(--nav-ink) 78%, var(--sidebar))',
+    '--nav-line': 'color-mix(in srgb, var(--nav-ink) 10%, var(--sidebar))',
+    '--nav-hover': 'color-mix(in srgb, var(--nav-ink) 5%, var(--sidebar))',
+    '--nav-selected': 'color-mix(in srgb, var(--nav-accent) 12%, var(--sidebar))',
     '--reader': palette.canvas,
     '--shell': palette.base,
-    '--conversation-surface': 'color-mix(in srgb, var(--paper) 55%, var(--sidebar))',
+    '--conversation-surface': 'color-mix(in srgb, var(--paper) 45%, var(--sidebar))',
     '--accent': palette.accent,
-    '--accent-hover': `color-mix(in srgb, ${palette.accent} 85%, ${palette.mode === 'dark' ? 'white' : 'black'})`,
-    '--soft': 'color-mix(in srgb, var(--accent) 12%, var(--paper))',
+    '--accent-hover': `color-mix(in srgb, ${palette.accent} 86%, ${palette.mode === 'dark' ? 'white' : 'black'})`,
+    '--soft': 'color-mix(in srgb, var(--accent) 10%, var(--paper))',
     '--hover': palette.surface,
-    '--field': 'color-mix(in srgb, var(--ground) 70%, var(--paper))',
-    '--selection': `color-mix(in srgb, ${palette.accent} 35%, ${palette.panel})`,
+    '--field': 'color-mix(in srgb, var(--ground) 55%, var(--paper))',
+    '--selection': `color-mix(in srgb, ${palette.accent} 26%, ${palette.panel})`,
     '--strong-line': palette.strong,
-    '--user-message': 'color-mix(in srgb, var(--accent) 9%, var(--paper))',
-    '--raised': palette.mode === 'dark' ? 'color-mix(in srgb, var(--paper) 93%, var(--ink))' : 'color-mix(in srgb, var(--paper) 96%, var(--ink))',
-    '--composer': palette.mode === 'dark' ? 'var(--raised)' : 'color-mix(in srgb, var(--paper) 65%, white)',
-    '--overlay': palette.mode === 'dark' ? '#0a0b1280' : 'color-mix(in srgb, var(--ink) 21%, transparent)',
+    '--user-message': palette.mode === 'dark'
+      ? 'color-mix(in srgb, var(--accent) 11%, var(--paper))'
+      : 'color-mix(in srgb, var(--accent) 7%, var(--paper))',
+    '--raised': palette.mode === 'dark'
+      ? 'color-mix(in srgb, var(--paper) 92%, var(--ink))'
+      : 'color-mix(in srgb, var(--paper) 97%, var(--ink))',
+    '--composer': palette.mode === 'dark' ? 'var(--raised)' : palette.panel,
+    '--overlay': palette.mode === 'dark' ? '#0506088c' : '#11182738',
     '--danger': palette.danger,
     '--danger-soft': palette.dangerSurface,
-    '--danger-line': `color-mix(in srgb, ${palette.danger} 40%, ${palette.panel})`,
-    '--on-accent': palette.mode === 'dark' ? palette.base : '#fff',
+    '--danger-line': `color-mix(in srgb, ${palette.danger} 35%, ${palette.panel})`,
+    '--on-accent': palette.mode === 'dark' ? palette.base : '#ffffff',
     '--header-ink': 'var(--ink)',
     '--header-muted': 'var(--muted)',
     '--shadow':
-      palette.mode === 'dark' ? '0 8px 30px #0003' : '0 8px 30px color-mix(in srgb, var(--ink) 7%, transparent)',
+      palette.mode === 'dark' ? '0 8px 28px #0000004d' : '0 4px 16px #0f172a0f',
     '--floating-shadow':
       palette.mode === 'dark'
-        ? '0 2px 4px #08091366, 0 12px 32px #08091366'
-        : '0 2px 4px color-mix(in srgb, var(--ink) 8%, transparent), 0 12px 32px color-mix(in srgb, var(--ink) 15%, transparent)',
+        ? '0 2px 6px #00000059, 0 12px 32px #00000073'
+        : '0 2px 6px #0f172a0f, 0 12px 32px #0f172a1a',
   };
 }
 
@@ -107,39 +111,44 @@ export const themeStoragePrefix = { light: 'research-light', dark: 'research' };
 const appearanceOptions = {
   defaults: { mode: 'system', readingFont: 'sans', fontSize: 14, interfaceScale: 100 } as AppearancePreferences,
   palettes: {
-    light: palettesByMode.light.map(palette => palette.id),
-    dark: palettesByMode.dark.map(palette => palette.id),
+    light: palettesByMode.light.map(({ id, base }) => ({ id, base })),
+    dark: palettesByMode.dark.map(({ id, base }) => ({ id, base })),
   },
   themeStoragePrefix,
 };
 
 // The page embeds these functions as text, without the variables in this file.
-function readAppearance(options: typeof appearanceOptions, storage?: Pick<Storage, 'getItem'>, prefersDark = false) {
+function readAppearance(options: typeof appearanceOptions, storage?: () => Pick<Storage, 'getItem'>, prefersDark = false) {
   const { defaults, palettes, themeStoragePrefix } = options;
-  const savedMode = storage?.getItem('research-theme');
+  function getItem(key: string) {
+    try { return storage?.().getItem(key); }
+    catch { return undefined; }
+  }
+  const savedMode = getItem('research-theme');
   const mode = savedMode === 'light' || savedMode === 'dark' ? savedMode : defaults.mode;
   const resolvedMode: ColorMode = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
 
-  function positiveNumber(key: string, fallback: number) {
-    const value = Number(storage?.getItem(key));
-    return Number.isFinite(value) && value > 0 ? value : fallback;
+  function boundedNumber(key: string, fallback: number, min: number, max: number) {
+    const saved = getItem(key);
+    const value = saved?.trim() ? Number(saved) : NaN;
+    return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
   }
-  function theme(mode: ColorMode): ThemeSettings {
+  function theme(mode: ColorMode): ThemeSettings & { base: string } {
     const prefix = themeStoragePrefix[mode];
-    const ids = palettes[mode];
-    const saved = storage?.getItem(`${prefix}-palette`);
+    const saved = getItem(`${prefix}-palette`);
+    const { id, base } = palettes[mode].find(palette => palette.id === saved) ?? palettes[mode][0];
     return {
-      palette: saved && ids.includes(saved) ? saved : ids[0],
-      custom: storage?.getItem(`${prefix}-custom-active`) === 'true',
-      css: storage?.getItem(`${prefix}-custom-css`) ?? '',
+      palette: id, base,
+      custom: getItem(`${prefix}-custom-active`) === 'true',
+      css: getItem(`${prefix}-custom-css`) ?? '',
     };
   }
-  const font = storage?.getItem('research-reading-font');
+  const font = getItem('research-reading-font');
   const readingFont = font === 'serif' || font === 'sans' ? font : defaults.readingFont;
   return {
     mode, resolvedMode, readingFont,
-    fontSize: positiveNumber('research-font-size', defaults.fontSize),
-    interfaceScale: positiveNumber('research-ui-scale', defaults.interfaceScale),
+    fontSize: boundedNumber('research-font-size', defaults.fontSize, 12, 22),
+    interfaceScale: boundedNumber('research-ui-scale', defaults.interfaceScale, 75, 150),
     light: theme('light'),
     dark: theme('dark'),
   };
@@ -149,7 +158,7 @@ export type Appearance = ReturnType<typeof readAppearance>;
 export const defaultAppearance = readAppearance(appearanceOptions);
 
 export function readBrowserAppearance() {
-  return readAppearance(appearanceOptions, localStorage, matchMedia(colorSchemeQuery).matches);
+  return readAppearance(appearanceOptions, () => localStorage, matchMedia(colorSchemeQuery).matches);
 }
 
 export function applyAppearance(appearance: Appearance) {
@@ -167,7 +176,14 @@ export function applyAppearance(appearance: Appearance) {
     document.head.appendChild(style);
   }
   style.textContent = theme.custom ? theme.css : '';
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    document.head.appendChild(meta);
+  }
+  meta.content = theme.base;
 }
 
 export const appearanceScript = `(${applyAppearance.toString()})((${readAppearance.toString()})(` +
-  `${JSON.stringify(appearanceOptions)}, localStorage, matchMedia(${JSON.stringify(colorSchemeQuery)}).matches));`;
+  `${JSON.stringify(appearanceOptions)}, () => localStorage, matchMedia(${JSON.stringify(colorSchemeQuery)}).matches));`;

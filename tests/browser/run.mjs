@@ -9,7 +9,7 @@ import { startModelServer } from '../support/model-server.ts';
 import { startWorkbenchServer } from '../support/workbench-server.mjs';
 import { checkConversationScroll } from './conversation-scroll.mjs';
 import { checkColors } from './workbench-colors.mjs';
-import { checkConcurrentFirstQuotes, checkConversationStreamRecovery, checkFirstConversationAfterGoingBack, checkReadingWorkflow } from './workbench-interactions.mjs';
+import { checkConcurrentFirstQuotes, checkConversationStreamRecovery, checkExpandedDirectoryEvent, checkFirstConversationAfterGoingBack, checkHtmlTrustDialog, checkModelRefreshRaces, checkReaderSurvivesDirectoryChanges, checkReadingWorkflow } from './workbench-interactions.mjs';
 import { checkLayout } from './workbench-layout.mjs';
 
 const layoutOnly = process.argv[2] === '--layout';
@@ -45,7 +45,12 @@ if (!layoutOnly) {
     checkFirstConversationAfterGoingBack(browser, server));
   test('quoting two files while the first conversation is being created keeps both excerpts in one draft', () =>
     checkConcurrentFirstQuotes(browser, server));
-  test('conversation streams recover missing revisions and stop on invalid data', () => checkConversationStreamRecovery(browser, url));
+  test('conversation streams recover revisions and open workspace links in the current or a new tab', () => checkConversationStreamRecovery(browser, url));
+  test('creating a folder preserves the current reader and editing the document reloads it', () =>
+    checkReaderSurvivesDirectoryChanges(browser, server));
+  test('an event naming only an expanded directory refreshes that directory', () => checkExpandedDirectoryEvent(browser, server));
+  test('speech retries on mount and pending speech and model lists cannot override a disconnect', () => checkModelRefreshRaces(browser));
+  test('HTML selections clear correctly and scripts run only after accessible confirmation', () => checkHtmlTrustDialog(browser, server));
   test('reading selections, model settings and search preserve the draft', () => checkReadingWorkflow(browser, url));
   test('palette previews match the workbench and text remains legible', () => checkColors(browser, url));
   test('streaming replies follow the bottom and preserve a reader’s position in history', () =>

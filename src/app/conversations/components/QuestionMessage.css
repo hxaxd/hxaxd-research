@@ -2,7 +2,6 @@
   padding: 14px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-surface);
-  corner-shape: squircle;
   background: var(--paper);
   box-shadow: var(--control-shadow);
 }
@@ -26,7 +25,6 @@
   text-align: left;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--field-surface);
   overflow-wrap: anywhere;
 }
@@ -46,7 +44,6 @@
   resize: vertical;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--inset);
   font: inherit;
 }

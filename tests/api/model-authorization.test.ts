@@ -60,14 +60,19 @@ test('an existing ChatGPT connection can authorize again using its registered cl
   await openCallback(first.callback);
   await expect.poll(async () => (await state()).authorization.status).toBe('connected');
   restartApp();
-  const second = await login();
+  expect((await (await catalog(request('/models'))).json()).models).toContainEqual(expect.objectContaining({ id: 'openai/gpt-6-luna' }));
+  const second = await login({ catalog: () => Response.json({ models: [
+    { slug: 'gpt-6.2-astra', display_name: 'GPT 6.2 Astra', visibility: 'list' },
+  ] }) });
   second.callback.searchParams.delete('client_id');
   expect(await openCallback(second.callback)).toBe(200);
   await expect.poll(async () => (await state()).authorization.status).toBe('connected');
+  const models = await (await catalog(request('/models'))).json();
+  expect(models.models.map((model: { id: string }) => model.id)).toEqual(['openai/gpt-6.2-astra']);
   restartApp();
   expect((await state()).providers).toContainEqual(expect.objectContaining({ id: 'openai', subscription: true, connected: true }));
-  const models = await (await catalog(request('/models'))).json();
-  expect(models.models).toContainEqual(expect.objectContaining({ id: 'openai/gpt-6-luna' }));
+  await disconnect();
+  expect((await (await catalog(request('/models'))).json()).models).toEqual([]);
 });
 
 test.each([

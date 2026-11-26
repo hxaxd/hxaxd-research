@@ -43,7 +43,7 @@ export function ImportFilesDialog({
       }}
     >
       <Dialog.Trigger asChild>
-        <button className="icon-button" aria-label={t('files.importMaterials')} title={t('files.importMaterials')}>
+        <button type="button" className="icon-button" aria-label={t('files.importMaterials')} title={t('files.importMaterials')}>
           <Upload size={15} aria-hidden="true" />
         </button>
       </Dialog.Trigger>
@@ -53,7 +53,7 @@ export function ImportFilesDialog({
           <div className="dialog-heading">
             <Dialog.Title>{t('files.importMaterials')}</Dialog.Title>
             <Dialog.Close className="icon-button" aria-label={t('common.close')}>
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </Dialog.Close>
           </div>
           <input
@@ -75,19 +75,21 @@ export function ImportFilesDialog({
           />
           <div className="import-choices">
             <button
+              type="button"
               className="button secondary"
               onClick={() => picker.current?.click()}
               disabled={busy}
             >
-              <FilePlus2 size={17} />
+              <FilePlus2 size={17} aria-hidden="true" />
               {t('files.selectFiles')}
             </button>
             <button
+              type="button"
               className="button secondary"
               onClick={() => directory.current?.click()}
               disabled={busy}
             >
-              <FolderPlus size={17} />
+              <FolderPlus size={17} aria-hidden="true" />
               {t('files.selectDirectory')}
             </button>
           </div>
@@ -132,6 +134,7 @@ export function ImportFilesDialog({
               {t('common.cancel')}
             </Dialog.Close>
             <button
+              type="button"
               className="button primary"
               disabled={busy || !files.length}
               onClick={async () => {

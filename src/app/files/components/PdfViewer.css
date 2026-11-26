@@ -26,12 +26,19 @@
   height: 30px;
 }
 
-.pdf-controls .pdf-toolbar-extra {
+.pdf-controls :is(.pdf-toolbar-outline, .pdf-toolbar-capture) {
   display: none;
 }
 
+/* A 360px desktop reader has 344px of header content after inline padding. */
+@container header-center (min-width: 344px) {
+  .pdf-controls .pdf-toolbar-capture {
+    display: inline-flex;
+  }
+}
+
 @container header-center (min-width: 450px) {
-  .pdf-controls .pdf-toolbar-extra {
+  .pdf-controls .pdf-toolbar-outline {
     display: inline-flex;
   }
 }
@@ -143,8 +150,9 @@
 }
 
 .pdf-inverted .pdfViewer .page {
+  outline: 1px solid var(--pane-divider);
   box-shadow: none;
-  filter: var(--pdf-dark-filter) drop-shadow(0 1px 3px #0003);
+  filter: var(--pdf-dark-filter);
 }
 
 .pdf-controls[inert] {
@@ -194,7 +202,6 @@
   color: var(--ink);
   border: 1px solid var(--control-line);
   border-radius: var(--radius-surface);
-  corner-shape: squircle;
   box-shadow: var(--floating-shadow);
 }
 
@@ -265,9 +272,14 @@
   padding-left: 12px;
 }
 
-.pdf-outline button:not(.icon-button) {
-  display: block;
-  width: 100%;
+.pdf-outline-row {
+  display: flex;
+  align-items: center;
+}
+
+.pdf-outline-row button:not(.icon-button) {
+  flex: 1;
+  min-width: 0;
   padding: 8px 10px;
   text-align: left;
   border-radius: 6px;
@@ -282,19 +294,7 @@
   }
 }
 
-.pdf-outline summary {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-
-.pdf-outline summary::before {
-  content: '›';
-  color: var(--muted);
-  transform: rotate(0deg);
-}
-
-.pdf-outline details[open] > summary::before {
+.pdf-outline-toggle[aria-expanded='true'] svg {
   transform: rotate(90deg);
 }
 
@@ -340,7 +340,10 @@
   .pdf-navigation input {
     min-height: 44px;
   }
-  .pdf-outline button:not(.icon-button) {
+  .pdf-outline-row button {
     min-height: 44px;
+  }
+  .pdf-outline-toggle {
+    min-width: 44px;
   }
 }

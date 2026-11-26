@@ -19,10 +19,9 @@ import {
 
 type Side = 'materials' | 'conversation';
 type Panel = { open: boolean; width: number };
-type Drag = { side: Side; width: number; closing: boolean; left: number; right: number; scale: number; maximum: number };
+type Drag = { side: Side; pointerId: number; width: number; closing: boolean; left: number; right: number; scale: number; maximum: number };
 const preferred = { materials: 248, conversation: 384 };
 const key = 'research-layout';
-const duration = 180;
 const savedPanel = z.object({ open: z.boolean(), width: z.number().positive() }).optional().catch(undefined);
 const savedLayout = z.object({ materials: savedPanel, conversation: savedPanel });
 
@@ -87,14 +86,12 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
   const dragRef = useRef<Drag | null>(null);
   const frame = useRef(0);
   const lastFrame = useRef(0);
-  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const frozenReader = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!enabled) return;
     const shell = ref.current!.parentElement!;
     return () => {
       cancelAnimationFrame(frame.current);
-      clearTimeout(settleTimer.current);
       frame.current = 0;
       dragRef.current = null;
       frozenReader.current?.style.removeProperty('width');
@@ -122,7 +119,6 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
   );
 
   const beginLayoutChange = useCallback(() => {
-    clearTimeout(settleTimer.current);
     const element = ref.current!;
     const reader = element.querySelector<HTMLElement>('.reader-panel')!;
     if (reader.dataset.resizeMode === 'deferred') {
@@ -157,14 +153,6 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
     frame.current = 0;
     moveDivider(current.side, current.width);
   }
-  const settle = useCallback(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      finishLayoutChange();
-      return;
-    }
-    settleTimer.current = setTimeout(finishLayoutChange, duration + 32);
-  }, [finishLayoutChange]);
-
   function maximum(side: Side) {
     const other = side === 'materials' ? 'conversation' : 'materials';
     const room = available - (panels[other].open ? widths[other] : 0) - minimum.reader;
@@ -175,19 +163,18 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
   }
   const setOpen = useCallback((side: Side, open: boolean) => {
     if (panels[side].open === open) return;
-    beginLayoutChange();
     if (open) setLastSide(side);
     save(side, { ...panels[side], open });
-    settle();
-  }, [panels, beginLayoutChange, settle]);
+  }, [panels]);
   function finish(event: PointerEvent<HTMLDivElement>, cancelled = false) {
     const current = dragRef.current;
-    if (!current) return;
+    if (current?.pointerId !== event.pointerId) return;
     cancelAnimationFrame(frame.current);
     frame.current = 0;
-    const open = cancelled ? panels[current.side].open : !current.closing;
-    const width = cancelled ? widths[current.side] : current.width;
-    moveDivider(current.side, open ? width : 0);
+    // Restore the React-controlled columns before committing the saved width.
+    const element = ref.current!;
+    element.style.gridTemplateColumns = layoutColumns.main.gridTemplateColumns;
+    element.parentElement!.querySelector<HTMLElement>('.app-header')!.style.gridTemplateColumns = layoutColumns.header.gridTemplateColumns;
     if (!cancelled)
       save(current.side, {
         open: !current.closing,
@@ -196,9 +183,8 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
     dragRef.current = null;
     setDragging(false);
     setClosing(null);
-    if (!cancelled && current.closing) settle();
-    else finishLayoutChange();
-    event.currentTarget.releasePointerCapture(event.pointerId);
+    finishLayoutChange();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
   function separator(side: Side) {
     const visible = panels[side].open;
@@ -213,13 +199,13 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
       tabIndex: visible ? 0 : -1,
       hidden: !visible,
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || dragRef.current) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         const element = ref.current!;
         const rect = element.getBoundingClientRect();
         beginLayoutChange();
-        const next = { side, width: widths[side], closing: false, left: rect.left, right: rect.right,
+        const next = { side, pointerId: event.pointerId, width: widths[side], closing: false, left: rect.left, right: rect.right,
           scale: rect.width / element.offsetWidth, maximum: maximum(side) };
         dragRef.current = next;
         lastFrame.current = 0;
@@ -227,7 +213,7 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
       },
       onPointerMove(event: PointerEvent<HTMLDivElement>) {
         const current = dragRef.current;
-        if (current?.side !== side) return;
+        if (current?.side !== side || current.pointerId !== event.pointerId) return;
         const requested =
           side === 'materials'
             ? (event.clientX - current.left) / current.scale
@@ -239,8 +225,8 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
         if (!frame.current) frame.current = requestAnimationFrame(updateDrag);
       },
       onPointerUp: finish,
-      onPointerCancel: (event: PointerEvent<HTMLDivElement>) =>
-        finish(event, true),
+      onPointerCancel: (event: PointerEvent<HTMLDivElement>) => finish(event, true),
+      onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => finish(event, true),
       onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
         if (event.key === 'Enter') {
           event.preventDefault();
@@ -259,31 +245,24 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
             : event.key === 'End'
               ? maximum(side)
               : widths[side] + delta;
-        beginLayoutChange();
         save(side, {
           open: true,
           width: Math.max(minimum[side], Math.min(maximum(side), next)),
         });
-        settle();
       },
       onDoubleClick() {
-        beginLayoutChange();
         save(side, { open: true, width: preferred[side] });
-        settle();
       },
     };
   }
-  return {
-    panels,
-    setOpen,
-    separator,
-    closing,
-    dragging,
-    columns: columns(panels.materials.open ? widths.materials : 0, panels.conversation.open ? widths.conversation : 0, widths.materials, singleSide),
-    style: {
-      '--layout-duration': `${duration}ms`,
-      '--materials-content-width': `${widths.materials}px`,
-      '--conversation-content-width': `${widths.conversation}px`,
-    } as CSSProperties,
-  };
+  const { materials, conversation } = widths;
+  const materialsOpen = panels.materials.open;
+  const conversationOpen = panels.conversation.open;
+  const layoutColumns = useMemo(() => columns(materialsOpen ? materials : 0, conversationOpen ? conversation : 0, materials, singleSide),
+    [materialsOpen, conversationOpen, materials, conversation, singleSide]);
+  const style = useMemo(() => ({
+    '--materials-content-width': `${materials}px`,
+    '--conversation-content-width': `${conversation}px`,
+  }) as CSSProperties, [materials, conversation]);
+  return { panels, setOpen, separator, closing, dragging, columns: layoutColumns, style };
 }

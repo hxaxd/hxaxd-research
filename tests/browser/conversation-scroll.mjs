@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export async function checkConversationScroll(browser, url, streamReply) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1280, height: 800 } });
   try {
     await page.goto(url);
     const composer = page.locator('.composer textarea');
@@ -38,6 +38,25 @@ export async function checkConversationScroll(browser, url, streamReply) {
     await atBottom();
     await append('Final paragraph.');
     await atBottom();
+    streamReply.end();
+
+    const paragraph = list.locator('[data-reply-id]').getByText('First checkpoint.', { exact: true });
+    await paragraph.evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      document.getSelection().removeAllRanges();
+      document.getSelection().addRange(range);
+    });
+    await page.getByRole('button', { name: '引用选段', exact: true }).click();
+    await composer.fill('Explain the checkpoint.');
+    await page.getByRole('button', { name: '发送消息', exact: true }).click();
+    const quote = list.locator('.quote-card').filter({ hasText: 'First checkpoint.' });
+    await quote.waitFor();
+    await atBottom();
+    const beforeJump = await list.evaluate(element => element.scrollTop);
+    await quote.click();
+    await list.locator('[data-reply-id]:focus').filter({ hasText: 'First checkpoint.' }).waitFor();
+    assert.ok(await list.evaluate(element => element.scrollTop) < beforeJump, 'Clicking a quote should jump back to its reply');
   } finally {
     streamReply.end();
     await page.context().close();

@@ -62,6 +62,18 @@ function dispose(session: Session) {
   session.connection?.socket.close();
 }
 
+function encodeAudio(audio: ArrayBuffer) {
+  const bytes = new Uint8Array(audio);
+  const chunkSize = 3 * 4096; // Only the last chunk may add Base64 padding.
+  let encoded = '';
+  for (let start = 0; start < bytes.length; start += chunkSize) {
+    let chunk = '';
+    for (const byte of bytes.subarray(start, start + chunkSize)) chunk += String.fromCharCode(byte);
+    encoded += btoa(chunk);
+  }
+  return encoded;
+}
+
 function readySocket(session: Session) {
   const connection = session.connection;
   if (connection?.ready && connection.socket.readyState === WebSocket.OPEN) return connection.socket;
@@ -156,7 +168,7 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
     for (const audio of session.audio) {
       socket.send(JSON.stringify({
         type: 'input_audio_buffer.append',
-        audio: btoa(String.fromCharCode(...new Uint8Array(audio))),
+        audio: encodeAudio(audio),
       }));
       session.sentSamples += audio.byteLength / pcmBytesPerSample;
     }

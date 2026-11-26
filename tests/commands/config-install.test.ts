@@ -54,9 +54,12 @@ test('resource installation updates runtime templates while preserving personal 
     expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
     const html = path.join(templateDir, 'app/translation/skills/paper-translation/assets/paper.html');
     expect(await readFile(html, 'utf8')).toBe(await readFile('src/app/translation/skills/paper-translation/assets/paper.html', 'utf8'));
+    const obsolete = path.join(path.dirname(skill), 'removed-from-source.md');
     await writeFile(skill, 'temporary runtime change');
+    await writeFile(obsolete, 'stale template');
     await execute(process.execPath, [command], { env });
     expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
+    await expect(readFile(obsolete, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await readFile(file, 'utf8')).toBe(personal);
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -24,14 +24,12 @@
 .desktop-workbench .workbench {
   grid-template-areas: 'materials materials-handle reader conversation-handle conversation';
   background: var(--shell);
-  transition: grid-template-columns var(--layout-duration) var(--ease-out);
 }
 
 .desktop-workbench .reader-panel {
   grid-area: reader;
-  margin-block-end: 8px;
+  margin-block-end: 10px;
   border-radius: var(--radius-surface);
-  corner-shape: squircle;
   box-shadow: var(--reader-shadow);
 }
 .desktop-workbench .materials-panel { grid-area: materials; }
@@ -45,8 +43,7 @@
   position: absolute;
   inset: 0;
   z-index: 10;
-  background: color-mix(in srgb, var(--paper) 80%, transparent);
-  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -60,28 +57,19 @@
   transition: none;
 }
 
-.desktop-workbench[data-layout-moving] .resource-body,
-.desktop-workbench[data-layout-moving] .panel-content {
-  will-change: transform;
-}
-
 .workspace-shell.desktop-workbench {
-  --header-height: 52px;
+  --header-height: 48px;
   grid-template-rows: var(--header-height) minmax(0, 1fr);
-  margin-block: max(7px, var(--safe-top)) max(7px, var(--safe-bottom));
-  padding: 0;
-  outline: 1px solid var(--surface-rim);
-  border-radius: var(--radius-window);
-  corner-shape: squircle;
+  margin: 0;
+  padding: var(--safe-top) 0 var(--safe-bottom);
   background: var(--shell);
-  height: calc(var(--viewport-height) - max(7px, var(--safe-top)) - max(7px, var(--safe-bottom)));
+  height: var(--viewport-height);
 }
 
 .desktop-workbench > .app-header {
   padding: 0;
   gap: 0;
   position: relative;
-  transition: grid-template-columns var(--layout-duration) var(--ease-out);
 }
 
 .desktop-workbench > .app-header > div {
@@ -89,16 +77,16 @@
 }
 
 .desktop-workbench > .app-header .header-actions {
-  padding-inline-end: 8px;
+  padding-inline-end: 10px;
   background: var(--sidebar);
+}
+
+.desktop-workbench[data-conversation-open='true'] > .app-header .header-actions {
+  background: var(--conversation-surface);
 }
 
 .desktop-workbench > .app-header .header-materials {
   background: var(--sidebar);
-}
-
-.desktop-workbench:has(.is-resizing) > .app-header {
-  transition: none;
 }
 
 .workbench > [hidden] {
@@ -107,17 +95,14 @@
 
 .materials-panel {
   --panel-content-width: var(--materials-content-width);
-  --panel-exit: -12px;
 }
 
 .conversation-panel {
   --panel-content-width: var(--conversation-content-width);
-  --panel-exit: 12px;
 }
 
 .desktop-workbench .panel-content {
   width: var(--panel-content-width);
-  transition: opacity var(--duration-fast) ease, transform var(--layout-duration) var(--ease-out), visibility 0s;
 }
 
 .desktop-workbench .conversation-panel > .panel-content {
@@ -125,10 +110,7 @@
 }
 
 .desktop-workbench [data-open='false'] > .panel-content {
-  opacity: 0;
-  transform: translateX(var(--panel-exit));
   visibility: hidden;
-  transition: opacity var(--duration-press) ease, transform var(--layout-duration) var(--ease-out), visibility 0s var(--layout-duration);
 }
 
 .materials-handle {
@@ -174,7 +156,6 @@
 .is-resizing {
   cursor: col-resize;
   user-select: none;
-  transition: none;
 }
 
 .is-resizing > * {

@@ -22,13 +22,13 @@ export async function handleApiRequest(
     try {
       if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
         const origin = request.headers.get('origin');
-        if (origin) {
-          const source = new URL(origin);
+        if (origin !== null) {
+          const source = URL.parse(origin);
           const target = new URL(request.url);
           // Next can rewrite the URL hostname. The Host header keeps the requested address.
           const host = request.headers.get('host') ?? target.host;
           if (
-            !['127.0.0.1', 'localhost', '[::1]'].includes(source.hostname) ||
+            !source || !['127.0.0.1', 'localhost', '[::1]'].includes(source.hostname) ||
             source.protocol !== target.protocol ||
             source.host !== host
           )

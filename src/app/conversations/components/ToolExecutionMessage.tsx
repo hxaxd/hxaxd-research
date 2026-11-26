@@ -6,12 +6,13 @@ import './ToolExecutionMessage.css';
 import { clsx } from 'clsx';
 import { CheckCircle2, ChevronDown, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+import { memo } from 'react';
 
 import type { ChatMessage } from '../schema';
 
 const summaryClass = 'flex min-h-[30px] cursor-pointer list-none items-center gap-[7px] p-1 text-muted-foreground [&::-webkit-details-marker]:hidden';
 
-export function ToolExecutionGroup({ messages }: { messages: ChatMessage[] }) {
+export const ToolExecutionGroup = memo(function ToolExecutionGroup({ messages }: { messages: ChatMessage[] }) {
   const t = useTranslations();
   if (messages.length === 1) return <ToolExecutionMessage message={messages[0]} />;
   const pending = messages.some(message => message.pending);
@@ -27,7 +28,8 @@ export function ToolExecutionGroup({ messages }: { messages: ChatMessage[] }) {
       {messages.map(message => <ToolExecutionMessage key={message.id} message={message} />)}
     </div>
   </details>;
-}
+}, (previous, next) => previous.messages.length === next.messages.length &&
+  previous.messages.every((message, index) => message === next.messages[index]));
 
 function StatusIcon({ pending, error }: { pending?: boolean; error?: boolean }) {
   if (error) return <TriangleAlert className="flex-none text-danger" size={15} aria-hidden="true" />;
@@ -100,9 +102,6 @@ function ToolExecutionMessage({ message }: { message: ChatMessage }) {
 function ToolSection({ label, error, children }: { label: string; error?: boolean; children: string }) {
   return <section className="grid gap-1">
     <h4 className="text-[0.714286rem] font-semibold uppercase tracking-wide text-muted-foreground">{label}</h4>
-    <pre className={clsx(
-      'm-0 max-h-[230px] overflow-auto whitespace-pre-wrap rounded-lg border p-2.5 font-mono text-[0.785714rem] [overflow-wrap:anywhere]',
-      error ? 'border-danger-line bg-danger-soft text-danger' : 'border-control-line bg-inset',
-    )}>{children}</pre>
+    <pre className={clsx('tool-section-output', error && 'is-error')}>{children}</pre>
   </section>;
 }

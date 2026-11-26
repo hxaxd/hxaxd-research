@@ -43,34 +43,32 @@
 
 @layer research-theme {
   :root {
-    --header-height: 56px;
-    --control: color-mix(in srgb, var(--paper) 82%, var(--ground));
-    --control-line: color-mix(in srgb, var(--ink) 12%, var(--paper));
-    --inset: color-mix(in srgb, var(--paper) 32%, var(--ground));
-    --edge-highlight: #ffffffc7;
-    --surface-light: #ffffff5c;
-    --surface-rim: color-mix(in srgb, var(--ink) 12%, transparent);
-    --inset-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 9%, transparent);
-    --control-shadow: inset 0 1px var(--edge-highlight), 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
-    --reader-shadow: 0 0 0 1px var(--surface-rim), 0 2px 4px #2425450d, 0 10px 24px #24254512;
-    --composer-shadow: inset 0 1px var(--edge-highlight), 0 2px 5px #24254510, 0 8px 16px #24254515;
-    --dialog-shadow: inset 0 1px var(--edge-highlight), 0 2px 8px #24254516, 0 24px 64px #24254531;
-    --selected-edge: color-mix(in srgb, var(--accent) 42%, var(--line));
-    --field-surface: color-mix(in srgb, var(--paper) 66%, var(--ground));
-    --floating-surface: color-mix(in srgb, var(--paper) 84%, white);
-    --pane-divider: color-mix(in srgb, var(--line) 80%, var(--paper));
-    --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
+    --header-height: 48px;
+    --control: color-mix(in srgb, var(--paper) 90%, var(--ground));
+    --control-line: color-mix(in srgb, var(--ink) 11%, var(--paper));
+    --inset: color-mix(in srgb, var(--paper) 40%, var(--ground));
+    --surface-rim: color-mix(in srgb, var(--ink) 9%, transparent);
+    --inset-shadow: inset 0 1px 1.5px #0f172a0a;
+    --control-shadow: 0 1px 2px #0f172a0d;
+    --reader-shadow: 0 0 0 1px var(--surface-rim), 0 1px 2px #0f172a08, 0 8px 24px #0f172a0a;
+    --composer-shadow: 0 1px 2px #0f172a0d, 0 4px 14px #0f172a0f;
+    --dialog-shadow: 0 0 0 1px var(--surface-rim), 0 12px 36px #0f172a1f, 0 24px 64px #0f172a1a;
+    --selected-edge: color-mix(in srgb, var(--accent) 36%, var(--line));
+    --field-surface: color-mix(in srgb, var(--paper) 68%, var(--ground));
+    --floating-surface: color-mix(in srgb, var(--paper) 96%, white);
+    --pane-divider: color-mix(in srgb, var(--line) 85%, var(--paper));
+    --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
   }
   :root[data-theme='dark'] {
-    --floating-surface: color-mix(in srgb, var(--paper) 91%, var(--ink));
-    --edge-highlight: #ffffff22;
-    --surface-light: #ffffff09;
-    --surface-rim: #ffffff15;
-    --inset-shadow: inset 0 1px 3px #08091344;
-    --control-shadow: inset 0 1px var(--edge-highlight), 0 1px 3px #0005;
-    --reader-shadow: 0 0 0 1px var(--surface-rim), 0 3px 8px #08091355, 0 14px 30px #08091333;
-    --composer-shadow: inset 0 1px var(--edge-highlight), 0 2px 5px #0809134d, 0 8px 16px #08091344;
-    --dialog-shadow: inset 0 1px var(--edge-highlight), 0 3px 8px #08091355, 0 24px 64px #080913a0;
+    --control: color-mix(in srgb, var(--paper) 92%, var(--ink));
+    --control-line: color-mix(in srgb, var(--ink) 13%, var(--paper));
+    --floating-surface: color-mix(in srgb, var(--paper) 92%, var(--ink));
+    --surface-rim: #ffffff14;
+    --inset-shadow: inset 0 1px 2px #00000040;
+    --control-shadow: 0 1px 2px #0000004d;
+    --reader-shadow: 0 0 0 1px var(--surface-rim), 0 4px 16px #0000004d;
+    --composer-shadow: 0 2px 6px #00000059, 0 8px 22px #00000038;
+    --dialog-shadow: 0 0 0 1px var(--surface-rim), 0 16px 48px #0000008c;
   }
 
   :where(.materials-panel, .settings-nav,
@@ -89,9 +87,9 @@
     --field: color-mix(in srgb, var(--nav-ink) 4%, var(--sidebar));
     --soft: var(--nav-selected);
     --selection: var(--nav-selected);
-    --focus-ring: 0 0 0 2px color-mix(in srgb, var(--nav-accent) 32%, transparent);
-    --scrollbar-thumb: color-mix(in srgb, var(--nav-ink) 32%, transparent);
-    --scrollbar-thumb-hover: color-mix(in srgb, var(--nav-ink) 50%, transparent);
+    --focus-ring: 0 0 0 2px color-mix(in srgb, var(--nav-accent) 28%, transparent);
+    --scrollbar-thumb: color-mix(in srgb, var(--nav-ink) 22%, transparent);
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--nav-ink) 40%, transparent);
     --scrollbar-thumb-active: var(--nav-accent);
     color: var(--ink);
   }
@@ -103,38 +101,28 @@
   --duration-press: 120ms;
   --duration-fast: 150ms;
   --duration-base: 200ms;
-  --control-size: 34px;
-  --touch-size: 34px;
-  --radius-control: 10px;
-  --radius-surface: 16px;
-  --radius-item: 8px;
-  --radius-dialog: 22px;
-  --radius-window: calc(var(--radius-surface) + 8px);
+  --control-size: 32px;
+  --touch-size: 32px;
+  --radius-item: 6px;
+  --radius-control: 8px;
+  --radius-surface: 11px;
+  --radius-dialog: 14px;
   --layer-dialog-backdrop: 50;
   --layer-dialog: 51;
   --layer-menu: 60;
   --type-caption: .857143rem;
   --type-label: .928571rem;
-  --type-section: 1.142857rem;
-  --type-title: 1.428571rem;
-  --scrollbar-size: 10px;
-  --scrollbar-thumb: color-mix(in srgb, var(--strong-line) 55%, transparent);
-  --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 62%, transparent);
+  --type-section: 1.071429rem;
+  --type-title: 1.285714rem;
+  --scrollbar-size: 8px;
+  --scrollbar-thumb: color-mix(in srgb, var(--strong-line) 42%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 56%, transparent);
   --scrollbar-thumb-active: color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
-@supports (corner-shape: squircle) {
-  :root {
-    --radius-item: 12px;
-    --radius-control: 15px;
-    --radius-surface: 24px;
-    --radius-dialog: 32px;
-  }
-}
-
 .workbench-viewport {
-  --frame-margin: 8px;
-  --materials-gutter: 12px;
+  --frame-margin: 0px;
+  --materials-gutter: 10px;
   --conversation-gutter: 16px;
   margin-inline: max(var(--frame-margin), var(--safe-left)) max(var(--frame-margin), var(--safe-right));
 }
@@ -174,7 +162,7 @@
 }
 
 *::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   border-radius: 999px;
   background-color: var(--scrollbar-thumb);
   background-clip: padding-box;
@@ -370,7 +358,6 @@ svg {
 .app-toast {
   box-shadow: var(--floating-shadow) !important;
   border-radius: var(--radius-surface) !important;
-  corner-shape: squircle;
   font-size: 0.928571rem !important;
 }
 

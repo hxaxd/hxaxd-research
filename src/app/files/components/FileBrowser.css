@@ -8,12 +8,12 @@
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
   text-align: left;
   font-size: var(--type-label);
-  line-height: 1.5;
-  padding: 8px 10px;
+  line-height: 1.45;
+  padding: 6px 9px;
 }
 
 .file-open span {
@@ -37,7 +37,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px var(--materials-gutter);
+  padding: 4px var(--materials-gutter) 10px;
 }
 
 .file-search {
@@ -45,14 +45,12 @@
   align-items: center;
   gap: 6px;
   min-height: var(--control-size);
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   padding: 0 4px 0 9px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--field);
   color: var(--muted);
-  box-shadow: var(--inset-shadow);
   transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
 
@@ -104,15 +102,14 @@
   flex-direction: column;
   gap: 8px;
   border-radius: var(--radius-surface);
-  corner-shape: squircle;
 }
 
 .import-choices .button svg { color: var(--accent); }
 
 .file-tree-row.selected,
 .file-open.selected {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 15%, transparent);
-  font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
+  font-weight: 560;
 }
 
 .import-paper {
@@ -123,7 +120,6 @@
   padding: 10px 12px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--inset);
   cursor: pointer;
 }

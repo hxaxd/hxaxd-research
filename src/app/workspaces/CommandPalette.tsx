@@ -34,9 +34,9 @@ export function CommandPalette({ workspaceId, workspaces, revision, onOpenFile, 
   const { files, error } = useFileList(workspaceId, params, revision, search === query.trim());
   const needle = query.trim().toLowerCase();
   const commands: Action[] = [
-    { id: 'materials', label: t(compact ? 'files.materials' : 'commands.toggleMaterials'), icon: <PanelLeft size={15} />, run: actions.toggleMaterials },
-    { id: 'conversation', label: t(compact ? 'workspaces.backToChat' : 'commands.toggleConversation'), icon: <PanelRight size={15} />, run: actions.toggleConversation },
-    { id: 'new-conversation', label: t('commands.newConversation'), icon: <MessageSquarePlus size={15} />, run: actions.newConversation },
+    { id: 'materials', label: t(compact ? 'files.materials' : 'commands.toggleMaterials'), icon: <PanelLeft size={15} aria-hidden="true" />, run: actions.toggleMaterials },
+    { id: 'conversation', label: t(compact ? 'workspaces.backToChat' : 'commands.toggleConversation'), icon: <PanelRight size={15} aria-hidden="true" />, run: actions.toggleConversation },
+    { id: 'new-conversation', label: t('commands.newConversation'), icon: <MessageSquarePlus size={15} aria-hidden="true" />, run: actions.newConversation },
   ].filter(action => !needle || action.label.toLowerCase().includes(needle));
   const otherWorkspaces = workspaces.filter(item => item.id !== workspaceId
     && (!needle || item.name.toLowerCase().includes(needle)));
@@ -49,7 +49,7 @@ export function CommandPalette({ workspaceId, workspaces, revision, onOpenFile, 
     <div className="command-search">
       <Search size={18} aria-hidden="true" />
       <Command.Input value={query} onValueChange={setQuery} placeholder={t('commands.placeholder')} className="command-input" />
-      <button type="button" className="icon-button" aria-label={t('common.close')} onClick={onDismiss}><X size={16} /></button>
+      <button type="button" className="icon-button" aria-label={t('common.close')} onClick={onDismiss}><X size={16} aria-hidden="true" /></button>
     </div>
     <Command.List className="command-list">
       {error && <p role="alert" className="error-message">{error}</p>}
@@ -57,13 +57,13 @@ export function CommandPalette({ workspaceId, workspaces, revision, onOpenFile, 
       {papers.length > 0 && <Command.Group heading={t('commands.papers')}>
         {papers.map(file => <Command.Item key={file.path} value={`paper:${file.path}`}
           onSelect={close(() => onOpenFile(file.marker?.main ?? file.path))}>
-          <BookOpen size={15} /><span>{file.marker?.title || file.name}</span><small>{file.path}</small>
+          <BookOpen size={15} aria-hidden="true" /><span>{file.marker?.title || file.name}</span><small>{file.path}</small>
         </Command.Item>)}
       </Command.Group>}
       {others.length > 0 && <Command.Group heading={t('commands.files')}>
         {others.slice(0, 50).map(file => <Command.Item key={file.path} value={`file:${file.path}`}
           disabled={file.kind === 'directory'} onSelect={close(() => onOpenFile(file.path))}>
-          {file.kind === 'directory' ? <Folder size={15} /> : <FileText size={15} />}<span>{file.name}</span><small>{file.path}</small>
+          {file.kind === 'directory' ? <Folder size={15} aria-hidden="true" /> : <FileText size={15} aria-hidden="true" />}<span>{file.name}</span><small>{file.path}</small>
         </Command.Item>)}
       </Command.Group>}
       {commands.length > 0 && <Command.Group heading={t('commands.actions')}>
@@ -74,7 +74,7 @@ export function CommandPalette({ workspaceId, workspaces, revision, onOpenFile, 
       {otherWorkspaces.length > 0 && <Command.Group heading={t('commands.workspaces')}>
         {otherWorkspaces.map(item => <Command.Item key={item.id} value={`workspace:${item.id}`}
           onSelect={close(() => router.push(`/workspaces/${item.id}`))}>
-          <Layers2 size={15} /><span>{item.name}</span>
+          <Layers2 size={15} aria-hidden="true" /><span>{item.name}</span>
         </Command.Item>)}
       </Command.Group>}
     </Command.List>

@@ -101,7 +101,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
     return confirming ? <>
       <button className="text-action danger" disabled={busy} onClick={() => void act(() => remove(section, id))}>{t('models.confirmDelete')}</button>
       <button className="text-action" onClick={() => setDeleting(null)}>{t('common.cancel')}</button>
-    </> : <button className="icon-button danger" aria-label={t('models.deleteConnection')} disabled={busy} onClick={() => setDeleting(section + ':' + id)}><Trash2 size={16} /></button>;
+    </> : <button className="icon-button danger" aria-label={t('models.deleteConnection')} disabled={busy} onClick={() => setDeleting(section + ':' + id)}><Trash2 size={16} aria-hidden="true" /></button>;
   }
   function connectionEditor(section: Section) {
     if (!settings || editor?.kind !== section) return null;
@@ -116,7 +116,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
       });
     }}>
       <div className="connection-form-heading"><strong>{editor.provider.name}</strong>
-        <button type="button" className="icon-button" aria-label={t('common.close')} disabled={busy} onClick={() => setEditor(null)}><X size={17} /></button>
+        <button type="button" className="icon-button" aria-label={t('common.close')} disabled={busy} onClick={() => setEditor(null)}><X size={17} aria-hidden="true" /></button>
       </div>
       <label className="field-label" htmlFor="provider-key">{t('models.apiKey')}</label>
       <input id="provider-key" name="key" type="password" autoComplete="off" required maxLength={4096} />
@@ -130,7 +130,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
       });
     }}>
       <div className="connection-form-heading"><strong>{t('speech.editChatgptModel')}</strong>
-        <button type="button" className="icon-button" aria-label={t('models.cancelEdit')} onClick={() => setEditor(null)} disabled={busy}><X size={17} /></button>
+        <button type="button" className="icon-button" aria-label={t('models.cancelEdit')} onClick={() => setEditor(null)} disabled={busy}><X size={17} aria-hidden="true" /></button>
       </div>
       <label className="field-label" htmlFor="chatgpt-speech-model">{t('speech.model')}</label>
       <input id="chatgpt-speech-model" value={chatgptModel} onChange={event => setChatgptModel(event.target.value)} required />
@@ -138,7 +138,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
     </form>;
     if (editor.method === 'choose') return <div className="connection-form">
       <div className="connection-form-heading"><strong>{t('models.addConnection')}</strong>
-        <button className="icon-button" aria-label={t('common.close')} onClick={() => setEditor(null)}><X size={17} /></button>
+        <button type="button" className="icon-button" aria-label={t('common.close')} onClick={() => setEditor(null)}><X size={17} aria-hidden="true" /></button>
       </div>
       <div className="connection-methods">
         {settings.keyProviders.map(provider => <button key={provider.id} className="button secondary"
@@ -173,7 +173,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
     {speechError && <p className="error-message" role="alert">{speechError}</p>}
     <section className="model-section" aria-labelledby="model-section-text">
       <div className="connection-section-heading"><h3 id="model-section-text">{t('models.text')}</h3>
-        <button className="text-action" disabled={!settings || busy} onClick={() => setEditor({ kind: 'text', method: 'choose' })}><Plus size={15} />{t('models.addConnection')}</button>
+        <button className="text-action" disabled={!settings || busy} onClick={() => setEditor({ kind: 'text', method: 'choose' })}><Plus size={15} aria-hidden="true" />{t('models.addConnection')}</button>
       </div>
       {!settings ? <p role="status" className="muted">{t('common.loading')}</p> : <>
         {settings.providers.filter(provider => !settings.connections.some(connection => connection.id === provider.id)).map(provider => <div className="connection-row" key={provider.id}>
@@ -185,7 +185,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
         {settings.connections.map(connection => <div className="connection-row" key={connection.id}>
           <div className="connection-row-main"><div className="connection-row-title"><strong>{connection.name}</strong></div>
             <div className="connection-row-actions">
-              <button className="icon-button" aria-label={t('common.editItem', { value0: connection.name })} disabled={busy} onClick={() => setEditor({ kind: 'text', method: 'api', connection })}><Pencil size={16} /></button>
+              <button className="icon-button" aria-label={t('common.editItem', { value0: connection.name })} disabled={busy} onClick={() => setEditor({ kind: 'text', method: 'api', connection })}><Pencil size={16} aria-hidden="true" /></button>
               {deleteButton('text', connection.id)}
             </div>
           </div>
@@ -196,7 +196,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
     </section>
     <section className="model-section" aria-labelledby="model-section-speech">
       <div className="connection-section-heading"><h3 id="model-section-speech">{t('speech.title')}</h3>
-        <button className="text-action" disabled={!settings || busy} onClick={() => setEditor({ kind: 'speech', method: 'choose' })}><Plus size={15} />{t('models.addConnection')}</button>
+        <button className="text-action" disabled={!settings || busy} onClick={() => setEditor({ kind: 'speech', method: 'choose' })}><Plus size={15} aria-hidden="true" />{t('models.addConnection')}</button>
       </div>
       {!speech ? <p role="status" className="muted">{t('common.loading')}</p> : <>
         {speech.chatgpt.connected && <div className={'connection-row' + (speech.activeId === 'chatgpt' ? ' is-active' : '')}>
@@ -206,7 +206,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
             </label>
             <div className="connection-row-actions">
               <button className="text-action" disabled={busy || testing !== null} onClick={() => void testSpeech('chatgpt')}>{testing === 'chatgpt' ? t('models.testing') : t('models.test')}</button>
-              <button className="icon-button" aria-label={t('speech.editChatgptModel')} onClick={() => setEditor({ kind: 'speech', method: 'chatgpt' })}><Pencil size={16} /></button>
+              <button className="icon-button" aria-label={t('speech.editChatgptModel')} onClick={() => setEditor({ kind: 'speech', method: 'chatgpt' })}><Pencil size={16} aria-hidden="true" /></button>
               {authorizationActions('openai', 'speech')}
             </div>
           </div>
@@ -229,7 +229,7 @@ export function ModelSettings({ onModelsChanged }: { onModelsChanged: () => Prom
             </label>
             <div className="connection-row-actions">
               <button className="text-action" disabled={busy || testing !== null} onClick={() => void testSpeech(connection.id)}>{testing === connection.id ? t('models.testing') : t('models.test')}</button>
-              <button className="icon-button" aria-label={t('common.editItem', { value0: connection.name })} disabled={busy} onClick={() => setEditor({ kind: 'speech', method: 'api', connection })}><Pencil size={16} /></button>
+              <button className="icon-button" aria-label={t('common.editItem', { value0: connection.name })} disabled={busy} onClick={() => setEditor({ kind: 'speech', method: 'api', connection })}><Pencil size={16} aria-hidden="true" /></button>
               {deleteButton('speech', connection.id)}
             </div>
           </div>

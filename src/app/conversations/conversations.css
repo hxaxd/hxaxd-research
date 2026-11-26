@@ -39,12 +39,11 @@
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border: 1px solid var(--pane-divider);
-  border-inline-start: 3px solid var(--selected-edge);
+  border-inline-start: 2.5px solid var(--selected-edge);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
-  background: var(--field-surface);
+  background: var(--paper);
   text-align: left;
 }
 

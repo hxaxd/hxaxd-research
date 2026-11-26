@@ -33,7 +33,6 @@
   padding: 10px 14px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--field-surface);
 }
 

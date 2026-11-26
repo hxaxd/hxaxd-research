@@ -39,9 +39,8 @@
   width: fit-content;
   max-width: min(88%, 720px);
   margin-inline: auto 0;
-  border: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
-  border-radius: var(--radius-surface) var(--radius-surface) 5px var(--radius-surface);
-  corner-shape: squircle;
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--pane-divider));
+  border-radius: var(--radius-surface) var(--radius-surface) 4px var(--radius-surface);
   padding: 10px 14px;
   background: var(--user-message);
 }
@@ -76,7 +75,11 @@
 .message-quotes {
   display: grid;
   gap: 6px;
-  margin: 12px 0;
+  margin: 0 0 10px;
+}
+
+.message-images + .message-quotes {
+  margin-top: 8px;
 }
 
 .message-quotes .quote-card {
@@ -112,6 +115,11 @@
   flex: 1 1 180px;
   min-width: 0;
   max-width: min(320px, 100%);
+}
+
+/* Isolate message layout without estimating heights used by follow and reply jumps. */
+.chat-message.assistant {
+  contain: layout;
 }
 
 .chat-message.assistant .markdown {

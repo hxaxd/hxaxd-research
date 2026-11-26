@@ -32,9 +32,19 @@
 }
 
 .mobile-header .icon-button,
-.mobile-header .entity-switcher-name,
-.mobile-header .preview-modes button {
+.mobile-header .entity-switcher-name {
   min-height: 44px;
+}
+
+.mobile-header .preview-modes {
+  padding: 2px;
+}
+
+.mobile-header .preview-modes button {
+  min-height: 34px;
+  min-width: 46px;
+  padding: 5px 11px;
+  font-size: var(--type-caption);
 }
 
 .mobile-header .icon-button {

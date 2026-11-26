@@ -57,7 +57,7 @@ export function ModelSelector({ models, model, onModelChange, thinking, onThinki
           <input value={query} onChange={event => setQuery(event.target.value)} aria-label={t('models.search')} placeholder={t('models.search')} />
         </label>
         <div className="model-options" role="group" aria-label={t('models.available')}>
-          {visible.map(item => <button key={item.id} className="model-option" aria-pressed={model === item.id}
+          {visible.map(item => <button type="button" key={item.id} className="model-option" aria-pressed={model === item.id}
             onClick={() => onModelChange(item.id)}>
             <span><strong>{item.name}</strong><small>{item.provider}</small></span>
             {model === item.id && <Check size={16} aria-hidden="true" />}
@@ -71,7 +71,7 @@ export function ModelSelector({ models, model, onModelChange, thinking, onThinki
             <span>{names[level]}</span>
           </label>)}</div>
         </fieldset>}
-        <button className="model-settings-link" onClick={() => {
+        <button type="button" className="model-settings-link" onClick={() => {
           openingSettings.current = true;
           setOpen(false);
         }}>

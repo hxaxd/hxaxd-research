@@ -34,8 +34,7 @@ export async function listMaterials(workspaceDir: string, workspaceId: string, i
     const entries = await readdir(directory, { withFileTypes: true });
     for (const entry of entries) {
       if (query && result.length >= maxSearchResults) return;
-      // .pi contains private conversation data.
-      if (entry.name === '.pi' || (recursive && entry.isSymbolicLink())) continue;
+      if (entry.name === '.pi' || (!relative && entry.name === 'workspace.json') || (recursive && entry.isSymbolicLink())) continue;
       const filePath = relative ? `${relative}/${entry.name}` : entry.name;
       try {
         validateRelativePath(entry.name, false);

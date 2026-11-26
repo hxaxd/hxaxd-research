@@ -15,7 +15,7 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 
 import type { ImageClip, ReadingContext } from '@/app/files/schema';
 import {
@@ -31,6 +31,7 @@ import type { ThinkingLevel } from '@/app/models/schema';
 import type { ConversationQuote, ConversationRun, QueuedMessage, SendMessage } from '../schema';
 import { skillCommandPrefix, type SkillCommand } from '../skill-command';
 import { ComposerReferences } from './ComposerReferences';
+import { useConversationDraft, type ConversationDrafts } from './use-conversation-drafts';
 import { useVoiceInput } from './use-voice-input';
 
 function clock(seconds: number) {
@@ -45,15 +46,11 @@ export function ConversationComposer({
   thinkingLevel,
   run,
   queue,
-  text, onTextChange, onClearReading, onOpenReading,
+  drafts, conversationId, onClearReading, onOpenReading,
   reading,
   connected,
   delivering,
   onSend,
-  clips,
-  onClipsChange,
-  quotes,
-  onQuotesChange,
   supportsImages,
   modelControl,
 }: {
@@ -63,22 +60,23 @@ export function ConversationComposer({
   thinkingLevel?: ThinkingLevel;
   run: ConversationRun | null;
   queue: QueuedMessage[];
-  text: string;
-  onTextChange: (text: string) => void;
+  drafts: ConversationDrafts;
+  conversationId: string;
   onClearReading: () => void;
   onOpenReading: () => void;
   reading: ReadingContext | null;
   connected: boolean;
   delivering: boolean;
   onSend: (input: SendMessage) => void;
-  clips: ImageClip[];
-  onClipsChange: (clips: ImageClip[]) => void;
-  quotes: ConversationQuote[];
-  onQuotesChange: (quotes: ConversationQuote[]) => void;
   supportsImages: boolean;
   modelControl: ReactNode;
 }) {
   const t = useTranslations();
+  const { text, clips, quotes } = useConversationDraft(drafts, conversationId);
+  const onClipsChange = useCallback((clips: ImageClip[]) =>
+    drafts.update(conversationId, draft => ({ ...draft, clips })), [drafts, conversationId]);
+  const onQuotesChange = useCallback((quotes: ConversationQuote[]) =>
+    drafts.update(conversationId, draft => ({ ...draft, quotes })), [drafts, conversationId]);
   const sendShortcut = useSendShortcut();
   const [skillIndex, setSkillIndex] = useState<number | null>(null);
   const [dismissedSkills, setDismissedSkills] = useState(false);
@@ -109,7 +107,7 @@ export function ConversationComposer({
   }
 
   function changeText(value: string) {
-    onTextChange(value);
+    drafts.update(conversationId, draft => ({ ...draft, text: value }));
     setSkillIndex(null);
     setDismissedSkills(false);
   }
@@ -164,9 +162,9 @@ export function ConversationComposer({
       quotes,
       queueIfBusy: true,
     });
-    changeText('');
-    onClipsChange([]);
-    onQuotesChange([]);
+    drafts.update(conversationId, () => ({ text: '', clips: [], quotes: [] }));
+    setSkillIndex(null);
+    setDismissedSkills(false);
   }
 
   return (
@@ -184,7 +182,7 @@ export function ConversationComposer({
       {voice.error && (
         <div className="voice-error" role="alert">
           <span>{voice.error}</span>
-          <button className="text-action" onClick={openModelSettings}>
+          <button type="button" className="text-action" onClick={openModelSettings}>
             {t('speech.settings')}
           </button>
         </div>
@@ -203,7 +201,7 @@ export function ConversationComposer({
             <button className="icon-button" type="button" disabled={submitting || !connected}
               aria-label={t('conversations.removeQueued', { value0: index + 1 })}
               onClick={() => void runAction(() => requestJson(`${url}/queue?id=${item.id}`, { method: 'DELETE' }))}>
-              <X size={16} />
+              <X size={16} aria-hidden="true" />
             </button>
           </li>)}
         </ol>
@@ -271,10 +269,11 @@ export function ConversationComposer({
           {!dictating && modelControl}
           {!dictating && <button type="button" className="icon-button voice-button"
             aria-label={voiceLabel} title={voiceLabel} disabled={voiceSettingsLoading} onClick={startVoice}>
-            {voiceSettingsLoading ? <LoaderCircle size={18} className="tool-spinner" /> : <Mic size={19} />}
+            {voiceSettingsLoading ? <LoaderCircle size={18} className="tool-spinner" aria-hidden="true" /> : <Mic size={19} aria-hidden="true" />}
           </button>}
           {running && (
             <button
+              type="button"
               className="send-button stop"
               aria-label={t('conversations.stopAnswer')}
               title={t('conversations.stopAnswer')}
@@ -284,22 +283,23 @@ export function ConversationComposer({
                 body: JSON.stringify({ id: run.id }),
               }))}
             >
-              <Square size={14} fill="currentColor" />
+              <Square size={14} fill="currentColor" aria-hidden="true" />
             </button>
           )}
           {!dictating && hasContent && <button
+            type="button"
             className="send-button"
             aria-label={sendLabel}
             title={sendLabel}
             disabled={submitting || !canSend}
             onClick={send}
           >
-            {running || queue.length ? <ListEnd size={19} /> : <ArrowUp size={19} />}
+            {running || queue.length ? <ListEnd size={19} aria-hidden="true" /> : <ArrowUp size={19} aria-hidden="true" />}
           </button>}
         </div>
         {dictating && <div className="dictation">
           <button type="button" className="icon-button voice-cancel" aria-label={t('speech.cancel')}
-            title={t('speech.cancel')} onClick={voice.cancel}><X size={18} /></button>
+            title={t('speech.cancel')} onClick={voice.cancel}><X size={18} aria-hidden="true" /></button>
           <div className="dictation-status" role="status">
             {voice.state === 'recording' && !voice.connecting
               ? <span className="recording-dot" aria-hidden="true" />
@@ -310,7 +310,7 @@ export function ConversationComposer({
           {voice.state === 'recording' && <>
             <time className="voice-time" aria-label={t('speech.recordingTime', { value0: clock(voice.elapsed) })}>{clock(voice.elapsed)}</time>
             <button type="button" className="voice-confirm" aria-label={t('speech.stopRecording')}
-              title={t('speech.stopRecording')} onClick={() => void voice.stop()}><Check size={18} /></button>
+              title={t('speech.stopRecording')} onClick={() => void voice.stop()}><Check size={18} aria-hidden="true" /></button>
           </>}
         </div>}
       </div>

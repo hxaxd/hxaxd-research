@@ -20,7 +20,6 @@
   resize: vertical;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--field-surface);
   color: var(--ink);
 }

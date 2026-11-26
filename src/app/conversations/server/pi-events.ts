@@ -68,6 +68,8 @@ export function mapPiEvent(
     if (!message) return messages;
     if (message.role === 'user' && quotes?.length) message.quotes = quotes;
     const index = messages.findIndex((item) => item.id === message.id);
+    const previous = messages[index];
+    if (message.role === 'tool' && previous?.role === 'tool' && previous.args) message.args = previous.args;
     return index < 0
       ? [...messages, message]
       : messages.map((item, i) => (i === index ? message : item));

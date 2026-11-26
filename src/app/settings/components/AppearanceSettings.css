@@ -14,13 +14,12 @@
 
 .appearance-modes {
   display: grid;
-  width: min(100%, 328px);
+  width: min(100%, 312px);
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   background: var(--inset);
 }
 
@@ -44,13 +43,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   min-height: var(--control-size);
-  padding: 6px 4px;
+  padding: 5px 6px;
   flex-wrap: wrap;
   border-radius: var(--radius-item);
-  corner-shape: squircle;
   font-size: var(--type-caption);
+  font-weight: 500;
   color: var(--muted);
   transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease;
 }
@@ -86,8 +85,7 @@
   min-height: var(--control-size);
   overflow: hidden;
   border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  corner-shape: squircle;
+  border-radius: var(--radius-surface);
   background: var(--paper);
   font-size: var(--type-label);
   transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease, transform var(--duration-press) var(--ease-out);
@@ -107,8 +105,10 @@
 }
 
 .palette-name {
-  padding: 5px 10px;
-  line-height: 1.5;
+  padding: 7px 11px;
+  font-size: var(--type-caption);
+  font-weight: 500;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
@@ -121,9 +121,9 @@
   display: grid;
   grid-template-columns: 23% minmax(0, 1fr) 30%;
   overflow: hidden;
-  height: clamp(48px, 9cqi, 72px);
-  padding: 8px 7px 0;
-  border-bottom: 1px solid var(--line);
+  height: clamp(54px, 9cqi, 74px);
+  padding: 8px 6px 0;
+  border-bottom: 1px solid var(--pane-divider);
   background: var(--shell);
 }
 
@@ -137,21 +137,22 @@
 .palette-swatch i:first-child::after {
   content: '';
   position: absolute;
-  inset: 8px 2px auto;
+  inset: 8px 3px auto;
   height: 4px;
   border-radius: 2px;
   background: var(--nav-selected);
 }
 .palette-swatch i:nth-child(2) {
-  margin-inline: 2px;
-  border-radius: 4px 4px 0 0;
+  margin-inline: 3px;
+  border-radius: 5px 5px 0 0;
   background: var(--paper);
 }
 .palette-swatch i:nth-child(2)::after {
   content: '';
   position: absolute;
-  inset: 10px 16% auto;
+  inset: 10px 14% auto;
   height: 2px;
+  border-radius: 1px;
   background: var(--muted);
   box-shadow: 0 5px var(--line), 0 9px var(--line), 0 13px var(--line);
 }
@@ -163,8 +164,8 @@
 .palette-swatch i:last-child::after {
   content: '';
   position: absolute;
-  inset: auto 3px 3px;
-  height: 7px;
+  inset: auto 4px 4px;
+  height: 8px;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: var(--composer);
@@ -223,7 +224,6 @@
   resize: vertical;
   border: 1px solid var(--strong-line);
   border-radius: var(--radius-control);
-  corner-shape: squircle;
   padding: 13px;
   background: var(--ground);
   color: var(--ink);

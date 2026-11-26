@@ -7,11 +7,10 @@ import '@/app/conversations/conversations.css';
 import { clsx } from 'clsx';
 import { useTranslations } from 'use-intl';
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { ConversationPanel } from '@/app/conversations/components/ConversationPanel';
-import { useConversationDrafts } from '@/app/conversations/components/use-conversation-drafts';
-import { useMessageDelivery } from '@/app/conversations/components/use-message-delivery';
+import { createConversationDrafts } from '@/app/conversations/components/use-conversation-drafts';
 import type { SkillCommand } from '@/app/conversations/skill-command';
 import { CreateConversationDialog } from '@/app/conversations/components/CreateConversationDialog';
 import { maxTextQuotes, type Conversation, type ConversationQuote } from '@/app/conversations/schema';
@@ -79,7 +78,7 @@ function WorkbenchContent({
     const target = initialLocation.reading;
     return target?.page ? { path: target.path, page: target.page } : null;
   });
-  const [filesRevision, setFilesRevision] = useState(0);
+  const [fileLists, setFileLists] = useState({ revision: 0, all: 0, directories: new Map<string, number>() });
   const [papersOnly, setPapersOnly] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
   useEffect(() => {
@@ -98,14 +97,38 @@ function WorkbenchContent({
     {},
   );
   const [fileError, setFileError] = useState('');
-  const filesChanged = useCallback((paths: string[]) => {
-    setFilesRevision((value) => value + 1);
-    setFileRevisions((current) => {
-      const next = { ...current };
-      for (const path of paths) next[path] = (current[path] ?? 0) + 1;
-      return next;
+  const refreshFiles = useCallback((paths?: string[]) => {
+    if (paths?.length === 0) return;
+    setFileLists(current => {
+      const revision = current.revision + 1;
+      const all = { revision, all: revision, directories: new Map<string, number>() };
+      if (!paths) return all;
+      const directories = new Map(current.directories);
+      directories.set('', revision);
+      for (const path of paths) {
+        let parent = path.replace(/\/+$/, '');
+        if (!parent) return all;
+        while (parent) {
+          directories.set(parent, revision);
+          if (directories.size > 512) return all;
+          parent = parent.slice(0, Math.max(0, parent.lastIndexOf('/')));
+        }
+      }
+      return { ...current, revision, directories };
     });
   }, []);
+  const reloadFile = useCallback(() => {
+    if (file) setFileRevisions(current => ({ ...current, [file]: (current[file] ?? 0) + 1 }));
+  }, [file]);
+  const filesChanged = useEffectEvent((paths: string[]) => {
+    refreshFiles(paths);
+    if (!file) return;
+    const html = viewMode === 'preview' && /\.html?$/i.test(file);
+    const parent = file.slice(0, file.lastIndexOf('/') + 1);
+    if (paths.includes('') || paths.includes(file) || (html && paths.some(path => path.slice(0, path.lastIndexOf('/') + 1) === parent))) {
+      reloadFile();
+    }
+  });
   const [conversationId, setConversationId] = useState(() =>
     resolveConversationId(initialConversations, initialLocation.conversation));
   const activeConversation = useRef(conversationId);
@@ -117,8 +140,7 @@ function WorkbenchContent({
   useEffect(() => () => pendingReference.current?.controller.abort(), []);
   const [models, setModels] = useState<ConfiguredModel[]>([]);
   const [model, setModel] = useState('');
-  const { draft, updateDraft } = useConversationDrafts(conversationId);
-  const delivery = useMessageDelivery();
+  const [drafts] = useState(createConversationDrafts);
   const [modelError, setModelError] = useState('');
   const [modelIssues, setModelIssues] = useState<ModelCatalog['issues']>([]);
   const workbenchRef = useRef<HTMLElement>(null);
@@ -150,11 +172,22 @@ function WorkbenchContent({
     setPane('reader');
   }, [compact]);
 
-  function changeMode(mode: ViewMode) {
-    const next = { path: file!, mode };
+  const changeMode = useCallback((mode: ViewMode) => {
+    if (!file) return;
+    const next = { path: file, mode };
     setReading(next);
     writeWorkbenchLocation({ reading: next });
-  }
+  }, [file]);
+
+  const currentPage = reading?.page;
+  const changePage = useCallback((page: number, request?: PdfPageRequest) => {
+    if (file && currentPage !== page) {
+      const next = { path: file, page };
+      setReading(next);
+      writeWorkbenchLocation({ reading: next });
+    }
+    if (request) setPdfPageRequest(current => current === request ? null : current);
+  }, [file, currentPage]);
 
   const displayDocument = useEffectEvent((request: ReaderRequest) => {
     if (request.conversationId !== conversationId) return;
@@ -206,52 +239,64 @@ function WorkbenchContent({
     };
     stream.onerror = () =>
       setFileError(t('files.reconnecting'));
+    let connected = false;
     stream.onopen = () => {
-      filesChanged(['']);
+      if (connected) filesChanged(['']);
+      else refreshFiles();
+      connected = true;
       setFileError('');
     };
     return () => {
       controller.abort();
       stream.close();
     };
-  }, [workspaceId, filesChanged, t]);
+  }, [workspaceId, refreshFiles, t]);
 
-  const refreshModels = useCallback((signal?: AbortSignal) =>
-    requestJson<ModelCatalog>('/api/models', { signal }).then(next => {
-      const saved = localStorage.getItem('research-model');
-      setModels(next.models);
-      setModelIssues(next.issues);
-      setModel(current => next.models.find(model => model.id === current)?.id
-        ?? next.models.find(model => model.id === saved)?.id ?? next.models[0]?.id ?? '');
-      setModelError('');
-    }).catch(error => {
-      if (!signal?.aborted) {
+  const modelsRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    async function refreshModels(refresh = false) {
+      modelsRequest.current?.abort();
+      const controller = new AbortController();
+      modelsRequest.current = controller;
+      const { signal } = controller;
+      try {
+        const next = await requestJson<ModelCatalog>('/api/models', {
+          signal, headers: refresh ? { 'Cache-Control': 'no-cache' } : undefined,
+        });
+        if (signal.aborted) return;
+        const saved = localStorage.getItem('research-model');
+        setModels(next.models);
+        setModelIssues(next.issues);
+        setModel(current => next.models.find(model => model.id === current)?.id
+          ?? next.models.find(model => model.id === saved)?.id ?? next.models[0]?.id ?? '');
+        setModelError('');
+      } catch (error) {
+        if (signal.aborted) return;
         setModels([]);
+        setModelIssues([]);
         setModel('');
         setModelError((error as Error).message);
+      } finally {
+        if (modelsRequest.current === controller) modelsRequest.current = null;
       }
-    }), []);
+    }
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void refreshModels(controller.signal);
-    return () => controller.abort();
-  }, [refreshModels]);
-
-  useEffect(() => {
-    const changed = () => void refreshModels();
+    const changed = () => void refreshModels(true);
     window.addEventListener(modelsChangedEvent, changed);
-    return () => window.removeEventListener(modelsChangedEvent, changed);
-  }, [refreshModels]);
+    void refreshModels();
+    return () => {
+      window.removeEventListener(modelsChangedEvent, changed);
+      modelsRequest.current?.abort();
+    };
+  }, []);
 
-  function selectModel(id: string) {
+  const selectModel = useCallback((id: string) => {
     setModel(id);
     localStorage.setItem('research-model', id);
-  }
+  }, []);
 
   const selectConversation = useCallback((id: string) => {
     activateConversation(id);
-    setFilesRevision((value) => value + 1);
     writeWorkbenchLocation({ conversation: id });
   }, [activateConversation]);
 
@@ -262,13 +307,15 @@ function WorkbenchContent({
     writeWorkbenchLocation({ reading: null, pane: 'conversation' });
   }, []);
 
-  function openFile(path: string) {
-    openDocument({ path });
-  }
+  const openFile = useCallback((path: string) => openDocument({ path }), [openDocument]);
 
-  function reloadFile() {
-    if (file) setFileRevisions(current => ({ ...current, [file]: (current[file] ?? 0) + 1 }));
-  }
+  const browseFiles = useCallback(() => {
+    reveal('materials');
+    requestAnimationFrame(() => workbenchRef.current?.querySelector<HTMLInputElement>('.file-search input')?.focus());
+  }, [reveal]);
+  const openCommands = useCallback(() => setCommandsOpen(true), []);
+  const toggleMaterials = useCallback(() => setOpen('materials', !materialsOpen), [setOpen, materialsOpen]);
+  const toggleConversation = useCallback(() => setOpen('conversation', !conversationOpen), [setOpen, conversationOpen]);
 
   const addConversation = useCallback((conversation: Conversation) => {
     setConversations(current => [conversation, ...current]);
@@ -303,24 +350,25 @@ function WorkbenchContent({
 
   const attachQuote = useCallback(async (quote: ConversationQuote) => {
     const id = await referenceConversation();
-    updateDraft(id, current => {
+    drafts.update(id, current => {
       if (current.quotes.length >= maxTextQuotes) throw new Error(t('errors.quoteCount', {value0: maxTextQuotes}));
       return { ...current, quotes: [...current.quotes, quote] };
     });
     showReferencedDraft(id);
-  }, [referenceConversation, updateDraft, showReferencedDraft, t]);
+  }, [referenceConversation, drafts, showReferencedDraft, t]);
 
-  async function attachImage(clip: ImageClip) {
+  const attachImage = useCallback(async (clip: ImageClip) => {
     const id = await referenceConversation();
-    updateDraft(id, current => {
+    drafts.update(id, current => {
       if (current.clips.length >= maxImageClips) throw new Error(t('errors.imageCount', {value0: maxImageClips}));
       return { ...current, clips: [...current.clips, clip] };
     });
     showReferencedDraft(id);
-  }
+  }, [referenceConversation, drafts, showReferencedDraft, t]);
 
-  const workspaceSwitcher = <WorkspaceSwitcher workspace={workspace} workspaces={workspaces} onRenamed={setWorkspace} />;
-  const conversationSwitcher = (
+  const workspaceSwitcher = useMemo(() => <WorkspaceSwitcher workspace={workspace} workspaces={workspaces} onRenamed={setWorkspace} />,
+    [workspace, workspaces]);
+  const conversationSwitcher = useMemo(() => (
     <EntitySwitcher key={conversationId} className="conversation-name" value={conversationId ?? ''}
       label={t('conversations.switch')} nameLabel={t('conversations.name')}
       items={conversations} onSelect={selectConversation}
@@ -332,9 +380,9 @@ function WorkbenchContent({
         );
         setConversations(current => current.map(item => item.id === renamed.id ? renamed : item));
       }} />
-  );
-  const readerHeader = <FilePreviewHeader workspaceId={workspaceId} path={file} mode={viewMode} onModeChange={changeMode}
-    onReload={reloadFile} toolbarRef={setReaderTools} />;
+  ), [conversationId, conversations, currentConversation, selectConversation, t, workspaceId]);
+  const readerHeader = useMemo(() => <FilePreviewHeader workspaceId={workspaceId} path={file} mode={viewMode} onModeChange={changeMode}
+    onReload={reloadFile} toolbarRef={setReaderTools} />, [workspaceId, file, viewMode, changeMode, reloadFile]);
   return (
     <div className={clsx('app-shell workspace-shell', compact ? 'mobile-workbench' : 'desktop-workbench')}
       style={compact ? undefined : layout.style} data-materials-open={materialsOpen} data-conversation-open={conversationOpen}
@@ -344,14 +392,13 @@ function WorkbenchContent({
       ) : (
         <DesktopHeader style={layout.columns.header} workspace={workspaceSwitcher} reader={readerHeader} conversation={conversationSwitcher}
           materialsOpen={materialsOpen} conversationOpen={conversationOpen}
-          toggleMaterials={() => layout.setOpen('materials', !materialsOpen)}
-          toggleConversation={() => layout.setOpen('conversation', !conversationOpen)} />
+          toggleMaterials={toggleMaterials} toggleConversation={toggleConversation} />
       )}
-      {commandsOpen && <CommandPalette onDismiss={() => setCommandsOpen(false)} workspaceId={workspaceId} workspaces={workspaces} revision={filesRevision} onOpenFile={openFile}
+      {commandsOpen && <CommandPalette onDismiss={() => setCommandsOpen(false)} workspaceId={workspaceId} workspaces={workspaces} revision={fileLists.revision} onOpenFile={openFile}
         compact={compact}
         actions={{
-          toggleMaterials: compact ? () => navigate('materials') : () => layout.setOpen('materials', !materialsOpen),
-          toggleConversation: compact ? () => navigate('conversation') : () => layout.setOpen('conversation', !conversationOpen),
+          toggleMaterials: compact ? () => navigate('materials') : toggleMaterials,
+          toggleConversation: compact ? () => navigate('conversation') : toggleConversation,
           newConversation: () => setCreatingConversation(true),
         }} />}
       {creatingConversation && <CreateConversationDialog workspaceId={workspaceId} onCreated={conversation => {
@@ -379,15 +426,15 @@ function WorkbenchContent({
                 {fileError}
               </p>
             )}
-            <FileBrowserToolbar onOpenCommands={() => setCommandsOpen(true)} workspaceId={workspaceId} papersOnly={papersOnly} onPapersOnlyChange={setPapersOnly}
-              onChanged={() => filesChanged([''])} onOpenFile={openFile} />
+            <FileBrowserToolbar onOpenCommands={openCommands} workspaceId={workspaceId} papersOnly={papersOnly} onPapersOnlyChange={setPapersOnly}
+              onChanged={refreshFiles} onOpenFile={openFile} />
             <FileBrowser
               workspaceId={workspaceId}
               papersOnly={papersOnly}
-              revision={filesRevision}
+              revisions={fileLists}
               activePath={file}
               onOpenFile={openFile}
-              onChanged={() => filesChanged([''])}
+              onChanged={refreshFiles}
             />
           </div>
         </aside>
@@ -398,22 +445,12 @@ function WorkbenchContent({
             workspaceId={workspaceId}
             path={file}
             onReload={reloadFile}
-            revision={(fileRevisions[file ?? ''] ?? 0) + (fileRevisions[''] ?? 0)}
-            onPageChange={(page, request) => {
-              if (reading && reading.page !== page) {
-                const next = { path: reading.path, page };
-                setReading(next);
-                writeWorkbenchLocation({ reading: next });
-              }
-              if (request) setPdfPageRequest(current => current === request ? null : current);
-            }}
+            revision={file ? fileRevisions[file] ?? 0 : 0}
+            onPageChange={changePage}
             mode={viewMode}
             pageRequest={pdfPageRequest}
             onOpenDocument={openDocument}
-            onBrowse={() => {
-              reveal('materials');
-              requestAnimationFrame(() => workbenchRef.current?.querySelector<HTMLInputElement>('.file-search input')?.focus());
-            }}
+            onBrowse={browseFiles}
             onCapture={attachImage}
             onQuote={attachQuote}
           />
@@ -439,21 +476,14 @@ function WorkbenchContent({
             ))}
             {currentConversation ? (
               <ConversationPanel
-                key={currentConversation.id}
                 workspaceId={workspaceId}
                 conversation={currentConversation}
-                delivery={delivery}
+                drafts={drafts}
                 skillCommands={skillCommands}
                 models={models}
                 model={model}
                 onModelChange={selectModel}
                 reading={reading}
-                text={draft.text}
-                onTextChange={text => updateDraft(currentConversation.id, current => ({ ...current, text }))}
-                clips={draft.clips}
-                onClipsChange={clips => updateDraft(currentConversation.id, current => ({ ...current, clips }))}
-                quotes={draft.quotes}
-                onQuotesChange={quotes => updateDraft(currentConversation.id, current => ({ ...current, quotes }))}
                 onClearReading={clearReading}
                 onQuote={attachQuote}
                 onOpenDocument={openDocument}
@@ -461,7 +491,7 @@ function WorkbenchContent({
             ) : (
               <div className="chat-empty">
                 <p>{t('conversations.none')}</p>
-                <button className="button secondary" onClick={() => setCreatingConversation(true)}>{t('conversations.create')}</button>
+                <button type="button" className="button secondary" onClick={() => setCreatingConversation(true)}>{t('conversations.create')}</button>
               </div>
             )}
           </div>

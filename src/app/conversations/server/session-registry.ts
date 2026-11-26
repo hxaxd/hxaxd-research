@@ -95,15 +95,20 @@ export class PiSessionRegistry {
     };
   }
 
-  private emit(record: LiveConversation) {
-    record.snapshot = { ...record.snapshot, revision: record.snapshot.revision + 1, queue: record.queue.map(queuedMessage) };
+  private emit(record: LiveConversation, run = record.snapshot.run) {
+    record.snapshot = {
+      ...record.snapshot, run: run && { ...run },
+      revision: record.snapshot.revision + 1, queue: record.queue.map(queuedMessage),
+    };
     for (const listener of record.listeners) listener(record.snapshot);
   }
 
   private release(key: string, record: LiveConversation) {
-    if (record.execution || record.queue.length || record.listeners.size || this.conversations.get(key) !== record) return;
-    this.conversations.delete(key);
+    if (record.execution || record.listeners.size || this.conversations.get(key) !== record) return;
     record.session?.agent.dispose();
+    record.session = undefined;
+    if (record.queue.length) return;
+    this.conversations.delete(key);
     const { revision, run, error } = record.snapshot;
     if (!run) return;
     this.recent.delete(key);
@@ -279,10 +284,10 @@ export class PiSessionRegistry {
             ...record.snapshot,
             messages: mapPiEvent(event, record.snapshot.messages, liveId, `/api/workspaces/${workspaceId}/conversations/${id}/images`, input.quotes),
           };
-          this.emit(record);
+          this.emit(record, run);
         });
         run.status = 'running';
-        this.emit(record);
+        this.emit(record, run);
         session.sessionManager.appendCustomEntry(submissionEntryType, { id: run.id, digest: requestDigest });
         if (context) await session.sendCustomMessage({
           customType: 'reading-context', content: context, display: false,
@@ -304,11 +309,8 @@ export class PiSessionRegistry {
           : isApiError(error)
             ? error.code
             : 'execution_failed';
-        record.snapshot.error = signal.aborted
-          ? null
-          : error instanceof Error
-            ? error.message
-            : t('errors.conversationFailed');
+        const message = signal.aborted ? null : error instanceof Error ? error.message : t('errors.conversationFailed');
+        record.snapshot = { ...record.snapshot, error: message };
         if (!signal.aborted) console.error('Pi run failed', run.id, error);
       } finally {
         unsubscribe?.();
@@ -324,7 +326,7 @@ export class PiSessionRegistry {
         const next = run.status === 'completed' ? record.queue.shift() : undefined;
         if (next) this.start(conversation, record, next);
         else {
-          this.emit(record);
+          this.emit(record, run);
           this.release(key, record);
         }
       }
@@ -333,11 +335,11 @@ export class PiSessionRegistry {
     void record.execution.catch((error) => {
       console.error('Pi cleanup failed', run.id, error);
       record.execution = undefined;
-      record.snapshot.error = t('errors.historyRead');
-      this.emit(record);
+      record.snapshot = { ...record.snapshot, error: t('errors.historyRead') };
+      this.emit(record, run);
       this.release(key, record);
     });
-    return run;
+    return { ...run };
   }
 
   rename(workspaceId: string, id: string, name: string) {
@@ -355,7 +357,7 @@ export class PiSessionRegistry {
       record.controller?.abort();
       await record.session?.agent.abort();
       await execution;
-      return run;
+      return this.receipts.get(`${key}/${runId}`)?.run ?? record.snapshot.run;
     }
     if (pending) {
       const receiptKey = `${key}/${runId}`;

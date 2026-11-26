@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 import type { ImageClip } from '@/app/files/schema';
 import type { ConversationQuote } from '../schema';
@@ -6,7 +6,7 @@ import type { ConversationQuote } from '../schema';
 type Draft = { text: string; clips: ImageClip[]; quotes: ConversationQuote[] };
 const emptyDraft: Draft = { text: '', clips: [], quotes: [] };
 
-function createDrafts() {
+export function createConversationDrafts() {
   const drafts = new Map<string, Draft>();
   const listeners = new Set<() => void>();
   const get = (id: string) => drafts.get(id) ?? emptyDraft;
@@ -23,8 +23,9 @@ function createDrafts() {
   };
 }
 
-export function useConversationDrafts(id: string | null) {
-  const [drafts] = useState(createDrafts);
-  const draft = useSyncExternalStore(drafts.subscribe, () => id ? drafts.get(id) : emptyDraft, () => emptyDraft);
-  return { draft, updateDraft: drafts.update };
+export type ConversationDrafts = ReturnType<typeof createConversationDrafts>;
+
+export function useConversationDraft(drafts: ConversationDrafts, id: string) {
+  const getSnapshot = useCallback(() => drafts.get(id), [drafts, id]);
+  return useSyncExternalStore(drafts.subscribe, getSnapshot, () => emptyDraft);
 }
