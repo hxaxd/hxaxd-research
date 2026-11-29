@@ -1,0 +1,42 @@
+.skills-settings {
+  display: grid;
+  gap: 10px;
+}
+
+.skills-settings-heading, .skill-title, .skill-actions, .skill-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skills-settings-heading { justify-content: space-between; }
+.skills-settings-heading h3 { font-size: var(--type-section); font-weight: 600; }
+.skills-list { list-style: none; padding: 0; margin: 0; }
+
+.skill-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--pane-divider);
+}
+
+.skill-title, .skill-confirm { flex-wrap: wrap; }
+.skill-text, .skill-confirm { min-width: 0; overflow-wrap: anywhere; }
+.skill-text p { font-size: var(--type-caption); color: var(--muted); }
+.skill-scope {
+  padding: 1px 5px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-item);
+  color: var(--muted);
+  font-size: var(--type-caption);
+}
+
+.skill-toggle { min-width: var(--control-size); justify-content: center; }
+.skill-confirm { grid-column: 1 / -1; justify-content: flex-end; }
+.skill-delete { color: var(--danger); }
+
+@media (pointer: coarse) {
+  .skill-toggle, .skills-settings .icon-button, .skill-confirm .button { min-width: 44px; min-height: 44px; }
+}

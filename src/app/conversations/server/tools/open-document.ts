@@ -13,11 +13,12 @@ export function openDocumentTool(root: string, workspaceId: string, conversation
   return defineTool({
     name: 'open_document',
     label: t('tools.openDocument'),
-    description: '切换用户当前的阅读位置。仅在用户本轮明确要求在阅读区打开文件、切换预览模式或跳页时调用。普通问答和交付文件使用后台读取与工作区链接。path 是已存在的工作区文件相对路径。Markdown／HTML 可选择源码或预览，PDF 可指定页码。HTML 脚本需要用户在阅读器中确认运行，操作见 document-workbench 技能。',
+    description: '切换用户当前的阅读位置。仅在用户本轮明确要求在阅读区打开文件、切换预览模式或跳页时调用。普通问答和交付文件使用后台读取与工作区链接。path 是已存在的工作区文件相对路径。Markdown／HTML 可选择源码或预览，PDF 可指定页码。pane 默认为 active；用户要求并排打开时使用 beside。HTML 脚本需要用户在阅读器中确认运行，操作见 document-workbench 技能。',
     parameters: Type.Object({
       path: Type.String(),
       mode: Type.Optional(Type.Union([Type.Literal('source'), Type.Literal('preview')])),
       page: Type.Optional(Type.Integer({ minimum: 1 })),
+      pane: Type.Optional(Type.Union([Type.Literal('active'), Type.Literal('beside')])),
     }),
     async execute(callId, args, signal) {
       signal?.throwIfAborted();

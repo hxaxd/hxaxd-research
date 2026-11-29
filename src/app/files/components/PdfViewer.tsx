@@ -64,11 +64,14 @@ function PdfMenuChoice({ value, disabled, children }: { value: string; disabled?
   </Menu.RadioItem>;
 }
 
-export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onReload }: {
+export function PdfViewer({ url, name, onPageChange, pageRequest, initialPage, onCapture, onReload, onOpenBeside, onCloseSplit }: {
   url: string;
   name: string;
   onPageChange: (page: number, request?: PdfPageRequest) => void;
   pageRequest: PdfPageRequest | null;
+  initialPage?: number;
+  onOpenBeside?: () => void;
+  onCloseSplit?: () => void;
   onCapture: (clip: Omit<ImageClip, 'path'>) => Promise<void>;
   onReload: () => void;
 }) {
@@ -90,7 +93,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
   const engine = useRef<Engine | null>(null);
   const exportTask = useRef<AbortController | null>(null);
   const pageKey = `research-pdf-page:${url}`;
-  const currentRequest = useEffectEvent(() => pageRequest);
+  const currentPosition = useEffectEvent(() => ({ request: pageRequest, initialPage }));
   const reportPage = useEffectEvent((pageNumber: number, request?: PdfPageRequest) => {
     setPage(pageNumber);
     try {
@@ -147,9 +150,9 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
       links.setViewer(viewer);
       engine.current = { viewer, links };
       eventBus.on('pagesinit', () => {
-        const request = currentRequest();
-        let savedPage = 1;
-        if (!request) {
+        const { request, initialPage } = currentPosition();
+        let savedPage = initialPage ?? 1;
+        if (!request && initialPage === undefined) {
           try {
             const saved = Number(localStorage.getItem(pageKey));
             if (Number.isSafeInteger(saved) && saved > 0) savedPage = saved;
@@ -177,7 +180,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
       observer = new ResizeObserver(() => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
-          if (!viewer.pdfDocument) return;
+          if (!viewer.pdfDocument || !container.clientWidth) return;
           if (['page-width', 'page-fit'].includes(viewer.currentScaleValue))
             viewer.currentScaleValue = viewer.currentScaleValue;
           viewer.update();
@@ -350,7 +353,7 @@ export function PdfViewer({ url, name, onPageChange, pageRequest, onCapture, onR
               </Menu.Sub>
               <Menu.Separator className="menu-separator" />
               <FileMenuItems url={url} onReload={onReload} onDownload={inverted || exporting ? exportDarkPdf : undefined}
-                downloadDisabled={!count || exporting} />
+                downloadDisabled={!count || exporting} onOpenBeside={onOpenBeside} onCloseSplit={onCloseSplit} />
             </Menu.Content>
           </Menu.Portal>
         </Menu.Root>

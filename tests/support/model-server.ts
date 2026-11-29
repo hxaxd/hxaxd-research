@@ -5,6 +5,9 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
   const systemPrompts: string[] = [];
   const userPrompts: string[] = [];
   const userTurns: string[] = [];
+  const subagentRequests: { task: string; tools: string[]; users: string[]; model: string; reasoning?: string; auth?: string; system: string }[] = [];
+  const holdingSubagents = new Set<string>();
+  const longSubagent = Promise.withResolvers<void>();
   const server = createServer(async (request, response) => {
     if (request.method === 'GET' && request.url === '/v1/models') {
       response.writeHead(200, { 'Content-Type': 'application/json' });
@@ -45,7 +48,15 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     userPrompts.push(prompt);
     const turn = messages.slice(messages.findLastIndex(message => message.role === 'assistant') + 1);
     userTurns.push(turn.filter(message => message.role === 'user').map(message => text(message.content)).join('\n'));
-    if (prompt.includes('[FAIL]')) {
+    if (prompt.startsWith('[CHILD:')) {
+      subagentRequests.push({
+        task: prompt,
+        tools: (body.tools ?? []).map((tool: { function: { name: string } }) => tool.function.name).sort(),
+        users: messages.filter(message => message.role === 'user').map(message => text(message.content)),
+        model: body.model, reasoning: body.reasoning_effort, auth: request.headers.authorization, system: systemPrompts.at(-1)!,
+      });
+    }
+    if (prompt.includes('[FAIL]') || prompt === '[CHILD:FAIL]') {
       response.writeHead(401, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ error: { message: 'Test authentication failure', type: 'authentication_error' } }));
       return;
@@ -55,11 +66,48 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
       response.write(`data: ${JSON.stringify({ id: 'test-completion', object: 'chat.completion.chunk', created: 0,
         model: 'test-model', choices: [{ index: 0, delta, finish_reason: reason }] })}\n\n`);
     }
-    if (prompt.includes('[SLOW]')) {
-      frame({ role: 'assistant', content: '回答中' }, null);
+    function calls(...entries: [string, object][]) {
+      frame({ tool_calls: entries.map(([name, args], index) => ({
+        index, id: `call-${name}`, type: 'function', function: { name, arguments: JSON.stringify(args) },
+      })) }, 'tool_calls');
+    }
+    if (prompt.startsWith('[CHILD:HOLD ')) {
+      holdingSubagents.add(prompt);
+      response.on('close', () => holdingSubagents.delete(prompt));
+      frame({ role: 'assistant', content: 'Child waiting' }, null);
       return;
     }
-    if (prompt.includes('[STREAM]') && streamReply) {
+    if (prompt.startsWith('[SUBAGENT:')) {
+      if (messages.at(-1)!.role === 'tool') frame({ content: text(messages.at(-1)!.content) }, 'stop');
+      else {
+        const tasks = prompt === '[SUBAGENT:SINGLE]' ? [{ task: '[CHILD:READ]' }]
+          : prompt === '[SUBAGENT:STOP]' ? Array.from({ length: 6 }, (_, i) => ({ label: `Hold ${i + 1}`, task: `[CHILD:HOLD ${i + 1}]` }))
+            : [
+              { label: 'Read', task: '[CHILD:READ]', mode: 'read' },
+              { label: 'Write', task: '[CHILD:WORK]', mode: 'work' },
+              { label: 'Failure', task: '[CHILD:FAIL]' },
+              { label: 'Long reply', task: '[CHILD:LONG]' },
+            ];
+        calls(['subagent', { tasks }]);
+      }
+    } else if (prompt === '[CHILD:READ]' || prompt === '[CHILD:WORK]') {
+      const results = messages.filter(message => message.role === 'tool');
+      if (results.length) frame({ content: results.map(result => text(result.content)).join('\n') }, 'stop');
+      else if (prompt === '[CHILD:WORK]') calls(['write', { path: 'result.txt', content: 'Verified by child' }]);
+      else calls(
+        ['read', { path: 'evidence.txt' }],
+        ['ask_user', { prompt: 'Never ask' }],
+        ['open_document', { path: 'evidence.txt' }],
+        ['subagent', { tasks: [{ task: 'Never recurse' }] }],
+      );
+    } else if (prompt === '[CHILD:LONG]') {
+      await longSubagent.promise;
+      if (response.destroyed) return;
+      frame({ content: 'x'.repeat(23_998) + '🧪tail' }, 'stop');
+    } else if (prompt.includes('[SLOW]')) {
+      frame({ role: 'assistant', content: '回答中' }, null);
+      return;
+    } else if (prompt.includes('[STREAM]') && streamReply) {
       for await (const content of streamReply) frame({ content }, null);
       frame({}, 'stop');
     } else if (prompt.includes('[ASK]') && messages.at(-1)!.role !== 'tool') {
@@ -70,12 +118,15 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
       frame({ tool_calls: [{ index: 0, id: 'search-paper', type: 'function', function: {
         name: 'web_search', arguments: JSON.stringify({ query: 'Find the official paper' }),
       } }] }, 'tool_calls');
-    } else if (prompt.includes('[OPEN]') && messages.at(-1)!.role !== 'tool') {
-      frame({ tool_calls: [{ index: 0, id: 'open-paper', type: 'function', function: {
-        name: 'open_document', arguments: JSON.stringify({ path: 'paper.pdf', page: 3 }),
-      } }] }, 'tool_calls');
+    } else if (/\[OPEN(?:-BESIDE)?\]/.test(prompt) && messages.at(-1)!.role !== 'tool') {
+      calls(['open_document', { path: 'paper.pdf', page: 3, ...(prompt.includes('[OPEN-BESIDE]') && { pane: 'beside' }) }]);
     } else if (prompt.includes('[ASK]') || prompt.includes('[SEARCH]')) {
       frame({ content: text(messages.at(-1)!.content) }, 'stop');
+    } else if (prompt.includes('[INSTALL-SKILL]') && messages.at(-1)!.role !== 'tool') {
+      frame({ tool_calls: [{ index: 0, id: 'install-skill', type: 'function', function: {
+        name: 'write', arguments: JSON.stringify({ path: '.pi/skills/browser-notes/SKILL.md',
+          content: '---\nname: browser-notes\ndescription: Organize reading notes\n---\nGroup notes by paper.\n' }),
+      } }] }, 'tool_calls');
     } else if (prompt.includes('[EDIT]') && messages.at(-1)!.role !== 'tool') {
       frame({ tool_calls: [{ index: 0, id: 'edit-note', type: 'function', function: {
         name: 'edit', arguments: JSON.stringify({ path: 'note.txt', oldText: 'alpha', newText: 'beta' }),
@@ -95,6 +146,9 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     systemPrompts,
     userPrompts,
     userTurns,
+    subagentRequests,
+    holdingSubagents,
+    releaseLongSubagent: longSubagent.resolve,
     config: {
       providers: {
         test: {
@@ -109,6 +163,7 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     },
     async close() {
       server.closeAllConnections();
+      longSubagent.resolve();
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     },
   };

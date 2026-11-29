@@ -3,7 +3,65 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { listenOnLoopback } from '../support/loopback.mjs';
-import { startWorkbenchServer } from '../support/workbench-server.mjs';
+import { json, startWorkbenchServer } from '../support/workbench-server.mjs';
+
+export async function checkSkillSettings(browser, url) {
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1366, height: 850 } });
+  page.setDefaultTimeout(15_000);
+  try {
+    await page.goto(url);
+    const documentId = await page.evaluate(() => (window.skillTestDocument = crypto.randomUUID()));
+    const draft = page.locator('.composer textarea');
+    const settings = page.getByRole('button', { name: '设置', exact: true });
+    const dialog = page.getByRole('dialog');
+    const closeSettings = () => dialog.getByRole('button', { name: '关闭设置' }).click();
+    const openSkills = async () => {
+      await settings.click();
+      await dialog.getByRole('button', { name: '技能', exact: true }).click();
+    };
+    const refresh = () => page.waitForResponse(response => response.url().includes('/api/settings/skills?workspaceId=')
+      && response.request().method() === 'GET' && response.ok());
+    const installer = page.getByRole('option', { name: /\/skill:skill-installer/ });
+    await draft.fill('/');
+    await installer.waitFor();
+    await openSkills();
+    const toggle = dialog.getByRole('switch', { name: 'skill-installer（内置）' });
+    await toggle.waitFor();
+    assert.equal(await toggle.isChecked(), true);
+    let refreshed = refresh();
+    await toggle.press('Space');
+    await refreshed;
+    await closeSettings();
+    await installer.waitFor({ state: 'hidden' });
+    await openSkills();
+    await toggle.waitFor();
+    assert.equal(await toggle.isChecked(), false);
+    refreshed = refresh();
+    await toggle.press('Space');
+    await refreshed;
+    await closeSettings();
+    await installer.waitFor();
+
+    const installed = page.getByRole('option', { name: /\/skill:browser-notes/ });
+    assert.equal(await installed.count(), 0);
+    await draft.fill('/skill:skill-installer [INSTALL-SKILL]');
+    refreshed = refresh();
+    await page.getByRole('button', { name: '发送消息', exact: true }).click();
+    await refreshed;
+    await draft.fill('/skill:browser');
+    await installed.waitFor();
+    await openSkills();
+    await dialog.getByRole('button', { name: '删除 browser-notes', exact: true }).click();
+    refreshed = refresh();
+    await dialog.getByRole('button', { name: '删除', exact: true }).click();
+    await refreshed;
+    await closeSettings();
+    await installed.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => window.skillTestDocument), documentId);
+  } finally {
+    await page.close();
+  }
+}
 
 async function selectText(content) {
   await content.evaluate(el => {
@@ -87,6 +145,180 @@ export async function checkConcurrentFirstQuotes(browser, server) {
   } finally {
     gate.resolve();
     await page.close();
+  }
+}
+
+export async function checkEditorTabsAndSplit(browser, server) {
+  const { page, workspace } = await emptyWorkspace(browser, server, 1366);
+  const write = (name, contents) => writeFile(path.join(workspace.directory, name), contents);
+  try {
+    await Promise.all([write('paper.md', '# Left document\n\n' + 'Paragraph.\n\n'.repeat(80)), write('comparison.html', '<h1>Right document</h1>')]);
+    await page.goto(server.origin + workspace.resource);
+    const reader = page.locator('.reader-panel');
+    const primary = reader.locator('[data-group=primary]');
+    const secondary = reader.locator('[data-group=secondary]');
+    const material = name => page.getByRole('button', { name, exact: true });
+    const selected = (group, name) => group.getByRole('tab', { name, selected: true });
+    const divider = reader.getByRole('separator');
+    await material('paper.md').click();
+    await material('first.txt').click();
+    await selected(primary, 'first.txt').waitFor();
+    await primary.getByRole('tab', { name: 'paper.md' }).click();
+    await page.goBack();
+    await selected(primary, 'first.txt').waitFor();
+    await page.goForward();
+    await primary.getByRole('heading', { name: 'Left document' }).waitFor();
+    await primary.getByRole('tab', { name: 'first.txt' }).click({ button: 'middle' });
+    await primary.getByRole('tab', { name: 'first.txt' }).waitFor({ state: 'detached' });
+    await material('second.txt').click();
+    await primary.getByRole('button', { name: '关闭 second.txt' }).click();
+    await selected(primary, 'paper.md').waitFor();
+
+    await primary.getByRole('button', { name: '并排对照', exact: true }).click();
+    await selected(secondary, 'paper.md').waitFor();
+    await secondary.getByRole('button', { name: '源码', exact: true }).click();
+    await secondary.locator('.text-preview').getByText(/# Left document/).waitFor();
+    await primary.getByRole('heading', { name: 'Left document' }).waitFor();
+    await secondary.getByRole('button', { name: '关闭 paper.md' }).click();
+    await secondary.waitFor({ state: 'detached' });
+
+    const row = page.locator('.file-leaf').filter({ has: material('comparison.html') });
+    await row.hover();
+    await row.getByRole('button', { name: '在右侧并排打开' }).click();
+    await divider.waitFor();
+    const html = secondary.frameLocator('iframe');
+    await html.getByRole('heading', { name: 'Right document' }).waitFor();
+    await secondary.locator('.reader-tools').getByRole('button', { name: '运行 HTML 脚本', exact: true }).waitFor();
+    await primary.getByRole('button', { name: '预览', exact: true, pressed: true }).waitFor();
+    assert.equal(await primary.locator('.reader-tools button').count(), 0);
+    await divider.press('End');
+    assert.equal(await divider.getAttribute('aria-valuenow'), '75');
+    const grip = await divider.boundingBox();
+    await page.mouse.move(grip.x, grip.y + 80);
+    await page.mouse.down();
+    await page.mouse.move(grip.x - 90, grip.y + 80, { steps: 4 });
+    await page.mouse.up();
+    assert.ok(Number(await divider.getAttribute('aria-valuenow')) < 75);
+    await divider.dblclick();
+    assert.equal(await divider.getAttribute('aria-valuenow'), '50');
+    const markdown = primary.locator('.document-markdown');
+    await markdown.evaluate(node => { node.dataset.retained = 'true'; node.scrollTop = 350; });
+    await write('comparison.html', '<h1>Updated right document</h1>');
+    await html.getByRole('heading', { name: 'Updated right document' }).waitFor();
+    assert.equal(await markdown.getAttribute('data-retained'), 'true');
+    assert.equal(await markdown.evaluate(node => node.scrollTop), 350);
+
+    // Keep a second left tab open while the right tab is focused and persisted.
+    await primary.getByRole('tab', { name: 'paper.md' }).click();
+    await material('first.txt').click();
+    await primary.getByRole('tab', { name: 'paper.md' }).click();
+    await secondary.getByRole('tab', { name: 'comparison.html' }).click();
+    await page.waitForURL(url => url.searchParams.get('file') === 'comparison.html');
+    await page.reload();
+    await divider.waitFor();
+    await selected(primary, 'paper.md').waitFor();
+    await primary.getByRole('tab', { name: 'first.txt', selected: false }).waitFor();
+    await selected(secondary, 'comparison.html').waitFor();
+    await html.getByRole('heading', { name: 'Updated right document' }).waitFor();
+    assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+
+    await primary.getByRole('tab', { name: 'paper.md' }).click();
+    await material('comparison.html').click();
+    const htmlTools = group => group.locator('.reader-tools').getByRole('button', { name: '运行 HTML 脚本', exact: true });
+    await htmlTools(primary).waitFor();
+    await htmlTools(secondary).waitFor();
+    await primary.getByRole('button', { name: '源码', exact: true }).click();
+    await htmlTools(primary).waitFor({ state: 'detached' });
+    await htmlTools(secondary).waitFor();
+    await primary.getByRole('button', { name: '关闭 comparison.html' }).click();
+    await selected(primary, 'first.txt').waitFor();
+    await primary.getByRole('tab', { name: 'paper.md' }).click();
+    await secondary.getByRole('tab', { name: 'comparison.html' }).click();
+
+    await page.setViewportSize({ width: 393, height: 850 });
+    await divider.waitFor({ state: 'detached' });
+    await page.locator('.mobile-header .reader-tools').getByRole('button', { name: '运行 HTML 脚本', exact: true }).waitFor();
+    await secondary.getByRole('button', { name: '切换到主阅读窗格' }).click();
+    await primary.getByRole('tablist').waitFor();
+    await secondary.waitFor({ state: 'hidden' });
+    await page.setViewportSize({ width: 1366, height: 850 });
+    await divider.waitFor();
+    await secondary.getByRole('button', { name: '关闭 comparison.html' }).click();
+    await divider.waitFor({ state: 'detached' });
+    await primary.getByRole('heading', { name: 'Left document' }).waitFor();
+  } finally {
+    await page.close();
+  }
+}
+
+export async function checkFloatingVoice(browser, server, model) {
+  const transcript = '请解释当前阅读材料';
+  let uploads = 0;
+  const speech = createServer(async (request, response) => {
+    let bytes = 0;
+    for await (const chunk of request) bytes += chunk.length;
+    if (request.url !== '/v1/audio/transcriptions' || !bytes) { response.writeHead(400).end(); return; }
+    uploads++;
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: transcript }));
+  });
+  const origin = await listenOnLoopback(speech);
+  let connectionId, page;
+  try {
+    const connection = await server.api('/speech/connections', json('POST', {
+      name: 'Test voice', protocol: 'file', baseUrl: origin + '/v1', model: 'test-speech', key: 'test-only-key',
+    }));
+    assert.equal(connection.status, 200);
+    connectionId = (await connection.json()).activeId;
+    ({ page } = await emptyWorkspace(browser, server, 1366, page => page.addInitScript(() => {
+      // A generated audio track avoids a physical microphone and exercises the real MediaRecorder.
+      navigator.mediaDevices.getUserMedia = async () => {
+        const context = new AudioContext();
+        const source = context.createOscillator();
+        const destination = source.connect(context.createMediaStreamDestination());
+        source.start();
+        const [track] = destination.stream.getAudioTracks();
+        const stop = track.stop.bind(track);
+        track.stop = () => { stop(); void context.close(); };
+        return destination.stream;
+      };
+    })));
+    await page.getByRole('button', { name: 'first.txt', exact: true }).click();
+    const comparison = page.locator('.file-leaf').filter({ has: page.getByRole('button', { name: 'second.txt', exact: true }) });
+    await comparison.hover();
+    await comparison.getByRole('button', { name: '在右侧并排打开' }).click();
+    await page.getByRole('tab', { name: 'first.txt' }).click();
+    await page.getByRole('button', { name: '收起对话栏' }).click();
+    const mic = page.getByRole('button', { name: '快捷语音提问' });
+    const confirm = page.getByRole('button', { name: '完成录音并发送' });
+    await mic.click();
+    await page.locator('.quick-voice').getByRole('button', { name: '取消录音' }).click();
+    await mic.click();
+    await page.locator('.quick-voice time').getByText('0:01', { exact: true }).waitFor();
+    const sent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/messages'));
+    await confirm.click();
+    const { id, ...input } = (await sent).postDataJSON();
+    assert.match(id, /^[0-9a-f-]{36}$/i);
+    assert.deepEqual(input, {
+      text: transcript, reading: { path: 'first.txt' }, secondaryReading: { path: 'second.txt' },
+      model: 'test/test-model', thinkingLevel: 'off', queueIfBusy: true,
+    });
+    const status = page.getByRole('button', { name: '已回答 · 查看对话' });
+    await status.waitFor().catch(async error => {
+      const url = (await sent).url().replace(/\/messages$/, '');
+      const snapshot = await fetch(url, { signal: AbortSignal.timeout(3000) }).then(response => response.text()).catch(String);
+      throw new Error(`Quick voice failed to report completion: ${await page.locator('.quick-voice').allTextContents()}; ${snapshot}`, { cause: error });
+    });
+    assert.equal(uploads, 1);
+    assert.match(model.userTurns.at(-1), /first\.txt[\s\S]+对照阅读文档：[\s\S]+second\.txt/);
+    await status.click();
+    await page.locator('.conversation-panel').getByText('测试回答', { exact: true }).waitFor();
+    await page.locator('.conversation-panel').getByText(transcript, { exact: true }).waitFor();
+    await page.locator('.quick-voice').waitFor({ state: 'detached' });
+  } finally {
+    await page?.close();
+    if (connectionId) await server.api('/speech/connections/' + connectionId, { method: 'DELETE' });
+    speech.closeAllConnections();
+    await new Promise(resolve => speech.close(resolve));
   }
 }
 

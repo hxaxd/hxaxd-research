@@ -49,12 +49,15 @@ const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bm
 
 export const FilePreview = memo(function FilePreview({
   workspaceId,
-  inactive,
   path,
   revision,
   onPageChange,
   onBrowse,
+  onFocus,
   onReload,
+  onOpenBeside,
+  onCloseSplit,
+  initialPage,
   mode,
   pageRequest,
   onOpenDocument,
@@ -62,12 +65,15 @@ export const FilePreview = memo(function FilePreview({
   onQuote,
 }: {
   workspaceId: string;
-  inactive: boolean;
   path: string | null;
   revision: number;
   onPageChange: (page: number, request?: PdfPageRequest) => void;
   onBrowse: () => void;
+  onFocus: () => void;
   onReload: () => void;
+  onOpenBeside?: () => void;
+  onCloseSplit?: () => void;
+  initialPage?: number;
   mode: ViewMode;
   pageRequest: PdfPageRequest | null;
   onOpenDocument: (target: ReadingContext) => void;
@@ -77,19 +83,16 @@ export const FilePreview = memo(function FilePreview({
   const t = useTranslations();
   const [textPath, setTextPath] = useState<string | null>(null);
   const capturePdf = useCallback((clip: Omit<ImageClip, 'path'>) => onCapture({ ...clip, path: path! }), [onCapture, path]);
-  if (!path)
-    return (
-      <section className="reader-panel" id="reader-panel" inert={inactive} tabIndex={-1} aria-label={t('files.reader')}>
-        <div className="reader-empty">
-          <div className="reader-mark" aria-hidden="true" />
-          <h2>{t('files.noneOpen')}</h2>
-          <button type="button" className="button secondary" onClick={onBrowse}>
-            <FolderOpen size={16} aria-hidden="true" />
-            {t('files.browse')}
-          </button>
-        </div>
-      </section>
-    );
+  if (!path) return (
+    <div className="reader-empty">
+      <div className="reader-mark" aria-hidden="true" />
+      <h2>{t('files.noneOpen')}</h2>
+      <button type="button" className="button secondary" onClick={onBrowse}>
+        <FolderOpen size={16} aria-hidden="true" />
+        {t('files.browse')}
+      </button>
+    </div>
+  );
 
   const name = path.split('/').pop()!;
   const extension = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
@@ -98,55 +101,62 @@ export const FilePreview = memo(function FilePreview({
   const html = ['html', 'htm'].includes(extension);
   const previewUrl = `/api/workspaces/${workspaceId}/preview/${path.split('/').map(encodeURIComponent).join('/')}`;
   return (
-    <section className="reader-panel" id="reader-panel" inert={inactive} tabIndex={-1} aria-label={t('files.reader')}
-      data-resize-mode={extension === 'pdf' ? 'deferred' : undefined}>
-      <DocumentSelection key={`${path}:${mode}:${revision}`}
-        reading={{ path, ...((markdown || html) ? { mode } : {}) }} onQuote={onQuote}>
-        {extension === 'pdf' ? (
-          <PdfViewer url={url} name={name} onPageChange={onPageChange} pageRequest={pageRequest?.path === path ? pageRequest : null}
-            onCapture={capturePdf}
-            onReload={onReload} />
-        ) : html && mode === 'preview' ? (
-          <HtmlPreview url={`${previewUrl}?revision=${revision}`} workspaceId={workspaceId} onOpenDocument={onOpenDocument} />
-        ) : markdown && mode === 'preview' ? (
-          <TextPreview url={url} workspaceId={workspaceId} path={path} onOpenDocument={onOpenDocument} />
-        ) : html || markdown || textExtensions.has(extension) || textPath === path ? (
-          <TextPreview url={url} />
-        ) : imageExtensions.has(extension) ? (
-          <ImagePreview url={`${url}&revision=${revision}`} path={path} onCapture={onCapture} />
-        ) : (
-          <div className="reader-empty">
-            <File size={36} aria-hidden="true" />
-            <h2>{name}</h2>
-            <p>{t('files.unsupported')}</p>
-            <button type="button" className="button secondary" onClick={() => setTextPath(path)}>
-              <FileText size={17} aria-hidden="true" />
-              {t('files.asText')}
-            </button>
-            <a href={`${url}&download=1`} className="button secondary">
-              <Download size={17} aria-hidden="true" />
-              {t('files.download')}
-            </a>
-          </div>
-        )}
-      </DocumentSelection>
-    </section>
+    <DocumentSelection key={`${path}:${mode}:${revision}`}
+      reading={{ path, ...((markdown || html) ? { mode } : {}) }} onQuote={onQuote}>
+      {extension === 'pdf' ? (
+        <PdfViewer url={url} name={name} onPageChange={onPageChange} pageRequest={pageRequest?.path === path ? pageRequest : null}
+          onCapture={capturePdf} initialPage={initialPage} onReload={onReload} onOpenBeside={onOpenBeside} onCloseSplit={onCloseSplit} />
+      ) : html && mode === 'preview' ? (
+        <HtmlPreview url={`${previewUrl}?revision=${revision}`} workspaceId={workspaceId} onOpenDocument={onOpenDocument} onFocus={onFocus} />
+      ) : markdown && mode === 'preview' ? (
+        <TextPreview url={url} workspaceId={workspaceId} path={path} onOpenDocument={onOpenDocument} />
+      ) : html || markdown || textExtensions.has(extension) || textPath === path ? (
+        <TextPreview url={url} />
+      ) : imageExtensions.has(extension) ? (
+        <ImagePreview url={`${url}&revision=${revision}`} path={path} onCapture={onCapture} />
+      ) : (
+        <div className="reader-empty">
+          <File size={36} aria-hidden="true" />
+          <h2>{name}</h2>
+          <p>{t('files.unsupported')}</p>
+          <button type="button" className="button secondary" onClick={() => setTextPath(path)}>
+            <FileText size={17} aria-hidden="true" />
+            {t('files.asText')}
+          </button>
+          <a href={`${url}&download=1`} className="button secondary">
+            <Download size={17} aria-hidden="true" />
+            {t('files.download')}
+          </a>
+        </div>
+      )}
+    </DocumentSelection>
   );
 });
 
-export function FilePreviewHeader({ workspaceId, path, mode, onModeChange, onReload, toolbarRef }: {
+type HeadingProps = {
   workspaceId: string;
   path: string | null;
   mode: ViewMode;
   onModeChange: (mode: ViewMode) => void;
   onReload: () => void;
   toolbarRef: (element: HTMLDivElement | null) => void;
-}) {
-  const t = useTranslations();
+  onOpenBeside?: () => void;
+  onCloseSplit?: () => void;
+};
+
+export function FilePreviewHeader(props: HeadingProps) {
+  const { path } = props;
   const name = path?.split('/').pop();
   return <div className="reader-heading" hidden={!path}>
     <FileTypeIcon name={name ?? ''} className="reader-file-icon" size={15} />
     <span className="reader-title" title={path ?? undefined}>{name}</span>
+    <FilePreviewControls {...props} />
+  </div>;
+}
+
+export function FilePreviewControls({ workspaceId, path, mode, onModeChange, onReload, toolbarRef, onOpenBeside, onCloseSplit }: HeadingProps) {
+  const t = useTranslations();
+  return <>
     {/\.(md|markdown|html?)$/i.test(path ?? '') && <div className="preview-modes" role="group" aria-label={t('files.viewMode')}>
       <button type="button" aria-pressed={mode === 'preview'} onClick={() => onModeChange('preview')}>{t('files.preview')}</button>
       <button type="button" aria-pressed={mode === 'source'} onClick={() => onModeChange('source')}>{t('files.source')}</button>
@@ -159,9 +169,10 @@ export function FilePreviewHeader({ workspaceId, path, mode, onModeChange, onRel
       <Menu.Portal>
         <Menu.Content className="menu-surface" align="end" sideOffset={6}>
           <Menu.Label className="menu-label file-menu-name">{path}</Menu.Label>
-          <FileMenuItems url={`/api/workspaces/${workspaceId}/file?path=${encodeURIComponent(path)}`} onReload={onReload} />
+          <FileMenuItems url={`/api/workspaces/${workspaceId}/file?path=${encodeURIComponent(path)}`} onReload={onReload}
+            onOpenBeside={onOpenBeside} onCloseSplit={onCloseSplit} />
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>}
-  </div>;
+  </>;
 }

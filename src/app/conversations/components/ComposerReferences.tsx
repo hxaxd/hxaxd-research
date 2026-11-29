@@ -1,13 +1,14 @@
 import * as Popover from '@radix-ui/react-popover';
-import { BookOpen, Paperclip, X } from 'lucide-react';
+import { BookOpen, Columns2, Paperclip, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { ImageClip, ReadingContext } from '@/app/files/schema';
 import type { ConversationQuote } from '../schema';
 import { ImageAttachment } from './ImageAttachment';
 
-export function ComposerReferences({ reading, onOpenReading, onClearReading, quotes, onQuotesChange, clips, onClipsChange }: {
+export function ComposerReferences({ reading, secondaryReading, onOpenReading, onClearReading, quotes, onQuotesChange, clips, onClipsChange }: {
   reading: ReadingContext | null;
+  secondaryReading: ReadingContext | null;
   onOpenReading: () => void;
   onClearReading: () => void;
   quotes: ConversationQuote[];
@@ -17,7 +18,7 @@ export function ComposerReferences({ reading, onOpenReading, onClearReading, quo
 }) {
   const t = useTranslations();
   const count = quotes.length + clips.length;
-  if (!reading && !count) return null;
+  if (!reading && !secondaryReading && !count) return null;
   return (
     <div className="composer-context">
       {reading && (
@@ -30,6 +31,10 @@ export function ComposerReferences({ reading, onOpenReading, onClearReading, quo
           <button type="button" className="icon-button" onClick={onClearReading} aria-label={t('files.closeCurrent')}><X size={14} /></button>
         </div>
       )}
+      {secondaryReading && <div className="reading-context comparison-context" title={secondaryReading.path} aria-label={t('files.comparison')}>
+        <span className="reading-open"><Columns2 size={14} aria-hidden="true" /><span>{secondaryReading.path.split('/').pop()}</span>
+          {secondaryReading.page && <small>{t('files.pageNumber', { value0: secondaryReading.page })}</small>}</span>
+      </div>}
       {count > 0 && <Popover.Root>
         <Popover.Trigger className="references-trigger" aria-label={t('conversations.pendingReferences', { count })}>
           <Paperclip size={14} aria-hidden="true" /><span key={count} className="reference-count">{count}</span>

@@ -10,15 +10,7 @@
   border: 0;
 }
 
-.file-tree > .file-open {
-  width: 100%;
-  border-radius: var(--radius-item);
-  /* File rows leave room for the arrow used by folders. */
-  padding-inline-start: 24px;
-}
-
 @media (hover: hover) {
-  .file-tree > .file-open:not(.selected):hover,
   .file-tree-row:not(.selected):hover {
     background: var(--hover);
   }
@@ -35,6 +27,22 @@
 
 .file-tree-row > .file-open {
   padding-inline-start: 2px;
+}
+
+.file-leaf > .file-open { padding-inline-start: 24px; }
+
+.file-open-beside {
+  flex: none;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  margin-inline-end: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .file-leaf:not(:hover, :focus-within) .file-open-beside { opacity: 0; }
+}
+@media (pointer: coarse) {
+  .file-open-beside { min-width: 44px; min-height: 44px; }
 }
 
 .folder-toggle {

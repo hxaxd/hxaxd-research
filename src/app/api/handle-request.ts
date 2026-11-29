@@ -7,6 +7,29 @@ import type { z } from 'zod';
 
 import { ApiError, isApiError, type ApiErrorResponse } from '@/shared/http/api-error';
 import { idSchema } from '@/shared/schema';
+import { getAppRuntime } from '@/app/runtime';
+
+function isLocalHost(hostname: string) {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.local')
+    || /^10\.\d+\.\d+\.\d+$/.test(hostname)
+    || /^(?:172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+$/.test(hostname)
+    || /^\[(?:fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}):/.test(hostname);
+}
+
+function acceptsOrigin(request: Request, origin: string) {
+  const source = URL.parse(origin);
+  if (!source || !['http:', 'https:'].includes(source.protocol)) return false;
+  const { allowedOrigins, trustProxy } = getAppRuntime().config.network;
+  if (allowedOrigins.includes(source.origin)) return true;
+  if (!trustProxy && !isLocalHost(source.hostname)) return false;
+  const target = new URL(request.url);
+  const forwardedProto = trustProxy ? request.headers.get('x-forwarded-proto')?.split(',')[0].trim().toLowerCase() : undefined;
+  const forwardedHost = trustProxy ? request.headers.get('x-forwarded-host')?.split(',')[0].trim() : undefined;
+  // Next can rewrite the URL hostname. The Host header keeps the requested address.
+  const host = forwardedHost ?? request.headers.get('host') ?? target.host;
+  const protocol = forwardedProto === undefined ? target.protocol : `${forwardedProto}:`;
+  return source.protocol === protocol && source.host === host;
+}
 
 export async function handleApiRequest(
   request: Request,
@@ -22,22 +45,8 @@ export async function handleApiRequest(
     try {
       if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
         const origin = request.headers.get('origin');
-        if (origin !== null) {
-          const source = URL.parse(origin);
-          const target = new URL(request.url);
-          // Next can rewrite the URL hostname. The Host header keeps the requested address.
-          const host = request.headers.get('host') ?? target.host;
-          if (
-            !source || !['127.0.0.1', 'localhost', '[::1]'].includes(source.hostname) ||
-            source.protocol !== target.protocol ||
-            source.host !== host
-          )
-            throw new ApiError(
-              403,
-              'invalid_origin',
-              t('errors.origin'),
-            );
-        }
+        if (origin !== null && !acceptsOrigin(request, origin))
+          throw new ApiError(403, 'invalid_origin', t('errors.origin'));
       }
       const result = await operation();
       const response =

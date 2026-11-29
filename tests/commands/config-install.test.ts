@@ -43,12 +43,18 @@ test('resource installation updates runtime templates while preserving personal 
   const root = await mkdtemp(path.resolve('.runtime/dev/template-install-'));
   const file = path.join(root, 'config.jsonc');
   const templateDir = path.join(root, 'templates');
-  const personal = '// Personal configuration\n' + JSON.stringify({ templateDir, agent: { maxRetries: 0 } });
+  const dataDir = path.join(root, 'data');
+  const personal = '// Personal configuration\n' + JSON.stringify({ dataDir, templateDir, agent: { maxRetries: 0 } });
   const env = { ...process.env, APP_CONFIG_FILE: file };
   const command = path.resolve('src/app/install.mjs');
   try {
     await writeFile(file, personal);
+    const customSkill = path.join(dataDir, 'skills', 'personal', 'SKILL.md');
+    await mkdir(path.dirname(customSkill), { recursive: true });
+    await writeFile(customSkill, 'Personal skill');
     await execute(process.execPath, [command], { env });
+    const installer = 'app/settings/skills/skill-installer/SKILL.md';
+    expect(await readFile(path.join(templateDir, installer), 'utf8')).toBe(await readFile(path.join('src', installer), 'utf8'));
     const skill = path.join(templateDir, 'app/settings/skills/workbench-guide/SKILL.md');
     const source = path.resolve('src/app/settings/skills/workbench-guide/SKILL.md');
     expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
@@ -60,7 +66,13 @@ test('resource installation updates runtime templates while preserving personal 
     await execute(process.execPath, [command], { env });
     expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
     await expect(readFile(obsolete, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(customSkill, 'utf8')).toBe('Personal skill');
     expect(await readFile(file, 'utf8')).toBe(personal);
+
+    const overlappingData = path.join(templateDir, 'app/settings');
+    await writeFile(file, JSON.stringify({ templateDir, dataDir: overlappingData }));
+    await expect(execute(process.execPath, [command], { env })).rejects.toThrow('Template directory would overwrite user skills');
+    expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -73,14 +85,18 @@ test('native configuration command resolves custom paths, preserves defaults and
   const command = path.resolve('src/app/config.mjs');
   const env = { ...process.env, APP_CONFIG_FILE: file };
   const configuration = { dataDir: path.join(root, 'data'), envDir: path.relative(process.cwd(), path.join(root, 'env')),
-    tempDir: path.join(root, 'temp'), agent: { maxRetries: 0 } };
+    tempDir: path.join(root, 'temp'), agent: { maxRetries: 0 },
+    network: { allowedOrigins: ['HTTPS://Research.Example.com:443/some/path', 'http://192.168.1.20:8642/'], trustProxy: true } };
   try {
     await writeFile(file, '\uFEFF// Application configuration\n' + JSON.stringify(configuration));
     const resolved = JSON.parse((await execute(process.execPath, [command], { env, cwd: root })).stdout);
     expect(resolved).toMatchObject({ dataDir: configuration.dataDir, stagingDir: configuration.tempDir,
       texDir: path.resolve(configuration.envDir, 'tex'), ocrDir: path.resolve(configuration.envDir, 'ocr'),
-      translationDir: path.resolve(configuration.envDir, 'translation'), agent: { retryEnabled: true, maxRetries: 0 } });
-    for (const invalid of [{ files: { audioBytes: -1 } }, { envDr: 'misspelled' }, { ocr: { device: 'cuda:0' } }, { network: { proxy: 'not-a-url' } }, { network: { proxy: 'socks5://localhost:1080' } }]) {
+      translationDir: path.resolve(configuration.envDir, 'translation'), agent: { retryEnabled: true, maxRetries: 0 },
+      userSkillsDir: path.join(configuration.dataDir, 'skills'),
+      network: { allowedOrigins: ['https://research.example.com', 'http://192.168.1.20:8642'], trustProxy: true } });
+    for (const invalid of [{ files: { audioBytes: -1 } }, { envDr: 'misspelled' }, { ocr: { device: 'cuda:0' } }, { network: { proxy: 'not-a-url' } }, { network: { proxy: 'socks5://localhost:1080' } },
+      { network: { allowedOrigins: ['ftp://example.com'] } }, { network: { trustProxy: 'true' } }]) {
       await writeFile(file, JSON.stringify(invalid));
       await expect(execute(process.execPath, [command], { env })).rejects.toThrow();
       expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(invalid);
@@ -95,7 +111,8 @@ test('the annotated default template loads and JSON comments preserve literal co
   const example = path.resolve('config.default.jsonc');
   const env = { ...process.env, APP_CONFIG_FILE: example };
   const loaded = JSON.parse((await execute(process.execPath, [command], { env })).stdout);
-  expect(loaded).toMatchObject({ files: { uploadFiles: 1000 }, ocr: { device: 'gpu:0' } });
+  expect(loaded).toMatchObject({ files: { uploadFiles: 1000 }, ocr: { device: 'gpu:0' },
+    network: { allowedOrigins: [], trustProxy: false } });
   expect(loaded.translation.modelsCommand).toContain('--pi-dir');
   await mkdir(path.resolve('.runtime/dev'), { recursive: true });
   const root = await mkdtemp(path.resolve('.runtime/dev/config-comments-'));

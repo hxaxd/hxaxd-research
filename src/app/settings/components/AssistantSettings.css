@@ -30,3 +30,28 @@
   align-items: center;
   gap: 12px;
 }
+
+.memory-settings {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pane-divider);
+}
+
+.memory-preview {
+  max-height: 220px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--field-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.memory-clear { color: var(--danger); }
+
+@media (pointer: coarse) {
+  .memory-settings .button { min-height: 44px; }
+}

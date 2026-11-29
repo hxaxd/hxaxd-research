@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, symlink, unlink, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
 import type { ConversationSnapshot, SendMessage } from '@/app/conversations/schema';
 import type { TextQuote } from '@/app/files/schema';
+import type { SkillsSettingsData } from '@/app/settings/skills';
 import { startModelServer } from '../support/model-server';
 import { json, startWorkbenchServer } from '../support/workbench-server.mjs';
 import { subscribe } from '../support/server-events';
@@ -34,7 +35,11 @@ beforeAll(async () => {
   server = await startWorkbenchServer();
   model = await startModelServer();
   await writeFile(path.join(server.dataDir, 'pi/models.json'), JSON.stringify({ providers: {
-    ...model.config.providers, search: { ...model.config.providers.test, api: 'openai-responses' },
+    test: { ...model.config.providers.test, models: [
+      ...model.config.providers.test.models,
+      { id: 'gpt-6-luna', name: '推理模型', reasoning: true, input: ['text'], contextWindow: 32000, maxTokens: 4096 },
+    ] },
+    search: { ...model.config.providers.test, api: 'openai-responses' },
   } }));
 }, 35_000);
 beforeEach(async () => {
@@ -44,6 +49,7 @@ beforeEach(async () => {
   const response = await server.api(workspace.resource + '/conversations', json('POST', { id: conversationId, name: '讨论' }));
   expect(response.status).toBe(201);
   model.userPrompts.length = 0;
+  model.subagentRequests.length = 0;
 });
 afterEach(async () => {
   const { run } = await snapshot();
@@ -117,6 +123,96 @@ test('live tool results retain their arguments while the model continues replyin
       args: { path: 'note.txt', oldText: 'alpha', newText: 'beta' },
     }));
   } finally { events.close(); }
+});
+
+const readSubagentTools = ['get_workspace_context', 'read', 'read_pdf_pages', 'web_search'];
+
+async function savedMessages() {
+  const history = await readFile(path.join(workspace.directory, '.pi', 'sessions', `${conversationId}.jsonl`), 'utf8');
+  return history.trimEnd().split('\n').map(line => JSON.parse(line)).filter(entry => entry.type === 'message')
+    .map(({ message }) => message as { role: string; toolName?: string; details?: { tasks?: unknown[] } });
+}
+
+test('a single default-read subagent inherits active resources but not the parent conversation', async () => {
+  await writeFile(path.join(workspace.directory, 'evidence.txt'), 'Verified source text');
+  await writeFile(path.join(workspace.directory, '.pi', 'memory.md'), 'Measure in SI units');
+  const skillDir = path.join(workspace.directory, '.pi', 'skills', 'delegated-notes');
+  await mkdir(skillDir, { recursive: true });
+  await writeFile(path.join(skillDir, 'SKILL.md'), '---\nname: delegated-notes\ndescription: Record findings\n---\n');
+  const events = await conversationEvents();
+  try {
+    await events.read();
+    await message('Parent-only discussion');
+    await waitForRun();
+    expect((await message('[SUBAGENT:SINGLE]', { model: 'test/gpt-6-luna', thinkingLevel: 'high' })).status).toBe(202);
+    const finished = await waitForRun();
+    expect(finished.messages.at(-1)?.text).toContain('Verified source text');
+    const stored = await savedMessages();
+    expect(stored.filter(item => item.role === 'user')).toHaveLength(2);
+    const tools = stored.filter(item => item.role === 'toolResult');
+    expect(tools).toEqual([expect.objectContaining({ toolName: 'subagent', details: { tasks: [expect.objectContaining({
+      mode: 'read', status: 'completed', output: expect.stringContaining('Verified source text'),
+    })] } })]);
+    for (const name of ['subagent', 'ask_user', 'open_document']) expect(finished.messages.at(-1)?.text).toContain(`Tool ${name} not found`);
+    expect(model.subagentRequests.length).toBeGreaterThan(0);
+    for (const request of model.subagentRequests) {
+      expect(request).toMatchObject({ model: 'gpt-6-luna', reasoning: 'high', auth: 'Bearer test-only-key', tools: readSubagentTools, users: ['[CHILD:READ]'] });
+      expect(request.system).toContain('<name>delegated-notes</name>');
+      expect(request.system).toContain('<workspace-memory>\nMeasure in SI units\n</workspace-memory>');
+    }
+    const conversations = await server.api(workspace.resource + '/conversations');
+    expect(await conversations.json()).toEqual([expect.objectContaining({ id: conversationId })]);
+  } finally { events.close(); }
+});
+
+test('parallel read and work subagents stream their tool progress and isolate failures', async () => {
+  await writeFile(path.join(workspace.directory, 'evidence.txt'), 'Parallel reading evidence');
+  const events = await conversationEvents();
+  try {
+    let current: ConversationSnapshot = (await events.read()).snapshot;
+    expect((await message('[SUBAGENT:PARALLEL]')).status).toBe(202);
+    let progress = '';
+    while (!progress.includes('Read (read) — 已完成') || !progress.includes('Write (work) — 已完成')) {
+      const { keep, snapshot } = await events.read();
+      current = { ...snapshot, messages: [...current.messages.slice(0, keep), ...snapshot.messages] };
+      expect(current.run?.status === 'accepted' || current.run?.status === 'running').toBe(true);
+      progress = current.messages.find(item => item.toolName === 'subagent' && item.pending)?.text ?? '';
+    }
+    model.releaseLongSubagent();
+    const finished = await waitForRun();
+    expect(await readFile(path.join(workspace.directory, 'result.txt'), 'utf8')).toBe('Verified by child');
+    const toolset = [...readSubagentTools, 'write', 'edit', process.platform === 'win32' ? 'powershell' : 'bash'].sort();
+    expect(model.subagentRequests.filter(request => request.task === '[CHILD:WORK]')).toContainEqual(expect.objectContaining({ tools: toolset }));
+    const tool = (await savedMessages()).find(item => item.toolName === 'subagent');
+    expect(tool?.details?.tasks).toEqual([
+      expect.objectContaining({ label: 'Read', status: 'completed', output: expect.stringContaining('Parallel reading evidence') }),
+      expect.objectContaining({ label: 'Write', status: 'completed', output: expect.stringContaining('result.txt') }),
+      expect.objectContaining({ label: 'Failure', status: 'failed', error: expect.stringContaining('Test authentication failure') }),
+      expect.objectContaining({ label: 'Long reply', status: 'completed', output: 'x'.repeat(23_998) + '…' }),
+    ]);
+    const reply = finished.messages.at(-1)?.text;
+    for (const text of ['Read (read) — 已完成', 'Write (work) — 已完成', 'Failure (read) — 失败', 'Test authentication failure'])
+      expect(reply).toContain(text);
+  } finally {
+    model.releaseLongSubagent();
+    events.close();
+  }
+});
+
+test('stopping a parent aborts all four running subagents and does not start queued tasks', async () => {
+  const run = await (await message('[SUBAGENT:STOP]')).json();
+  await expect.poll(() => model.holdingSubagents.size).toBe(4);
+  expect(await (await api('/stop', { ...json('POST', { id: run.id }), signal: AbortSignal.timeout(5_000) })).json())
+    .toMatchObject({ id: run.id, status: 'cancelled' });
+  await expect.poll(() => model.holdingSubagents.size).toBe(0);
+  expect(model.subagentRequests.map(request => request.task).sort()).toEqual(
+    Array.from({ length: 4 }, (_, i) => `[CHILD:HOLD ${i + 1}]`),
+  );
+  const tool = (await savedMessages()).find(item => item.toolName === 'subagent');
+  expect(tool?.details?.tasks).toEqual(Array.from({ length: 6 }, (_, i) => expect.objectContaining({ label: `Hold ${i + 1}`, status: 'aborted' })));
+  expect((await message('继续讨论')).status).toBe(202);
+  expect((await waitForRun()).messages.at(-1)?.text).toBe('测试回答');
+  expect(server.output).not.toMatch(/unhandledRejection|uncaughtException/i);
 });
 
 test('disconnecting the event stream keeps generation alive; competing sends fail and stop actually cancels', async () => {
@@ -267,6 +363,142 @@ test('a skill command sends the installed skill and keeps the command readable i
   expect((await snapshot()).messages.find(item => item.role === 'user')?.text).toBe(command);
 });
 
+test('custom skills are scoped, update an open session on the next turn, and can only be deleted from their own direct directory', { timeout: 35_000 }, async () => {
+  const name = 'lab-measurement';
+  const url = '/settings/skills';
+  const scoped = `${url}?workspaceId=${workspace.id}`;
+  const userRoot = path.join(server.dataDir, 'skills');
+  const workspaceRoot = path.join(workspace.directory, '.pi', 'skills');
+  const userFile = path.join(userRoot, name, 'SKILL.md');
+  const localFile = path.join(workspaceRoot, name, 'SKILL.md');
+  const userId = `user:${name}`;
+  const localId = `workspace:${workspace.id}:${name}`;
+  const toggle = async (id: string, enabled: boolean) => {
+    const response = await server.api(url, json('PATCH', { id, enabled, workspaceId: workspace.id }));
+    expect(response.status).toBe(200);
+    const data: SkillsSettingsData = await response.json();
+    expect(data.skills).toContainEqual(expect.objectContaining({ id, enabled }));
+  };
+  const deleteEntry = (id: string) => server.api(`${scoped}&id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+  async function skill(file: string, instructions: string, skillName = name) {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, `---\nname: ${skillName}\ndescription: Measurement units\n---\n${instructions}\n`);
+  }
+  const events = await conversationEvents();
+  try {
+    await events.read();
+    await skill(userFile, 'Global instructions');
+    expect((await server.api(`${url}?workspaceId=../invalid`)).status).toBe(400);
+    expect((await server.api(`${url}?workspaceId=${randomUUID()}`)).status).toBe(404);
+    const global: SkillsSettingsData = await (await server.api(url)).json();
+    expect(global.userSkillsDir).toBe(userRoot);
+    expect(global.skills).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'builtin:skill-installer', scope: 'builtin', enabled: true, removable: false }),
+      expect.objectContaining({ id: userId, scope: 'user', path: userFile, removable: true }),
+    ]));
+
+    const command = `/skill:${name} Choose a unit`;
+    async function turn(instructions?: string) {
+      const response = await message(command);
+      expect(response.status).toBe(202);
+      const { id } = await response.json();
+      await expect.poll(async () => (await snapshot()).run).toMatchObject({ id, status: 'completed' });
+      if (instructions) expect(model.userPrompts.at(-1)).toContain(instructions);
+      else expect(model.userPrompts.at(-1)).toBe(command);
+      expect(model.systemPrompts.at(-1)?.includes(`<name>${name}</name>`)).toBe(Boolean(instructions));
+    }
+    await turn('Global instructions');
+    await skill(localFile, 'Workspace instructions');
+    const local: SkillsSettingsData = await (await server.api(scoped)).json();
+    expect(local.skills).toContainEqual(expect.objectContaining({ id: localId, scope: 'workspace', path: localFile, enabled: true }));
+    expect((await (await server.api(url)).json()).skills).not.toContainEqual(expect.objectContaining({ id: localId }));
+    await turn('Workspace instructions');
+    await skill(localFile, 'Updated workspace instructions');
+    const now = new Date();
+    await utimes(localFile, now, new Date(now.getTime() + 1_000));
+    await turn('Updated workspace instructions');
+    await toggle(localId, false);
+    await turn('Global instructions');
+    await toggle(userId, false);
+    await turn();
+
+    expect((await deleteEntry('builtin:skill-installer')).status).toBe(403);
+    expect((await deleteEntry('workspace:../../outside')).status).toBe(400);
+    const outside = path.join(workspace.directory, 'outside', 'SKILL.md');
+    await skill(outside, 'Do not remove', 'outside');
+    await symlink(path.dirname(outside), path.join(workspaceRoot, 'outside'), 'junction');
+    expect((await deleteEntry(`workspace:${workspace.id}:outside`)).status).toBe(404);
+    expect(await readFile(outside, 'utf8')).toContain('Do not remove');
+    const removed = await deleteEntry(localId);
+    expect(removed.status).toBe(200);
+    expect((await removed.json()).skills).not.toContainEqual(expect.objectContaining({ id: localId }));
+    await expect(readFile(localFile)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await deleteEntry(userId)).status).toBe(200);
+    await expect(readFile(userFile)).rejects.toMatchObject({ code: 'ENOENT' });
+    await skill(userFile, 'Reinstalled instructions');
+    await turn('Reinstalled instructions');
+  } finally {
+    events.close();
+    await rm(path.dirname(userFile), { recursive: true, force: true });
+  }
+});
+
+test('workspace memory stays out of materials, updates an open session and clears idempotently', async () => {
+  const memoryUrl = `${workspace.resource}/memory`;
+  const pi = path.join(workspace.directory, '.pi');
+  const memoryFile = path.join(pi, 'memory.md');
+  const empty = { memory: '', updatedAt: null };
+  const getMemory = async () => {
+    const response = await server.api(memoryUrl);
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const events = await conversationEvents();
+  try {
+    await events.read();
+    expect(await getMemory()).toEqual(empty);
+    expect((await server.api('/workspaces/invalid/memory')).status).toBe(400);
+    expect((await server.api(`/workspaces/${randomUUID()}/memory`, { method: 'DELETE' })).status).toBe(404);
+    await writeFile(path.join(workspace.directory, 'public.md'), 'Visible material');
+    const skillDir = path.join(pi, 'skills', 'notes');
+    await mkdir(skillDir, { recursive: true });
+    await writeFile(path.join(skillDir, 'SKILL.md'), '---\nname: notes\ndescription: Record notes\n---\n');
+    const firstLine = '研究目标：核实化合物的测量单位。';
+    await writeFile(memoryFile, firstLine);
+    expect(await getMemory()).toEqual({ memory: firstLine, updatedAt: expect.any(String) });
+    const files = await server.api(`${workspace.resource}/files`);
+    expect(files.status).toBe(200);
+    expect((await files.json()).map((entry: { path: string }) => entry.path)).toEqual(['public.md']);
+    expect(await (await server.api(`${workspace.resource}/files?q=memory`)).json()).toEqual([]);
+    expect(await (await server.api(`${workspace.resource}/files?q=SKILL`)).json()).toEqual([]);
+
+    async function turn(text: string) {
+      const response = await message(text);
+      expect(response.status).toBe(202);
+      const { id } = await response.json();
+      await expect.poll(async () => (await snapshot()).run).toMatchObject({ id, status: 'completed' });
+      return model.systemPrompts.at(-1);
+    }
+    expect(await turn('What is the goal?')).toContain(`<workspace-memory>\n${firstLine}\n</workspace-memory>`);
+    const prefix = '第二版' + '字'.repeat(11_996);
+    const longMemory = prefix + '🧪 Uninjected tail';
+    await writeFile(memoryFile, longMemory);
+    const prompt = await turn('What changed?');
+    expect(prompt).toContain(`${prefix}\n[记忆已截断`);
+    expect(prompt).not.toMatch(/核实化合物|�|Uninjected tail/);
+    expect((await getMemory()).memory).toBe(longMemory);
+
+    for (let count = 0; count < 2; count++) {
+      const cleared = await server.api(memoryUrl, { method: 'DELETE' });
+      expect(cleared.status).toBe(200);
+      expect(await cleared.json()).toEqual(empty);
+    }
+    expect(await getMemory()).toEqual(empty);
+    await expect(readFile(memoryFile)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await turn('What is remembered now?')).not.toContain('<workspace-memory>');
+  } finally { events.close(); }
+});
+
 test('the global assistant prompt is saved, takes effect in an open conversation, and can be cleared', async () => {
   const url = '/settings/assistant-prompt';
   const workspacePi = path.join(workspace.directory, '.pi');
@@ -316,6 +548,28 @@ test('current reading and quotes reach the model without altering user text, liv
   expect((await snapshot()).messages).toEqual(live.messages);
 });
 
+test('comparison readings reach the model and a missing comparison does not block the primary reading', async () => {
+  await writeFile(path.join(workspace.directory, 'paper.pdf'), '%PDF-1.7');
+  const reading = { path: 'paper.pdf', page: 3 };
+  const secondaryReading = { path: 'paper.pdf', page: 9 };
+  expect((await message('Compare the two pages', { reading, secondaryReading })).status).toBe(202);
+  await waitForRun();
+  expect(model.userTurns.at(-1)).toContain(JSON.stringify(reading));
+  expect(model.userTurns.at(-1)).toContain('对照阅读文档：\n' + JSON.stringify(secondaryReading));
+
+  const missing = { path: 'externally-deleted.md', mode: 'preview' } as const;
+  await writeFile(path.join(workspace.directory, missing.path), '# Comparison');
+  await unlink(path.join(workspace.directory, missing.path));
+  const response = await message('Explain the primary page alone', { reading, secondaryReading: missing });
+  expect(response.status).toBe(202);
+  const { id } = await response.json();
+  await expect.poll(async () => (await snapshot()).run).toMatchObject({ id, status: 'completed' });
+  const turn = model.userTurns.at(-1);
+  expect(turn).toContain(JSON.stringify(reading));
+  expect(turn).not.toContain(missing.path);
+  expect(turn).not.toContain('对照阅读文档');
+});
+
 test('assistant excerpts reach the model and retain their source after a restart', async () => {
   await message('先解释一下');
   const first = await waitForRun();
@@ -340,6 +594,9 @@ test('opening a document from a conversation tells the workspace reader which fi
     expect((await message('[OPEN]')).status).toBe(202);
     await waitForRun();
     expect(await events.read()).toMatchObject({ conversationId, path: 'paper.pdf', page: 3 });
+    expect((await message('[OPEN-BESIDE]')).status).toBe(202);
+    expect(await events.read()).toMatchObject({ conversationId, path: 'paper.pdf', page: 3, pane: 'beside' });
+    await waitForRun();
   } finally { events.close(); }
 });
 

@@ -4,7 +4,7 @@ import { text as t } from '@/app/i18n/server.mjs';
 import { stat } from 'node:fs/promises';
 import type { SessionManager } from '@earendil-works/pi-coding-agent';
 
-import type { ImageClip, ReadingContext } from '@/app/files/schema';
+import { sameReading, type ImageClip, type ReadingContext } from '@/app/files/schema';
 import { resolveWorkspacePath } from '@/app/files/server/paths';
 import { ApiError, isApiError } from '@/shared/http/api-error';
 import type { ConversationQuote } from '../schema';
@@ -27,14 +27,22 @@ export async function buildReadingContext(
   workspaceId: string,
   session: SessionManager,
   reading: ReadingContext | null,
+  secondaryReading: ReadingContext | null,
   clips: ImageClip[] = [],
   quotes: ConversationQuote[] = [],
 ) {
-  if (!reading && !clips.length && !quotes.length) return null;
   const context: string[] = [];
   if (reading) {
     await requireMaterial(root, workspaceId, reading.path, 'reading');
     context.push('用户当前打开的文件和页码如下。“这篇论文”“这里”等表述优先指向当前文件。请按问题需要读取文件内容。', JSON.stringify(reading));
+  }
+  if (secondaryReading && !sameReading(reading, secondaryReading)) {
+    try {
+      const target = await resolveWorkspacePath(root, workspaceId, secondaryReading.path);
+      if ((await stat(target)).isFile()) context.push('对照阅读文档：', JSON.stringify(secondaryReading));
+    } catch (error) {
+      if (!(isApiError(error) && error.code === 'file_missing') && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
   if (clips.length) {
     context.push('所附图片依次为用户引用的图片或 PDF 原色截图，来源如下。请结合图片内容回答，不要只根据文件名推测。', ...clips.map(({ path, page }) => JSON.stringify({ path, page, kind: page ? 'pdf-region' : 'image-region' })));
@@ -53,5 +61,5 @@ export async function buildReadingContext(
       context.push(JSON.stringify({ kind: 'text-quote', ...quote }));
     }
   }
-  return `<research-workbench-materials>\n${context.join('\n')}\n</research-workbench-materials>`;
+  return context.length ? `<research-workbench-materials>\n${context.join('\n')}\n</research-workbench-materials>` : null;
 }

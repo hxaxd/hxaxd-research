@@ -11,10 +11,11 @@ import type { ReadingContext } from '../schema';
 import { resolveWorkspaceLink } from '../workspace-link';
 import { ReaderToolbar } from './ReaderToolbar';
 
-export function HtmlPreview({ url, workspaceId, onOpenDocument }: {
+export function HtmlPreview({ url, workspaceId, onOpenDocument, onFocus }: {
   url: string;
   workspaceId: string;
   onOpenDocument: (target: ReadingContext) => void;
+  onFocus: () => void;
 }) {
   const t = useTranslations();
   const { resolvedMode } = useAppearance();
@@ -49,8 +50,10 @@ export function HtmlPreview({ url, workspaceId, onOpenDocument }: {
     }
     function loaded() {
       doc?.removeEventListener('click', clicked);
+      doc?.removeEventListener('pointerdown', onFocus);
       doc = element.contentDocument;
       doc?.addEventListener('click', clicked);
+      doc?.addEventListener('pointerdown', onFocus);
       setPaperTheme(doc);
       const paper = interactive === null ? doc?.querySelector<HTMLElement>('[data-workbench-paper] article') : null;
       if (paper && !paper.dataset.mathRendered) {
@@ -71,8 +74,9 @@ export function HtmlPreview({ url, workspaceId, onOpenDocument }: {
     return () => {
       element.removeEventListener('load', loaded);
       doc?.removeEventListener('click', clicked);
+      doc?.removeEventListener('pointerdown', onFocus);
     };
-  }, [url, workspaceId, onOpenDocument, interactive]);
+  }, [url, workspaceId, onOpenDocument, interactive, onFocus]);
 
   async function runScripts() {
     const controller = new AbortController();
@@ -126,7 +130,7 @@ export function HtmlPreview({ url, workspaceId, onOpenDocument }: {
       </Dialog.Root>
     </ReaderToolbar>
     {error && <p role="alert" className="error-message">{t('files.htmlRunFailed')}</p>}
-    <iframe ref={frame} key={interactive === null ? 'preview' : 'interactive'} className="html-preview" title={t('files.htmlPreview')}
+    <iframe ref={frame} key={interactive === null ? 'preview' : 'interactive'} className="html-preview" onFocus={onFocus} title={t('files.htmlPreview')}
       src={interactive === null ? url : undefined} srcDoc={interactive ?? undefined}
       sandbox={interactive === null ? 'allow-same-origin' : 'allow-same-origin allow-scripts allow-forms allow-downloads allow-popups'}
       allowFullScreen referrerPolicy="no-referrer" />

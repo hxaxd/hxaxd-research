@@ -13,6 +13,7 @@ export async function startWorkbenchServer(settings = {}) {
   const configFile = path.join(project, 'config.jsonc');
   const env = { ...process.env, APP_CONFIG_FILE: configFile, NODE_ENV: 'development', NEXT_TELEMETRY_DISABLED: '1' };
   let child, closed, origin;
+  let output = '';
 
   async function stop() {
     if (!child) return;
@@ -25,7 +26,7 @@ export async function startWorkbenchServer(settings = {}) {
       cwd: project, silent: true, execArgv: [], env,
     });
     closed = once(child, 'close');
-    let output = '';
+    output = '';
     for (const stream of [child.stdout, child.stderr]) {
       stream.on('data', chunk => { output = (output + chunk).slice(-8000); });
     }
@@ -53,13 +54,13 @@ export async function startWorkbenchServer(settings = {}) {
     return { id, name, directory: path.join(dataDir, 'workspaces', id), resource: '/workspaces/' + id };
   }
   try {
-    const files = ['src', 'config.default.jsonc', 'package.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json'];
+    const files = ['src', 'public/icons', 'config.default.jsonc', 'package.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json'];
     await Promise.all(files.map(name => cp(path.resolve(name), path.join(project, name), { recursive: true })));
     await writeFile(configFile, JSON.stringify({ ...settings, dataDir }));
     await promisify(execFile)(process.execPath, ['src/app/install.mjs'], { cwd: project, env });
     await start();
     return {
-      api, createWorkspace, dataDir, templateDir, get origin() { return origin; },
+      api, createWorkspace, dataDir, templateDir, get origin() { return origin; }, get output() { return output; },
       async restart() { await stop(); await start(); },
       close,
     };

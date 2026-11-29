@@ -85,8 +85,11 @@ export function mapPiEvent(
         ? { ...message, pending: false, text: textOf(event.result.content), isError: event.isError, question: questionOf(event.result.details) }
         : message,
     );
-  if (event.type === 'tool_execution_update')
+  if (event.type === 'tool_execution_update') {
+    const partialText = event.partialResult?.content ? textOf(event.partialResult.content) : '';
     return messages.map(message => message.id === `tool:${event.toolCallId}`
-      ? { ...message, question: questionOf(event.partialResult.details) } : message);
+      ? { ...message, ...(partialText ? { text: partialText } : {}), question: questionOf(event.partialResult?.details) }
+      : message);
+  }
   return messages;
 }

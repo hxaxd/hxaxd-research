@@ -47,7 +47,7 @@ export function ConversationComposer({
   run,
   queue,
   drafts, conversationId, onClearReading, onOpenReading,
-  reading,
+  reading, secondaryReading,
   connected,
   delivering,
   onSend,
@@ -65,6 +65,7 @@ export function ConversationComposer({
   onClearReading: () => void;
   onOpenReading: () => void;
   reading: ReadingContext | null;
+  secondaryReading: ReadingContext | null;
   connected: boolean;
   delivering: boolean;
   onSend: (input: SendMessage) => void;
@@ -158,6 +159,7 @@ export function ConversationComposer({
       model,
       thinkingLevel,
       reading,
+      secondaryReading,
       clips,
       quotes,
       queueIfBusy: true,
@@ -208,7 +210,7 @@ export function ConversationComposer({
       </section>}
       {!!clips.length && model && !supportsImages && <p className="model-notice" role="status">{t('models.noImages')}</p>}
       <div className="composer">
-        <ComposerReferences reading={reading} onOpenReading={onOpenReading} onClearReading={onClearReading}
+        <ComposerReferences reading={reading} secondaryReading={secondaryReading} onOpenReading={onOpenReading} onClearReading={onClearReading}
           quotes={quotes} onQuotesChange={onQuotesChange} clips={clips} onClipsChange={onClipsChange} />
         {skills.length > 0 && <div className="composer-skills" id={skillListId} role="listbox" aria-label={t('conversations.skills')}>
           {skills.map((skill, index) => (

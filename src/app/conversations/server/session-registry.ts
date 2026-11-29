@@ -8,6 +8,7 @@ import type { ModelProviders } from '@/app/models/server/providers';
 import type { AppConfig } from '@/app/config.mjs';
 import type { ReaderController } from '@/app/files/server/reader';
 import { readAssistantPrompt } from '@/app/settings/server/assistant-prompt';
+import { readWorkspaceMemory } from '@/app/workspaces/server/memory';
 import { ApiError, isApiError } from '@/shared/http/api-error';
 
 import type { Conversation, ConversationRun, ConversationSnapshot, QueuedMessage, SendMessage, UserQuestion } from '../schema';
@@ -17,6 +18,7 @@ import { readConversationHistory, savedSubmissionDigest, submissionEntryType } f
 import { mapPiEvent } from './pi-events';
 import { buildReadingContext } from './reading-context';
 import { createPiSession } from './session';
+import { activeSkills } from './skills';
 
 type PendingSubmission = {
   input: SendMessage;
@@ -32,7 +34,7 @@ type LiveConversation = {
   snapshot: ConversationSnapshot;
   listeners: Set<(snapshot: ConversationSnapshot) => void>;
   queue: PendingSubmission[];
-  session?: { agent: AgentSession; additionalPrompt: string };
+  session?: { agent: AgentSession; signature: string };
   execution?: Promise<void>;
   controller?: AbortController;
   requestDigest?: string;
@@ -124,14 +126,19 @@ export class PiSessionRegistry {
     if (input.clips?.length && !selection.model.input.includes('image'))
       throw new ApiError(400, 'image_not_supported', t('models.noImages'));
     const additionalPrompt = readAssistantPrompt(this.config.dataDir);
-    if (record.session?.additionalPrompt !== additionalPrompt) {
+    const { memory } = readWorkspaceMemory(this.config.workspaceDir, conversation.workspaceId);
+    const skills = activeSkills(this.config, conversation.workspaceId);
+    const fingerprint = skills.map(({ entry, mtimeMs }) => [entry.id, entry.path, mtimeMs]).sort();
+    const sessionSignature = createHash('sha256').update(JSON.stringify([additionalPrompt, memory, fingerprint])).digest('hex');
+    if (record.session?.signature !== sessionSignature) {
       const agent = await createPiSession(
-        this.config, selection, conversation.workspaceId, conversation.id, this.reader, additionalPrompt,
+        this.config, selection, conversation.workspaceId, conversation.id, this.reader,
+        { additionalPrompt, memory, skills: skills.map(({ skill }) => skill) },
         (question, signal) => this.ask(record, question, signal),
         record.session?.agent.sessionManager,
       );
       record.session?.agent.dispose();
-      record.session = { agent, additionalPrompt };
+      record.session = { agent, signature: sessionSignature };
     }
     const session = record.session.agent;
     await session.setModel(selection.model);
@@ -157,7 +164,7 @@ export class PiSessionRegistry {
     if (!queueIfBusy) this.requireIdle(key);
     let context: string | null;
     try {
-      context = await buildReadingContext(root, workspaceId, manager, input.reading, input.clips, input.quotes);
+      context = await buildReadingContext(root, workspaceId, manager, input.reading, input.secondaryReading ?? null, input.clips, input.quotes);
     } catch (error) {
       const existing = this.existingSubmission(key, input.id, requestDigest);
       if (existing) return existing;

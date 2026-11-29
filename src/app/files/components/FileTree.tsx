@@ -4,7 +4,7 @@ import './FileTree.css';
 
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { clsx } from 'clsx';
-import { BookMarked, BookOpen, ChevronRight, Ellipsis, FileText, Folder, FolderOpen } from 'lucide-react';
+import { BookMarked, BookOpen, ChevronRight, Columns2, Ellipsis, FileText, Folder, FolderOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
@@ -20,6 +20,8 @@ type TreeProps = {
   revisions: FileListRevisions;
   activePath: string | null;
   onOpenFile: (path: string) => void;
+  onOpenBeside: (path: string) => void;
+  compact: boolean;
   onChanged: (paths?: string[]) => void;
 };
 
@@ -47,20 +49,24 @@ export function FileTree({ directory, ...props }: TreeProps & { directory: strin
     {!error && files?.length === 0 && <p className="empty-small">{t('files.empty')}</p>}
     {files?.map(file => file.kind === 'directory'
       ? <FileTreeFolder key={file.path} file={file} {...props} />
-      : <FileRow key={file.path} file={file} activePath={props.activePath} onOpenFile={props.onOpenFile} />)}
+      : <FileRow key={file.path} file={file} activePath={props.activePath} onOpenFile={props.onOpenFile} onOpenBeside={props.compact ? undefined : props.onOpenBeside} />)}
   </div>;
 }
 
-export function FileRow({ file, activePath, onOpenFile, showPath }: {
-  file: FileEntry; activePath: string | null; onOpenFile: (path: string) => void; showPath?: boolean;
+export function FileRow({ file, activePath, onOpenFile, onOpenBeside, showPath }: {
+  file: FileEntry; activePath: string | null; onOpenFile: (path: string) => void; onOpenBeside?: (path: string) => void; showPath?: boolean;
 }) {
+  const t = useTranslations();
   const active = activePath === file.path;
-  return <button type="button" className={clsx('file-open', active && 'selected')} title={file.path}
+  return <div className={clsx('file-tree-row file-leaf', active && 'selected')}><button type="button" className="file-open" title={file.path}
     aria-current={active ? 'true' : undefined} onClick={() => onOpenFile(file.path)}>
     <FileTypeIcon name={file.name} size={15} />
     <span>{file.name}</span>
     {showPath && file.path.includes('/') && <small className="file-location">{file.path.slice(0, file.path.lastIndexOf('/'))}</small>}
-  </button>;
+  </button>
+    {onOpenBeside && <button type="button" className="icon-button file-open-beside" aria-label={t('files.openBeside')}
+      title={t('files.openBeside')} onClick={() => onOpenBeside(file.path)}><Columns2 size={15} aria-hidden="true" /></button>}
+  </div>;
 }
 
 export function FileTreeFolder({ file, showPath, ...props }: TreeProps & { file: FileEntry; showPath?: boolean }) {
@@ -104,6 +110,8 @@ export function FileTreeFolder({ file, showPath, ...props }: TreeProps & { file:
           <Menu.Content className="menu-surface" align="end" sideOffset={4} collisionPadding={8}>
             {main && <Menu.Item className="menu-item" onSelect={() => props.onOpenFile(main)}>
               <FileText size={15} aria-hidden="true" />{t('files.openMain')}</Menu.Item>}
+            {main && <Menu.Item className="menu-item" onSelect={() => props.onOpenBeside(main)}>
+              <Columns2 size={15} aria-hidden="true" />{t('files.openBeside')}</Menu.Item>}
             <Menu.Item className="menu-item" onSelect={() => setOpen(true)}><FolderOpen size={15} aria-hidden="true" />{t('files.openFolder')}</Menu.Item>
             <Menu.Item className="menu-item" onSelect={() => void mark(paper ? null : 'paper')}>
               <BookMarked size={15} aria-hidden="true" />{t(paper ? 'files.unmarkPaper' : 'files.markPaper')}

@@ -5,10 +5,10 @@ import { useTranslations } from 'use-intl';
 import { SettingsButton, ThemeToggle } from '@/app/settings/components/SettingsDialog';
 import './desktop.css';
 
-export const DesktopHeader = memo(function DesktopHeader({ style, workspace, reader, conversation, materialsOpen, conversationOpen, toggleMaterials, toggleConversation }: {
+export const DesktopHeader = memo(function DesktopHeader({ style, workspace, path, conversation, materialsOpen, conversationOpen, toggleMaterials, toggleConversation }: {
   style: CSSProperties;
   workspace: ReactNode;
-  reader: ReactNode;
+  path: string | null;
   conversation: ReactNode;
   materialsOpen: boolean;
   conversationOpen: boolean;
@@ -27,7 +27,7 @@ export const DesktopHeader = memo(function DesktopHeader({ style, workspace, rea
           {materialsOpen ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
         </button>
       </div>
-      <div className="header-center">{reader}</div>
+      <div className="header-center">{path && <span className="reader-title" title={path}>{path}</span>}</div>
       <div className="header-actions">
         {conversationOpen && conversation}
         <button type="button" className="icon-button" aria-label={conversationLabel} title={conversationLabel}

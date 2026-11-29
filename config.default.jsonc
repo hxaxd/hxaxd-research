@@ -14,7 +14,11 @@
     // null 使用环境中的 HTTP_PROXY 和 HTTPS_PROXY。系统和浏览器代理不传给后台。
     "proxy": null,
     // 支持通配符，和环境中的 NO_PROXY 合并。
-    "noProxy": "localhost,127.0.0.1,::1"
+    "noProxy": "localhost,127.0.0.1,::1",
+    // 允许写请求的额外 HTTP/HTTPS 来源，按协议、主机和端口匹配。
+    "allowedOrigins": [],
+    // 仅当反向代理覆盖转发头、且客户端无法绕过代理时启用。
+    "trustProxy": false
   },
 
   // 限制值为正整数。名称以 Bytes 结尾的字段按字节计。

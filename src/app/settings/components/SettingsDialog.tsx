@@ -6,7 +6,7 @@ import './SettingsDialog.css';
 import { useTranslations } from 'use-intl';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { Bot, Cpu, Moon, Palette, Settings, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { BookOpen, Bot, Cpu, Moon, Palette, Settings, SlidersHorizontal, Sun, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useWorkbenchViewport } from '@/app/workspaces/WorkbenchViewport';
@@ -15,6 +15,7 @@ import { notifyModelsChanged } from '@/app/models/components/model-events';
 import { AppearanceSettings } from './AppearanceSettings';
 import { AssistantSettings } from './AssistantSettings';
 import { GeneralSettings } from './GeneralSettings';
+import { SkillsSettings } from './SkillsSettings';
 import { settingsEvent, type SettingsTab } from './open-settings';
 import { useAppearance, useAppearanceSync } from './use-appearance';
 
@@ -132,6 +133,14 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
               </button>
               <button
                 type="button"
+                className={tab === 'skills' ? 'is-active' : undefined}
+                aria-current={tab === 'skills' ? 'page' : undefined}
+                onClick={() => selectTab('skills')}
+              >
+                <BookOpen size={16} aria-hidden="true" />{t('settings.skills')}
+              </button>
+              <button
+                type="button"
                 className={tab === 'assistant' ? 'is-active' : undefined}
                 aria-current={tab === 'assistant' ? 'page' : undefined}
                 onClick={() => selectTab('assistant')}
@@ -148,6 +157,9 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
               </div>}
               {visited.has('models') && <div className="settings-page" hidden={tab !== 'models'}>
                 <ModelSettings onModelsChanged={modelsChanged} />
+              </div>}
+              {visited.has('skills') && <div className="settings-page" hidden={tab !== 'skills'}>
+                <SkillsSettings />
               </div>}
               {visited.has('assistant') && <div className="settings-page" hidden={tab !== 'assistant'}>
                 <AssistantSettings />

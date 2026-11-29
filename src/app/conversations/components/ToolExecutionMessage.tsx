@@ -56,6 +56,12 @@ function useArgumentSummary(message: ChatMessage) {
       return [path, text(args.page) && t('tools.page', { value0: text(args.page) })].filter(Boolean).join(' · ');
     case 'web_search': return text(args.query);
     case 'ask_user': return text(args.prompt);
+    case 'subagent': {
+      if (!Array.isArray(args.tasks) || !args.tasks.length) return '';
+      const [first] = args.tasks;
+      if (args.tasks.length === 1) return text(first?.label) || text(first?.task);
+      return [t('tools.subagentTasks', { count: args.tasks.length }), ...args.tasks.map(task => text(task?.label)).filter(Boolean)].join(' · ');
+    }
     case 'bash':
     case 'powershell': return text(args.command);
     default: return path;
@@ -67,6 +73,7 @@ function ToolExecutionMessage({ message }: { message: ChatMessage }) {
   const labels: Record<string, string> = {
     ask_user: t('tools.askUser'),
     web_search: t('tools.webSearch'),
+    subagent: t('tools.subagent'),
     get_workspace_context: t('tools.workspace'),
     read: t('tools.read'),
     write: t('tools.write'),
@@ -92,7 +99,7 @@ function ToolExecutionMessage({ message }: { message: ChatMessage }) {
       <div className="mb-1 grid gap-2 pl-[26px]">
         {hasArgs && <ToolSection label={t('tools.input')}>{JSON.stringify(message.args, null, 2)}</ToolSection>}
         <ToolSection label={t('tools.output')} error={message.isError}>
-          {message.pending ? t('tools.pending') : message.text || t('tools.noOutput')}
+          {message.text || t(message.pending ? 'tools.pending' : 'tools.noOutput')}
         </ToolSection>
       </div>
     </details>

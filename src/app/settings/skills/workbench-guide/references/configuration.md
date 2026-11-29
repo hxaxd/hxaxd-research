@@ -25,7 +25,7 @@
 
 平台默认模板 `projectRoot/config.default.jsonc` 纳入 Git；`npm ci` / `npm install` 自动复制到运行配置位置，已有文件保持原样。可执行 `node src/app/config.mjs --init` 单独完成初始化。模型和语音示例中的占位连接不会自动启用。应用配置默认位于 `.runtime/config.jsonc`；`APP_CONFIG_FILE` 可以指定其他文件。应用配置的相对路径以项目根目录为准，不以当前工作区为准。不要假定 shell 已加载应用启动时的环境变量，优先使用上下文返回的实际路径。
 
-`configFile`、`workspaceDir`、`piDir`、`stagingDir`、`texDir`、`ocrDir`、`translationDir` 是读取命令输出的派生值，不写入配置文件。工作区、Pi 和各环境的子目录随 `dataDir`、`envDir`、`tempDir` 解析。`templateDir` 是独立的运行模板目录，默认 `.runtime/templates/`。
+`configFile`、`workspaceDir`、`userSkillsDir`、`piDir`、`stagingDir`、`texDir`、`ocrDir`、`translationDir` 是读取命令输出的派生值，不写入配置文件。工作区、Pi 和各环境的子目录随 `dataDir`、`envDir`、`tempDir` 解析。`templateDir` 是独立的运行模板目录，默认 `.runtime/templates/`。
 
 监听地址与端口由 Next 启动命令控制，项目默认 `--hostname 127.0.0.1 --port 8642`，例如 `npm start -- --hostname 127.0.0.1 --port 8642`。平台参数只从配置文件读取；`APP_CONFIG_FILE` 仅在加载前指定文件位置，默认安装无需设置。工作台使用自身 Pi 目录中的模型配置和凭据。要从环境变量取密钥，在对应连接的 `apiKey` 中显式填写 `$变量名`。`NEXT_RUNTIME`、`NEXT_PHASE` 等属于框架执行状态，不是平台用户配置。会话设置由平台配置组装，Pi 命令行自身的 `settings.json` 不属于工作台的配置入口。
 
@@ -40,6 +40,8 @@
 ## 修改范围
 
 `network.proxy` 为 HTTP/HTTPS 代理 URL，默认 `null`，此时后台使用 `HTTP_PROXY` / `HTTPS_PROXY`（支持小写）；均未设置时直连。Windows 系统代理和浏览器代理不会自动传给 Node。`network.noProxy` 默认为 `localhost,127.0.0.1,::1`，与环境中的 `NO_PROXY` 合并。代理配置用于整个后台与原生模型调用命令，包括授权、令牌刷新、模型和语音请求；修改后重启。排查时保留状态码和错误代码，不输出凭据或完整回调 URL。
+
+`network.allowedOrigins` 默认为 `[]`；可明确放行写请求的 HTTP/HTTPS 来源，例如 `https://research.example.com`，按协议、主机和端口匹配。默认仅自动放行回环和局域网地址的同源写请求。部署在反向代理后，可启用 `network.trustProxy`（默认 `false`），以 `X-Forwarded-Proto`、`X-Forwarded-Host` 的首项判断同源。仅在代理覆盖这两个头、且客户端无法绕过代理直连后台时启用；修改后重启。
 
 先读取实际文件，保留用户没有要求修改的字段。常用连接参数可从设置界面调整，高级参数直接采用原生配置格式。不要把当前 UI 展示的少数字段当成 Pi 配置的全部能力，也不要自创供应商不支持的参数。
 

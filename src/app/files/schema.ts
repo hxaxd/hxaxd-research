@@ -42,6 +42,7 @@ export const readingContextSchema = z.object({
 export const readerRequestSchema = readingContextSchema.extend({
   id: z.string(),
   conversationId: z.uuid(),
+  pane: z.enum(['active', 'beside']).optional(),
 });
 export type PdfPageRequest = { path: string; page: number };
 export type ReaderRequest = z.infer<typeof readerRequestSchema>;
@@ -61,6 +62,9 @@ export const textFileSchema = z.object({
 });
 export type FileEntry = z.infer<typeof fileEntrySchema>;
 export type ReadingContext = z.infer<typeof readingContextSchema>;
+export function sameReading(first: ReadingContext | null, second: ReadingContext | null) {
+  return first?.path === second?.path && first?.page === second?.page && first?.mode === second?.mode;
+}
 export const maxQuoteLength = 10000;
 export const quoteTextSchema = z.string().trim().min(1).max(maxQuoteLength);
 export const textQuoteSchema = readingContextSchema.extend({ text: quoteTextSchema });

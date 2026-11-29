@@ -185,6 +185,7 @@
   padding-inline: 6px;
   border-radius: var(--radius-item);
 }
+.comparison-context .reading-open { background: var(--soft); }
 .reading-open svg { color: var(--accent); }
 .reading-open small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .reading-open svg, .reading-open small { flex: none; }
@@ -205,7 +206,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .reading-open:hover { background: var(--hover); }
+  button.reading-open:hover { background: var(--hover); }
 }
 
 .composer-references {

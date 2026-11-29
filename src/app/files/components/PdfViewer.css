@@ -30,15 +30,14 @@
   display: none;
 }
 
-/* A 360px desktop reader has 344px of header content after inline padding. */
-@container header-center (min-width: 344px) {
-  .pdf-controls .pdf-toolbar-capture {
+@container (min-width: 344px) {
+  :is(.editor-controls, .mobile-heading) .pdf-controls .pdf-toolbar-capture {
     display: inline-flex;
   }
 }
 
-@container header-center (min-width: 450px) {
-  .pdf-controls .pdf-toolbar-outline {
+@container (min-width: 450px) {
+  :is(.editor-controls, .mobile-heading) .pdf-controls .pdf-toolbar-outline {
     display: inline-flex;
   }
 }

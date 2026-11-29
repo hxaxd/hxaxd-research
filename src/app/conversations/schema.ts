@@ -21,6 +21,7 @@ export const sendMessageSchema = z.object({
   model: z.string().min(1),
   thinkingLevel: thinkingLevelSchema.optional(),
   reading: readingContextSchema.nullable().default(null),
+  secondaryReading: readingContextSchema.nullable().optional(),
   clips: z.array(imageClipSchema).max(maxImageClips).optional(),
   quotes: textQuotesSchema.optional(),
   queueIfBusy: z.boolean().optional(),

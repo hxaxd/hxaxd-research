@@ -14,6 +14,8 @@ const configuration = z.strictObject({
   network: z.strictObject({
     proxy: z.url({ protocol: /^https?$/ }).nullable().default(null),
     noProxy: z.string().default('localhost,127.0.0.1,::1'),
+    allowedOrigins: z.array(z.url({ protocol: /^https?$/ }).transform(value => new URL(value).origin)).default([]),
+    trustProxy: z.boolean().default(false),
   }).prefault({}),
   files: z.strictObject({
     uploadFileBytes: positive.default(256 * 1024 * 1024),
@@ -78,6 +80,7 @@ export function readAppConfig(root = process.cwd()) {
     envDir,
     templateDir: path.resolve(root, config.templateDir),
     workspaceDir: path.join(dataDir, 'workspaces'),
+    userSkillsDir: path.join(dataDir, 'skills'),
     piDir: path.join(dataDir, 'pi'),
     stagingDir: path.resolve(root, config.tempDir),
     texDir: path.join(envDir, 'tex'),

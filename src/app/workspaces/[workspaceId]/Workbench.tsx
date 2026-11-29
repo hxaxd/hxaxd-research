@@ -6,30 +6,36 @@ import '@/app/conversations/conversations.css';
 
 import { clsx } from 'clsx';
 import { useTranslations } from 'use-intl';
+import { z } from 'zod';
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { FloatingVoiceAssistant } from '@/app/conversations/components/FloatingVoiceAssistant';
+import { useMessageDelivery } from '@/app/conversations/components/use-message-delivery';
 import { ConversationPanel } from '@/app/conversations/components/ConversationPanel';
 import { createConversationDrafts } from '@/app/conversations/components/use-conversation-drafts';
 import type { SkillCommand } from '@/app/conversations/skill-command';
 import { CreateConversationDialog } from '@/app/conversations/components/CreateConversationDialog';
 import { maxTextQuotes, type Conversation, type ConversationQuote } from '@/app/conversations/schema';
-import { FilePreview, FilePreviewHeader } from '@/app/files/components/FilePreview';
+import { FilePreviewHeader } from '@/app/files/components/FilePreview';
 import { FileBrowser } from '@/app/files/components/FileBrowser';
 import { FileBrowserToolbar } from '@/app/files/components/FileBrowserToolbar';
-import { ReaderToolbarProvider } from '@/app/files/components/ReaderToolbar';
+import { EditorPane } from '@/app/files/components/EditorPane';
+import { EditorDivider, splitColumns } from '@/app/files/components/EditorDivider';
+import { activeTab, otherGroup, type EditorGroupId } from '@/app/files/editor-layout';
+import { useEditorLayout } from './use-editor-layout';
 import {
   fileChangeSchema,
   maxImageClips,
   readerRequestSchema,
+  sameReading,
   type ReadingContext,
-  type PdfPageRequest,
   type ReaderRequest,
-  type ViewMode,
   type ImageClip,
 } from '@/app/files/schema';
 import { modelsChangedEvent } from '@/app/models/components/model-events';
-import type { ConfiguredModel, ModelCatalog } from '@/app/models/schema';
+import { thinkingLevelSchema, type ConfiguredModel, type ModelCatalog, type ThinkingLevel } from '@/app/models/schema';
+import { enabledSkills, skillsChangedEvent, skillsUrl, type SkillsSettingsData } from '@/app/settings/skills';
 import type { Workspace } from '@/app/workspaces/schema';
 import { requestJson } from '@/shared/http/request-json';
 import { EntitySwitcher } from '@/shared/ui/EntityControls';
@@ -49,7 +55,7 @@ type WorkbenchProps = {
   workspaces: Workspace[];
   workspaceIssues: string[];
   initialConversations: Conversation[];
-  skillCommands: SkillCommand[];
+  initialSkillCommands: SkillCommand[];
   initialLocation: ReturnType<typeof readWorkbenchLocation>;
 };
 
@@ -64,20 +70,46 @@ function WorkbenchContent({
   initialWorkspace,
   workspaces, workspaceIssues,
   initialConversations,
-  skillCommands,
+  initialSkillCommands,
   initialLocation,
 }: WorkbenchProps & Viewport) {
   const t = useTranslations();
   const workspaceId = initialWorkspace.id;
   const [workspace, setWorkspace] = useState(initialWorkspace);
+  const [skillCommands, setSkillCommands] = useState(initialSkillCommands);
+  const [skillRefresh, setSkillRefresh] = useState(0);
+  const refreshSkills = useCallback(() => setSkillRefresh(current => current + 1), []);
+  useEffect(() => {
+    window.addEventListener(skillsChangedEvent, refreshSkills);
+    return () => window.removeEventListener(skillsChangedEvent, refreshSkills);
+  }, [refreshSkills]);
+  useEffect(() => {
+    if (!skillRefresh) return;
+    const controller = new AbortController();
+    void requestJson<SkillsSettingsData>(skillsUrl(workspaceId), { signal: controller.signal })
+      .then(({ skills }) => {
+        if (!controller.signal.aborted) setSkillCommands(enabledSkills(skills).map(({ name, description }) => ({ name, description })));
+      }).catch(() => { /* Keep the last available list if refresh fails. */ });
+    return () => controller.abort();
+  }, [workspaceId, skillRefresh]);
   const [conversations, setConversations] = useState(initialConversations);
-  const [reading, setReading] = useState(initialLocation.reading);
+  const editor = useEditorLayout(workspaceId, initialLocation.reading, initialLocation.pane);
+  const { editors, pageRequests, open, closeActive, navigate: navigateEditor, restore } = editor;
+  const reading = activeTab(editors);
   const file = reading?.path ?? null;
-  const viewMode = reading?.mode ?? 'preview';
-  const [pdfPageRequest, setPdfPageRequest] = useState<PdfPageRequest | null>(() => {
-    const target = initialLocation.reading;
-    return target?.page ? { path: target.path, page: target.page } : null;
-  });
+  const comparison = activeTab(editors, otherGroup(editors.activeGroup));
+  const secondaryReading = sameReading(reading, comparison) ? null : comparison;
+  const split = editors.secondary.tabs.length > 0;
+  const readerRef = useRef<HTMLElement>(null);
+  const [readerWide, setReaderWide] = useState(true);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setReaderWide(entry.contentRect.width >= 640));
+    observer.observe(readerRef.current!);
+    return () => observer.disconnect();
+  }, []);
+  const sideBySide = split && !compact && readerWide;
+  const stacked = split && !sideBySide;
+  const deferReaderResize = /\.pdf$/i.test(file ?? '') || (sideBySide && /\.pdf$/i.test(comparison?.path ?? ''));
   const [fileLists, setFileLists] = useState({ revision: 0, all: 0, directories: new Map<string, number>() });
   const [papersOnly, setPapersOnly] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
@@ -117,17 +149,15 @@ function WorkbenchContent({
       return { ...current, revision, directories };
     });
   }, []);
-  const reloadFile = useCallback(() => {
-    if (file) setFileRevisions(current => ({ ...current, [file]: (current[file] ?? 0) + 1 }));
-  }, [file]);
+  const reloadFile = useCallback((path: string) => {
+    setFileRevisions(current => ({ ...current, [path]: (current[path] ?? 0) + 1 }));
+  }, []);
   const filesChanged = useEffectEvent((paths: string[]) => {
     refreshFiles(paths);
-    if (!file) return;
-    const html = viewMode === 'preview' && /\.html?$/i.test(file);
-    const parent = file.slice(0, file.lastIndexOf('/') + 1);
-    if (paths.includes('') || paths.includes(file) || (html && paths.some(path => path.slice(0, path.lastIndexOf('/') + 1) === parent))) {
-      reloadFile();
-    }
+    const touched = paths.includes('') ? [activeTab(editors, 'primary')?.path, activeTab(editors, 'secondary')?.path] : paths;
+    const changed = new Set(touched);
+    const openPaths = new Set([...editors.primary.tabs, ...editors.secondary.tabs].map(tab => tab.path));
+    for (const path of changed) if (path && openPaths.has(path)) reloadFile(path);
   });
   const [conversationId, setConversationId] = useState(() =>
     resolveConversationId(initialConversations, initialLocation.conversation));
@@ -140,6 +170,19 @@ function WorkbenchContent({
   useEffect(() => () => pendingReference.current?.controller.abort(), []);
   const [models, setModels] = useState<ConfiguredModel[]>([]);
   const [model, setModel] = useState('');
+  // Composer drafts are subscribed to in the composer, not at the delivery owner.
+  const delivery = useMessageDelivery();
+  const [thinkingPreferences, setThinkingPreferences] = useState<Record<string, ThinkingLevel>>(() => {
+    try { return z.record(z.string(), thinkingLevelSchema).parse(JSON.parse(localStorage.getItem('research-thinking-levels') ?? '{}')); }
+    catch { return {}; }
+  });
+  const levels = models.find(item => item.id === model)?.thinkingLevels ?? [];
+  const thinking = levels.includes(thinkingPreferences[model]) ? thinkingPreferences[model] : levels.includes('medium') ? 'medium' : levels[0];
+  const selectThinking = useCallback((value: ThinkingLevel) => {
+    const next = { ...thinkingPreferences, [model]: value };
+    setThinkingPreferences(next);
+    try { localStorage.setItem('research-thinking-levels', JSON.stringify(next)); } catch { /* Storage is optional. */ }
+  }, [model, thinkingPreferences]);
   const [drafts] = useState(createConversationDrafts);
   const [modelError, setModelError] = useState('');
   const [modelIssues, setModelIssues] = useState<ModelCatalog['issues']>([]);
@@ -151,9 +194,9 @@ function WorkbenchContent({
   const conversationOpen = compact ? pane === 'conversation' : layout.panels.conversation.open;
 
   const navigate = useCallback((next: Pane) => {
-    writeWorkbenchLocation({ pane: next }, true);
+    navigateEditor(next);
     setPane(next);
-  }, []);
+  }, [navigateEditor]);
 
   const reveal = useCallback((side: 'conversation' | 'materials') => {
     if (compact) navigate(side);
@@ -164,42 +207,26 @@ function WorkbenchContent({
     (item) => item.id === conversationId,
   );
 
-  const openDocument = useCallback((target: ReadingContext) => {
+  const openDocument = useCallback((target: ReadingContext, group: EditorGroupId | 'active' | 'beside' = 'active') => {
     const next = documentReading(target);
-    setReading(next);
-    setPdfPageRequest(next.page === undefined ? null : { path: next.path, page: next.page });
-    writeWorkbenchLocation({ reading: next, pane: 'reader' }, compact);
+    // Plain file and tab opens preserve any mode/position already stored in that group.
+    if (target.mode === undefined) delete next.mode;
+    open(next, group, 'reader', true);
     setPane('reader');
-  }, [compact]);
-
-  const changeMode = useCallback((mode: ViewMode) => {
-    if (!file) return;
-    const next = { path: file, mode };
-    setReading(next);
-    writeWorkbenchLocation({ reading: next });
-  }, [file]);
-
-  const currentPage = reading?.page;
-  const changePage = useCallback((page: number, request?: PdfPageRequest) => {
-    if (file && currentPage !== page) {
-      const next = { path: file, page };
-      setReading(next);
-      writeWorkbenchLocation({ reading: next });
-    }
-    if (request) setPdfPageRequest(current => current === request ? null : current);
-  }, [file, currentPage]);
+  }, [open]);
+  const openBeside = useCallback((target: ReadingContext) => openDocument(target, 'beside'), [openDocument]);
+  const openFileBeside = useCallback((path: string) => openDocument({ path }, 'secondary'), [openDocument]);
 
   const displayDocument = useEffectEvent((request: ReaderRequest) => {
     if (request.conversationId !== conversationId) return;
-    openDocument(request);
+    openDocument(request, request.pane);
   });
 
   const restoreNavigation = useEffectEvent(() => {
     const query = new URLSearchParams(window.location.search);
     const location = readWorkbenchLocation(query);
-    setReading(location.reading);
+    restore(location.reading);
     setPane(location.pane);
-    setPdfPageRequest(location.reading?.page ? { path: location.reading.path, page: location.reading.page } : null);
     activateConversation(resolveConversationId(conversations, location.conversation));
     rememberWorkspace();
   });
@@ -301,11 +328,9 @@ function WorkbenchContent({
   }, [activateConversation]);
 
   const clearReading = useCallback(() => {
-    setReading(null);
-    setPdfPageRequest(null);
+    closeActive();
     setPane('conversation');
-    writeWorkbenchLocation({ reading: null, pane: 'conversation' });
-  }, []);
+  }, [closeActive]);
 
   const openFile = useCallback((path: string) => openDocument({ path }), [openDocument]);
 
@@ -381,8 +406,10 @@ function WorkbenchContent({
         setConversations(current => current.map(item => item.id === renamed.id ? renamed : item));
       }} />
   ), [conversationId, conversations, currentConversation, selectConversation, t, workspaceId]);
-  const readerHeader = useMemo(() => <FilePreviewHeader workspaceId={workspaceId} path={file} mode={viewMode} onModeChange={changeMode}
-    onReload={reloadFile} toolbarRef={setReaderTools} />, [workspaceId, file, viewMode, changeMode, reloadFile]);
+  const readerHeader = <FilePreviewHeader workspaceId={workspaceId} path={file} mode={reading?.mode ?? 'preview'}
+    onModeChange={mode => { if (file) editor.setMode(editors.activeGroup, file, mode); }}
+    onReload={() => { if (file) reloadFile(file); }} toolbarRef={setReaderTools}
+    onOpenBeside={() => { if (reading) openBeside(reading); }} onCloseSplit={split ? editor.collapse : undefined} />;
   return (
     <div className={clsx('app-shell workspace-shell', compact ? 'mobile-workbench' : 'desktop-workbench')}
       style={compact ? undefined : layout.style} data-materials-open={materialsOpen} data-conversation-open={conversationOpen}
@@ -390,7 +417,7 @@ function WorkbenchContent({
       {compact ? (
         <MobileHeader pane={pane} navigate={navigate} workspace={workspaceSwitcher} reader={readerHeader} conversation={conversationSwitcher} />
       ) : (
-        <DesktopHeader style={layout.columns.header} workspace={workspaceSwitcher} reader={readerHeader} conversation={conversationSwitcher}
+        <DesktopHeader style={layout.columns.header} workspace={workspaceSwitcher} path={file} conversation={conversationSwitcher}
           materialsOpen={materialsOpen} conversationOpen={conversationOpen}
           toggleMaterials={toggleMaterials} toggleConversation={toggleConversation} />
       )}
@@ -434,27 +461,36 @@ function WorkbenchContent({
               revisions={fileLists}
               activePath={file}
               onOpenFile={openFile}
+              onOpenBeside={openFileBeside}
+              compact={compact}
               onChanged={refreshFiles}
             />
           </div>
         </aside>
         {!compact && <div className="split-handle materials-handle" {...layout.separator('materials')} />}
-        <ReaderToolbarProvider value={readerTools}>
-          <FilePreview
-            inactive={compact && pane !== 'reader'}
-            workspaceId={workspaceId}
-            path={file}
-            onReload={reloadFile}
-            revision={file ? fileRevisions[file] ?? 0 : 0}
-            onPageChange={changePage}
-            mode={viewMode}
-            pageRequest={pdfPageRequest}
-            onOpenDocument={openDocument}
-            onBrowse={browseFiles}
-            onCapture={attachImage}
-            onQuote={attachQuote}
-          />
-        </ReaderToolbarProvider>
+        <section ref={readerRef} className="reader-panel" id="reader-panel" tabIndex={-1} aria-label={t('files.reader')}
+          inert={compact && pane !== 'reader'} data-resize-mode={deferReaderResize ? 'deferred' : undefined}>
+          <div className="editor-groups" data-split={sideBySide} style={sideBySide ? { gridTemplateColumns: splitColumns(editors.splitRatio) } : undefined}>
+            {(['primary', 'secondary'] as const).map(id => {
+              if (id === 'secondary' && !split) return null;
+              const path = editors[id].activePath;
+              return <EditorPane key={id} id={id} group={editors[id]} workspaceId={workspaceId}
+                focused={editors.activeGroup === id} hidden={stacked && editors.activeGroup !== id} compact={compact}
+                split={split} stacked={stacked} mobileTools={compact ? readerTools : null}
+                revision={path ? fileRevisions[path] ?? 0 : 0} pageRequest={pageRequests[id] ?? null}
+                onFocus={editor.focus} onSwitch={editor.swapFocus} onOpen={openDocument} onOpenBeside={openBeside}
+                onClose={editor.close} onCloseSplit={editor.collapse} onMode={editor.setMode} onPage={editor.setPage}
+                onReload={reloadFile} onBrowse={browseFiles} onCapture={attachImage} onQuote={attachQuote} />;
+            })}
+            {sideBySide && <EditorDivider ratio={editors.splitRatio} onResize={editor.setRatio} />}
+          </div>
+          {(compact ? pane === 'reader' : !conversationOpen) && !!model && <FloatingVoiceAssistant
+            workspaceId={workspaceId} model={model} thinkingLevel={thinking} reading={reading} secondaryReading={secondaryReading}
+            delivery={delivery} referenceConversation={referenceConversation} onReveal={id => {
+              if (id) selectConversation(id);
+              reveal('conversation');
+            }} />}
+        </section>
         {!compact && <div className="split-handle conversation-handle" {...layout.separator('conversation')} />}
         <section
           className={clsx('conversation-panel', layout.closing === 'conversation' && 'collapse-pending')}
@@ -478,12 +514,17 @@ function WorkbenchContent({
               <ConversationPanel
                 workspaceId={workspaceId}
                 conversation={currentConversation}
+                delivery={delivery}
+                thinking={thinking}
+                onThinkingChange={selectThinking}
                 drafts={drafts}
                 skillCommands={skillCommands}
+                onRunFinished={refreshSkills}
                 models={models}
                 model={model}
                 onModelChange={selectModel}
                 reading={reading}
+                secondaryReading={secondaryReading}
                 onClearReading={clearReading}
                 onQuote={attachQuote}
                 onOpenDocument={openDocument}

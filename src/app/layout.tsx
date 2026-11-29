@@ -14,7 +14,10 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = translator(resolveLocale((await cookies()).get(localeCookie)?.value));
-  return { title: 'hxaxd-research', description: t('app.description') };
+  return {
+    title: 'hxaxd-research', description: t('app.description'),
+    appleWebApp: { capable: true, title: 'hxaxd-research', statusBarStyle: 'default' },
+  };
 }
 export default async function RootLayout({
   children,

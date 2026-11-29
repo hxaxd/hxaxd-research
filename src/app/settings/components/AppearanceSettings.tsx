@@ -187,7 +187,7 @@ function ThemeOptions({
           />
         ))}
       </div>
-      <label className="custom-css-toggle">
+      <label className="switch-control custom-css-toggle">
         <input type="checkbox" role="switch" checked={theme.custom}
           onChange={(event) => onChange({ custom: event.target.checked })} />
         <span className="switch-track" aria-hidden="true" />

@@ -51,7 +51,7 @@ export default async function WorkspacePage({
       workspaces={workspaces}
       workspaceIssues={issues}
       initialConversations={conversations}
-      skillCommands={listSkillCommands(app.config, workspaceId)}
+      initialSkillCommands={listSkillCommands(app.config, workspaceId)}
       initialLocation={location}
     />
   );

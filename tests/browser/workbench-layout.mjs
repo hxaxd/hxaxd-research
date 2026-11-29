@@ -18,8 +18,11 @@ export async function checkLayout(browser, url) {
         return split ? nav.right <= body.left : nav.bottom <= body.top;
       }, split);
       const dialog = page.getByRole('dialog');
-      for (const tab of ['外观', '模型', '助手', '常规']) {
+      const navOverflow = await dialog.locator('.settings-nav').evaluate(el => el.scrollWidth - el.clientWidth);
+      assert.ok(navOverflow <= 1, 'Settings navigation overflows at ' + width + 'px');
+      for (const tab of ['外观', '模型', '技能', '助手', '常规']) {
         await dialog.getByRole('button', { name: tab, exact: true }).click();
+        if (tab === '技能') await dialog.getByRole('switch', { name: 'skill-installer（内置）' }).waitFor();
         const overflow = await dialog.locator('.settings-page:visible').evaluate(el => el.scrollWidth - el.clientWidth);
         assert.ok(overflow <= 1, tab + ' overflows at ' + width + 'px');
       }

@@ -1,3 +1,4 @@
+import type { EditorGroupId } from '@/app/files/editor-layout';
 import type { Conversation } from '@/app/conversations/schema';
 import { readingFromQuery } from '@/app/files/workspace-link';
 import type { ReadingContext } from '@/app/files/schema';
@@ -15,7 +16,7 @@ export function readWorkbenchLocation(query: URLSearchParams) {
   return { reading, pane, conversation: query.get('conversation') };
 }
 
-export function writeWorkbenchLocation(change: { reading?: ReadingContext | null; pane?: Pane; conversation?: string }, push = false) {
+export function writeWorkbenchLocation(change: { reading?: ReadingContext | null; pane?: Pane; conversation?: string; editorGroup?: EditorGroupId }, push = false) {
   const url = new URL(window.location.href);
   const query = url.searchParams;
   const pane = change.pane ?? readWorkbenchLocation(query).pane;
@@ -31,9 +32,12 @@ export function writeWorkbenchLocation(change: { reading?: ReadingContext | null
   if (change.conversation) query.set('conversation', change.conversation);
   if (pane === (query.has('file') ? 'reader' : 'conversation')) query.delete('pane');
   else query.set('pane', pane);
-  if (url.href !== window.location.href) {
-    if (push) window.history.pushState(null, '', url);
-    else window.history.replaceState(null, '', url);
+  const groupChanged = change.editorGroup !== undefined && change.editorGroup !== window.history.state?.editorGroup;
+  if (url.href !== window.location.href || groupChanged) {
+    // Preserve our group hint along with the current URL; Next.js adds its own router state.
+    const state = { editorGroup: change.editorGroup ?? window.history.state?.editorGroup };
+    if (push) window.history.pushState(state, '', url);
+    else window.history.replaceState(state, '', url);
   }
   rememberWorkspace();
 }

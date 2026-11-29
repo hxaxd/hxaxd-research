@@ -62,6 +62,8 @@ import {
 import { apiErrorSchema } from '@/shared/http/api-error';
 import { idSchema, renameSchema } from '@/shared/schema';
 import { assistantPromptSchema } from '@/app/settings/assistant-prompt';
+import { deleteSkillSchema, skillsQuerySchema, skillsSchema, toggleSkillSchema } from '@/app/settings/skills';
+import { workspaceMemorySchema } from '@/app/workspaces/memory';
 
 extendZodWithOpenApi(z);
 
@@ -102,6 +104,8 @@ export function generateOpenapi() {
       body: renameSchema,
     },
     { method: 'get', path: prefix, response: workspaceSchema },
+    { method: 'get', path: `${prefix}/memory`, response: workspaceMemorySchema },
+    { method: 'delete', path: `${prefix}/memory`, response: workspaceMemorySchema },
     { method: 'post', path: `${prefix}/files`, body: createDirectorySchema, response: directoryResultSchema, status: 201 },
     {
       method: 'patch',
@@ -153,6 +157,9 @@ export function generateOpenapi() {
     { method: 'get', path: '/api/models', response: modelCatalogSchema },
     { method: 'get', path: '/api/settings/assistant-prompt', response: assistantPromptSchema },
     { method: 'put', path: '/api/settings/assistant-prompt', body: assistantPromptSchema, response: assistantPromptSchema },
+    { method: 'get', path: '/api/settings/skills', query: skillsQuerySchema, response: skillsSchema },
+    { method: 'patch', path: '/api/settings/skills', body: toggleSkillSchema, response: skillsSchema },
+    { method: 'delete', path: '/api/settings/skills', query: deleteSkillSchema, response: skillsSchema },
     {
       method: 'get',
       path: '/api/model-providers',

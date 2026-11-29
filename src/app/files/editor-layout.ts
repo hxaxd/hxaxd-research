@@ -1,0 +1,89 @@
+import { z } from 'zod';
+
+import { readingContextSchema, sameReading, type ReadingContext } from './schema';
+import { documentReading } from './workspace-link';
+
+const groupId = z.enum(['primary', 'secondary']);
+const groupSchema = z.object({ tabs: z.array(readingContextSchema), activePath: z.string().nullable() });
+const layoutSchema = z.object({ primary: groupSchema, secondary: groupSchema, activeGroup: groupId, splitRatio: z.number() });
+
+export type EditorGroupId = z.infer<typeof groupId>;
+export type EditorTab = ReadingContext;
+export type EditorGroup = z.infer<typeof groupSchema>;
+export type EditorLayout = z.infer<typeof layoutSchema>;
+
+const emptyGroup: EditorGroup = { tabs: [], activePath: null };
+const emptyLayout: EditorLayout = { primary: emptyGroup, secondary: emptyGroup, activeGroup: 'primary', splitRatio: 0.5 };
+
+export const otherGroup = (group: EditorGroupId): EditorGroupId => group === 'primary' ? 'secondary' : 'primary';
+export const clampSplitRatio = (ratio: number) => Math.max(0.25, Math.min(0.75, ratio));
+
+export function activeTab(layout: EditorLayout, group = layout.activeGroup) {
+  return layout[group].tabs.find(tab => tab.path === layout[group].activePath) ?? null;
+}
+
+function normalize(layout: EditorLayout): EditorLayout {
+  if (!layout.secondary.tabs.length) return { ...layout, activeGroup: 'primary' };
+  if (!layout.primary.tabs.length) return { ...layout, primary: layout.secondary, secondary: emptyGroup, activeGroup: 'primary' };
+  return layout;
+}
+
+export function openEditorTab(layout: EditorLayout, group: EditorGroupId, tab: EditorTab): EditorLayout {
+  const { tabs } = layout[group];
+  const existing = tabs.find(item => item.path === tab.path);
+  const next = { ...(existing ?? documentReading(tab)), path: tab.path,
+    ...(tab.mode !== undefined && { mode: tab.mode }), ...(tab.page !== undefined && { page: tab.page }) };
+  return normalize({ ...layout, activeGroup: group, [group]: {
+    tabs: existing ? tabs.map(item => item === existing ? next : item) : [...tabs, next], activePath: tab.path,
+  } });
+}
+
+export function focusEditorGroup(layout: EditorLayout, group: EditorGroupId): EditorLayout {
+  return layout.activeGroup === group || !layout[group].tabs.length ? layout : { ...layout, activeGroup: group };
+}
+
+export function closeEditorTab(layout: EditorLayout, group: EditorGroupId, path: string): EditorLayout {
+  const { tabs, activePath } = layout[group];
+  const index = tabs.findIndex(tab => tab.path === path);
+  if (index < 0) return layout;
+  return normalize({ ...layout, [group]: {
+    tabs: tabs.filter(tab => tab.path !== path),
+    activePath: path === activePath ? (tabs[index + 1] ?? tabs[index - 1])?.path ?? null : activePath,
+  } });
+}
+
+export function closeEditorSplit(layout: EditorLayout): EditorLayout {
+  // Keep the other group's documents accessible as tabs when closing the split.
+  const group = layout.activeGroup;
+  const primary = layout[group];
+  const tabs = [...primary.tabs, ...layout[otherGroup(group)].tabs.filter(tab => !primary.tabs.some(item => item.path === tab.path))];
+  return { ...layout, primary: { ...primary, tabs }, secondary: emptyGroup, activeGroup: 'primary' };
+}
+
+export function updateEditorPage(layout: EditorLayout, group: EditorGroupId, path: string, page: number): EditorLayout {
+  const tab = activeTab(layout, group);
+  if (tab?.path !== path || tab.page === page) return layout;
+  return { ...layout, [group]: { ...layout[group], tabs: layout[group].tabs.map(item => item === tab ? { ...tab, page } : item) } };
+}
+
+function storedGroup(group: EditorGroup): EditorGroup {
+  const tabs = Array.from(new Map(group.tabs.map(tab => [tab.path, tab])).values());
+  return { tabs, activePath: tabs.some(tab => tab.path === group.activePath) ? group.activePath : tabs[0]?.path ?? null };
+}
+
+export function loadEditorLayout(workspaceId: string, reading: ReadingContext | null, fromHistory: unknown): EditorLayout {
+  let layout = emptyLayout;
+  try {
+    const saved = layoutSchema.parse(JSON.parse(localStorage.getItem(`research-editor-layout:${workspaceId}`) ?? 'null'));
+    layout = normalize({ ...saved, primary: storedGroup(saved.primary), secondary: storedGroup(saved.secondary), splitRatio: clampSplitRatio(saved.splitRatio) });
+  } catch { /* A missing, invalid or inaccessible layout falls back to a single pane. */ }
+  if (!reading) return layout;
+  // Reloading an entry written by this workbench must not duplicate its focused right tab on the left.
+  const group = groupId.safeParse(fromHistory);
+  if (group.success && sameReading(activeTab(layout, group.data), reading)) return focusEditorGroup(layout, group.data);
+  return openEditorTab(layout, 'primary', reading);
+}
+
+export function saveEditorLayout(workspaceId: string, layout: EditorLayout) {
+  try { localStorage.setItem(`research-editor-layout:${workspaceId}`, JSON.stringify(layout)); } catch { /* Storage is optional. */ }
+}

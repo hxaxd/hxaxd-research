@@ -21,6 +21,8 @@ type Recording = { stop: () => Promise<RecordingResult>; cancel: () => void };
 type Session = {
   active: ActiveSpeech;
   finishing: boolean;
+  awaitingTranscript?: boolean;
+  transcript: string[];
   controller: AbortController;
   ready?: Promise<void>;
   connection?: { socket: WebSocket; ready: boolean };
@@ -79,10 +81,11 @@ function readySocket(session: Session) {
   if (connection?.ready && connection.socket.readyState === WebSocket.OPEN) return connection.socket;
 }
 
-export function useVoiceInput({ text, onTextChange, textarea }: {
+export function useVoiceInput({ text, onTextChange, textarea, onComplete }: {
   text: string;
   onTextChange: (next: string) => void;
-  textarea: RefObject<HTMLTextAreaElement | null>;
+  textarea?: RefObject<HTMLTextAreaElement | null>;
+  onComplete?: (finalText: string) => void;
 }) {
   const t = useTranslations();
   const [state, setState] = useState<VoiceState>('idle');
@@ -91,6 +94,8 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
   const [pending, setPending] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const textRef = useRef(text);
+  const completion = useRef(onComplete);
+  useEffect(() => { completion.current = onComplete; }, [onComplete]);
   const anchorRef = useRef<TextRange>({ start: text.length, end: text.length });
   const insertedRef = useRef<TextRange[]>([]);
   const sessionRef = useRef<Session | null>(null);
@@ -109,10 +114,11 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
     sessionRef.current = null;
   }, []);
 
-  function commit(chunk: string) {
+  function commit(session: Session, chunk: string) {
     const content = chunk.trim();
     if (!content) return;
-    const node = textarea.current;
+    session.transcript.push(content);
+    const node = textarea?.current;
     const caret = node && document.activeElement === node ? node.selectionStart : null;
     const result = insertVoiceText(textRef.current, anchorRef.current, content);
     const insertedLength = result.inserted.end - result.inserted.start;
@@ -124,14 +130,14 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
       const position = caret <= result.inserted.start ? caret
         : caret >= result.inserted.end ? caret + insertedLength : result.inserted.end;
       requestAnimationFrame(() => {
-        const current = textarea.current;
+        const current = textarea?.current;
         if (!current || document.activeElement !== current) return;
         current.setSelectionRange(position, position);
       });
     }
   }
 
-  function finish(session: Session) {
+  function finish(session: Session, complete = false) {
     if (sessionRef.current !== session) return;
     sessionRef.current = null;
     dispose(session);
@@ -141,6 +147,8 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
     setConnecting(false);
     setPending('');
     setElapsed(0);
+    const transcript = session.transcript.join(' ').trim();
+    if (complete && transcript) completion.current?.(transcript);
   }
 
   function fail(session: Session, message: string) {
@@ -156,9 +164,9 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
       return;
     }
     if (result.completed !== null) {
-      commit(result.completed);
+      commit(session, result.completed);
       setPending(pendingVoiceText(itemsRef.current));
-      if (session.finishing) finish(session);
+      if (session.awaitingTranscript) finish(session, true);
     } else if (event.type === 'conversation.item.input_audio_transcription.delta') {
       setPending(pendingVoiceText(itemsRef.current));
     }
@@ -305,11 +313,12 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
     setError('');
     setPending('');
     setElapsed(0);
-    const node = textarea.current!;
-    anchorRef.current = { start: node.selectionStart, end: node.selectionEnd };
+    const node = textarea?.current;
+    const end = textRef.current.length;
+    anchorRef.current = { start: node?.selectionStart ?? end, end: node?.selectionEnd ?? end };
     insertedRef.current = [];
     const session: Session = {
-      active, finishing: false,
+      active, finishing: false, transcript: [],
       controller: new AbortController(), audio: [], sentSamples: 0,
     };
     sessionRef.current = session;
@@ -346,6 +355,7 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
         if (!socket) throw new Error(t('errors.speechClosed'));
         flushAudio(session, socket);
         if (!session.sentSamples) throw new Error(t('errors.recordingEmpty'));
+        session.awaitingTranscript = true;
         socket.send(JSON.stringify({ type: 'input_audio_buffer.commit' }));
         session.timeout = setTimeout(() => fail(session, t('errors.transcriptionTimeout')), 20000);
       } else {
@@ -356,8 +366,8 @@ export function useVoiceInput({ text, onTextChange, textarea }: {
           method: 'POST', body: form, signal,
         });
         signal.throwIfAborted();
-        commit(result.text);
-        finish(session);
+        commit(session, result.text);
+        finish(session, true);
       }
     } catch (error) {
       fail(session, (error as Error).message);

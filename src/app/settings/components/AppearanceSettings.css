@@ -24,15 +24,13 @@
 }
 
 .appearance-modes label,
-.palette-option,
-.custom-css-toggle {
+.palette-option {
   position: relative;
   cursor: pointer;
 }
 
 .appearance-modes input,
-.palette-option > input,
-.custom-css-toggle > input {
+.palette-option > input {
   position: absolute;
   opacity: 0;
   width: 1px;
@@ -67,8 +65,7 @@
 }
 
 .appearance-modes input:focus-visible + span,
-.palette-option input:focus-visible + .palette-chip,
-.custom-css-toggle input:focus-visible + .switch-track {
+.palette-option input:focus-visible + .palette-chip {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -172,44 +169,10 @@
 }
 
 .custom-css-toggle {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
-  min-height: var(--control-size);
   margin-top: 12px;
   color: var(--muted);
   font-size: var(--type-caption);
-}
-
-.switch-track {
-  position: relative;
-  width: 30px;
-  height: 18px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--muted) 82%, var(--paper));
-  transition: background-color var(--duration-fast) ease;
-}
-
-.switch-track::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 1px 2px #0003;
-  transition: transform var(--duration-base) var(--ease-out);
-}
-
-.custom-css-toggle input:checked + .switch-track {
-  background: var(--accent);
-}
-
-.custom-css-toggle input:checked + .switch-track::after {
-  background: var(--on-accent);
-  transform: translateX(12px);
 }
 
 .css-settings {

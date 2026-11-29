@@ -18,7 +18,7 @@
   overflow: hidden;
 }
 
-.reader-panel > .resource-body {
+.editor-document > .resource-body {
   flex: 1;
   width: 100%;
   contain: layout paint;

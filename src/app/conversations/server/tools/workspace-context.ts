@@ -8,13 +8,14 @@ import { Type } from 'typebox';
 
 import { getWorkspaceContext } from '@/app/workspaces/workspaces';
 import { translationContext } from '@/app/translation/runtime';
+import { workspaceSkillsDir } from '../skills';
 
 export function workspaceContextTool(config: AppConfig, workspaceId: string) {
   return defineTool({
     name: 'get_workspace_context',
     label: t('tools.workspace'),
     description:
-      '读取当前工作区信息、应用配置路径、项目 TeX 环境，以及翻译、OCR 和已注册模型的调用入口。文件内容请用文件工具读取。',
+      '读取当前工作区信息、技能与应用配置路径、项目 TeX 环境，以及翻译、OCR 和已注册模型的调用入口。文件内容请用文件工具读取。',
     parameters: Type.Object({}),
     async execute(_callId, _args, signal) {
       signal?.throwIfAborted();
@@ -22,6 +23,8 @@ export function workspaceContextTool(config: AppConfig, workspaceId: string) {
       const result = {
         projectRoot: process.cwd(),
         ...getWorkspaceContext(config.workspaceDir, workspaceId),
+        userSkillsDir: config.userSkillsDir,
+        workspaceSkillsDir: workspaceSkillsDir(config, workspaceId),
         configuration: {
           application: config.configFile,
           models: path.join(config.piDir, 'models.json'),
