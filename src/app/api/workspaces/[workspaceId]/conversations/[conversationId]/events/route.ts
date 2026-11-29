@@ -16,7 +16,6 @@ function conversationEvent(current: ConversationSnapshot, previous?: Conversatio
   while (keep < sharedLength) {
     const before = previous.messages[keep];
     const after = current.messages[keep];
-    if (before.id !== after.id) break;
     if (before !== after && JSON.stringify(before) !== JSON.stringify(after)) break;
     keep++;
   }
@@ -27,6 +26,7 @@ export function GET(request: Request, context: Context) {
   return handleApiRequest(request, async () => {
     const { workspaceId, conversationId } = await validatedIds(context);
     const app = getAppRuntime();
+    const models = await app.models.getRuntime();
     return eventStream(request, app.config.events.heartbeatMs, (output) => {
       let previous: ConversationSnapshot | undefined;
       let pending: ConversationSnapshot | undefined;
@@ -41,7 +41,7 @@ export function GET(request: Request, context: Context) {
         pending = undefined;
         output.send(event);
       };
-      const unsubscribe = app.sessions.subscribe(workspaceId, conversationId, (snapshot) => {
+      const unsubscribe = app.sessions.subscribe(workspaceId, conversationId, models, (snapshot) => {
         pending = snapshot;
         timer ??= setTimeout(flush, app.config.events.conversationBatchMs);
       });

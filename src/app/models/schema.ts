@@ -5,7 +5,10 @@ import { synthesisSettingsSchema } from '@/app/speech/providers';
 
 export const thinkingLevelSchema = z.enum(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 export type ThinkingLevel = z.infer<typeof thinkingLevelSchema>;
-const modelSchema = z.object({ id: z.string(), name: z.string(), provider: z.string(), input: z.array(z.enum(['text', 'image'])), thinkingLevels: z.array(thinkingLevelSchema) });
+const modelSchema = z.object({
+  id: z.string(), name: z.string(), provider: z.string(), input: z.array(z.enum(['text', 'image'])),
+  thinkingLevels: z.array(thinkingLevelSchema), contextWindow: z.number().int().positive().optional(),
+});
 export const modelCatalogSchema = z.object({
   models: z.array(modelSchema),
   issues: z.array(z.object({ provider: z.string(), message: z.string() })),

@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useFileList } from '@/app/files/components/FileTree';
+import { useFileList } from '@/app/files/components/browser/FileTree';
 import type { Workspace } from './schema';
 
 type Action = { id: string; label: string; icon: ReactNode; run: () => void };

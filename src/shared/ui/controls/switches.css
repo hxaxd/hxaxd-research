@@ -1,0 +1,56 @@
+.switch-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-size);
+  cursor: pointer;
+}
+
+.switch-control > input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 82%, var(--paper));
+  transition: background-color var(--duration-fast) ease;
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 2px #0003;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.switch-control > input:checked + .switch-track { background: var(--accent); }
+.switch-control > input:checked + .switch-track::after {
+  background: var(--on-accent);
+  transform: translateX(12px);
+}
+
+.switch-control > input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.switch-control:has(input:disabled) { cursor: default; }
+.switch-control > input:disabled + .switch-track { opacity: 0.65; }
+
+@media (pointer: coarse) {
+  .switch-control { min-height: 44px; }
+}
+

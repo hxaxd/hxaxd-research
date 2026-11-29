@@ -1,7 +1,7 @@
 import 'server-only';
 import { text as t } from '@/app/i18n/server.mjs';
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { SessionManager, type SessionInfo } from '@earendil-works/pi-coding-agent';
@@ -40,7 +40,8 @@ export function openConversation(root: string, workspaceId: string, id: string) 
   return SessionManager.open(file, directory, cwd);
 }
 
-export function getConversation(root: string, workspaceId: string, id: string, manager = openConversation(root, workspaceId, id)): Conversation {
+function getConversation(root: string, workspaceId: string, id: string): Conversation {
+  const manager = openConversation(root, workspaceId, id);
   const timestamp = manager.getHeader()!.timestamp;
   const entries = manager.getEntries();
   return {
@@ -78,6 +79,18 @@ export function createConversation(
     throw error;
   }
   return getConversation(root, workspaceId, input.id);
+}
+
+export function deleteConversation(root: string, workspaceId: string, id: string) {
+  getWorkspace(root, workspaceId);
+  try {
+    unlinkSync(path.join(sessionDirectory(root, workspaceId), `${id}.jsonl`));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      throw new ApiError(404, 'not_found', t('errors.conversationMissing'));
+    throw error;
+  }
+  return { id };
 }
 
 export function renameConversation(

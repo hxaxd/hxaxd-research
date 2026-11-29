@@ -37,21 +37,21 @@
   <tr>
     <td width="50%" valign="top">
       <h3>随身接入自己的研究环境</h3>
-      <p>工作台运行在自己的电脑上，通过浏览器使用。配合 <a href="https://github.com/hxaxd/remote-everything">Remote Everything</a>，从移动设备接入，让文件、依赖和计算任务留在原来的环境里。</p>
+      <p>通过 <a href="https://github.com/hxaxd/remote-everything">Remote Everything</a>，在移动设备的浏览器中接入自己的电脑，文件和实验仍留在原来的研究环境里。</p>
     </td>
     <td width="50%" valign="top">
       <h3>看着材料，直接开口推进</h3>
-      <p>页面内语音输入，助手自动获取当前文件与 PDF 页码。选中一句话、框出一张图就能提问，生成的成果直接打开查看，减少切屏和上下文搬运。</p>
+      <p>读到有疑问的地方，直接开口和助手讨论，不必离开手头的材料。</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h3>拿起平板，舒适地读下去</h3>
-      <p>针对横屏平板适配布局和触屏操作，核心操作不依赖鼠标或硬件键盘。收起侧栏、调整栏宽，连续阅读与讨论，照顾长时间使用。</p>
+      <p>在横屏平板上并排阅读不同文档，对照论文里的方法与结论。</p>
     </td>
     <td width="50%" valign="top">
       <h3>复用已经在用的 ChatGPT 订阅</h3>
-      <p>连接 ChatGPT，使用符合条件的订阅额度推进科研。也支持其他模型供应商与兼容 API，语音服务可独立配置。</p>
+      <p>用符合条件的 ChatGPT 订阅额度，继续读论文、做实验。</p>
     </td>
   </tr>
 </table>
@@ -84,19 +84,19 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 sh ./install.sh
 ```
 
-脚本安装依赖、初始化运行配置与模板，并完成生产构建。启动：
+安装完成后，启动工作台：
 
 ```sh
 npm start -- --hostname 127.0.0.1 --port 8642
 ```
 
-默认监听地址为 `127.0.0.1`，端口为 `8642`。打开 **<http://127.0.0.1:8642>**。
+在浏览器中打开 **<http://127.0.0.1:8642>**。
 
 ## 从一个研究问题开始
 
-1. 新建工作区并导入材料，导入 PDF、文档或完整材料目录。
-2. 打开材料，选中一段话或框选图片，输入问题；也可以点麦克风说话。
-3. 让助手把讨论整理成笔记、译稿或写作草稿，或进一步编写实验脚本；在同一工作区查看结果、修改并继续推进。
+1. 新建工作区，导入与问题相关的材料。
+2. 边读边问，遇到疑问就开口和助手讨论。
+3. 把讨论整理成笔记或草稿，在同一工作区接着做。
 
 <details>
 <summary><b>找论文 → 翻译 → 一起读懂</b></summary>
@@ -126,7 +126,7 @@ npm start -- --hostname 127.0.0.1 --port 8642
 <details>
 <summary><b>资料保存、模型调用与运行权限</b></summary>
 
-- **本地保存**：材料、对话与模型凭据默认保存在 `.runtime/data/`，可在 `.runtime/config.jsonc` 中修改 `dataDir`。备份时保留整个数据目录。
+- **本地保存**：材料、对话与模型凭据默认保存在 `.runtime/data/`。
 - **模型调用**：使用云端服务时，相关上下文会发送给你选择的供应商。
 - **个人使用**：平台无需注册账号，默认仅监听本机。Agent 可访问运行账号有权操作的文件和程序。
 
@@ -134,13 +134,7 @@ npm start -- --hostname 127.0.0.1 --port 8642
 
 ## 参与项目
 
-首次运行测试前，执行 `npm run translation:setup` 安装翻译测试所需的 Python 环境。之后用 `npm test` 运行接口和命令测试，或用 `npm run test:node` 单独运行 TypeScript 测试。
-
-`npm run test:coverage` 统计测试进程执行的代码。独立工作台服务、命令行子进程和浏览器内执行的代码不计入这份报告。
-
-首次执行 `npx playwright-core install chromium` 安装浏览器，然后用 `npm run test:browser` 验证桌面和触屏布局、阅读引用、主题与对话滚动。测试自动创建临时工作区并使用本地模拟模型。仅验证布局时可运行 `npm run test:layout`，也可通过 `npm run test:layout -- "<已有对话的工作区网址>"` 指定工作区。
-
-欢迎分享你的科研使用场景、提交体验反馈或贡献代码。问题与建议请提交到 [Issues](https://github.com/hxaxd/hxaxd-research/issues)。
+欢迎在 [Issues](https://github.com/hxaxd/hxaxd-research/issues) 分享科研使用场景或反馈问题，也欢迎贡献代码。
 
 <p align="center">
   <a href="LICENSE">MIT License</a> &nbsp;·&nbsp; © 2026 hxaxd

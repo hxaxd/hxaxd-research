@@ -1,0 +1,10 @@
+.file-action-path {
+  margin: 0;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+.file-action-danger {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}

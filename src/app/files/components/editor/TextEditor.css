@@ -1,0 +1,71 @@
+.text-editor {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.text-editor textarea {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  padding: 16px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-family: var(--font-mono);
+  line-height: 1.65;
+}
+
+.text-editor-tools, .text-editor-conflict {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.text-editor-tools .button, .reader-tools .text-edit-button { white-space: nowrap; }
+.editor-controls:has(.text-editor-tools) .preview-modes,
+.reader-heading:has(.text-editor-tools) .preview-modes { display: none; }
+
+.text-editor-conflict {
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-bottom: 1px solid var(--danger-line);
+}
+
+.text-editor-conflict span { margin-inline-end: auto; }
+.text-editor > .error-message { margin: 6px 12px; }
+
+@media not (pointer: coarse) {
+  .editor-controls .text-editor-tools .button,
+  .editor-controls .text-edit-button,
+  .text-editor-conflict .button {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: var(--type-label);
+  }
+}
+
+@media (pointer: coarse) {
+  .text-editor textarea {
+    font-size: max(1rem, calc(16px / var(--ui-scale, 1)));
+  }
+
+  .editor-controls .text-editor-tools .button,
+  .editor-controls .text-edit-button,
+  .text-editor-conflict .button {
+    min-height: 44px;
+    height: auto;
+  }
+}

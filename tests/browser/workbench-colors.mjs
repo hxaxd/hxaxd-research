@@ -4,6 +4,9 @@ export async function checkColors(browser, url) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 850 }, reducedMotion: 'reduce' });
   await page.context().addCookies([{ name: 'research-locale', value: 'zh-CN', url: new URL(url).origin }]);
   await page.goto(url);
+  await page.getByRole('button', { name: 'notes.txt', exact: true }).click();
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('textbox', { name: '文本内容' }).fill('Check editor contrast');
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('button', { name: '外观', exact: true }).click();
   const settings = page.locator('.settings-dialog');
@@ -38,12 +41,30 @@ export async function checkColors(browser, url) {
           ['.settings-nav button:not(.is-active)', '.settings-nav'],
           ['.conversation-name button', '.header-actions'],
           ['.model-selector-trigger', '.composer'],
+          ['.composer .attachment-picker', '.composer'],
+          ['.composer .context-usage', '.composer'],
+          ['.text-editor textarea', '.text-editor'],
+          ['.text-editor-tools .primary', '.text-editor-tools .primary'],
+          ['.text-editor-tools .secondary', '.text-editor-tools .secondary'],
           [`.palette-option input[value="${id}"] + span .palette-name`, `.palette-option input[value="${id}"] + span`],
         ].map(([text, surface, pseudo]) => {
           const a = luminance(style(text, pseudo).color);
           const b = luminance(style(surface).backgroundColor);
           return { text, ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) };
         });
+        const usage = element('.composer .context-usage');
+        const original = usage.dataset.high;
+        usage.dataset.high = 'true';
+        const warning = luminance(getComputedStyle(usage).color);
+        const composer = luminance(style('.composer').backgroundColor);
+        contrasts.push({ text: 'context usage warning', ratio: (Math.max(warning, composer) + .05) / (Math.min(warning, composer) + .05) });
+        usage.dataset.high = original;
+        const theme = getComputedStyle(document.documentElement);
+        const danger = luminance(theme.getPropertyValue('--danger'));
+        for (const token of ['--danger-soft', '--paper']) {
+          const surface = luminance(theme.getPropertyValue(token));
+          contrasts.push({ text: `--danger on ${token}`, ratio: (Math.max(danger, surface) + .05) / (Math.min(danger, surface) + .05) });
+        }
         const swatch = `.palette-option input[value="${id}"] + span .palette-swatch`;
         const previewMatches = ['.materials-panel', '.reader-panel', '.conversation-panel'].every((surface, i) =>
           style(surface).backgroundColor === style(`${swatch} i:nth-child(${i + 1})`).backgroundColor);

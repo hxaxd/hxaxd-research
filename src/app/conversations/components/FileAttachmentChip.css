@@ -1,0 +1,24 @@
+.file-attachment-chip {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: var(--radius-item);
+  color: var(--ink);
+  background: var(--control);
+  font-size: var(--type-label);
+}
+
+.file-attachment-chip svg { flex: none; }
+.file-attachment-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (hover: hover) and (pointer: fine) {
+  .file-attachment-chip:hover { background: var(--hover); }
+}
+
+@media (pointer: coarse) {
+  .file-attachment-chip { min-height: 44px; }
+}

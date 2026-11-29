@@ -1,0 +1,126 @@
+.pdf-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.pdf-viewer > .pdf-controls {
+  flex-wrap: wrap;
+  padding: 5px 10px;
+}
+
+.pdf-controls .icon-button {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+}
+
+.pdf-controls :is(.pdf-toolbar-outline, .pdf-toolbar-capture) {
+  display: none;
+}
+
+@container (min-width: 344px) {
+  :is(.editor-controls, .mobile-heading) .pdf-controls .pdf-toolbar-capture {
+    display: inline-flex;
+  }
+}
+
+@container (min-width: 450px) {
+  :is(.editor-controls, .mobile-heading) .pdf-controls .pdf-toolbar-outline {
+    display: inline-flex;
+  }
+}
+
+.pdf-menu {
+  width: min(238px, calc(var(--viewport-width) - 24px));
+  max-height: calc(var(--radix-dropdown-menu-content-available-height) / var(--ui-scale, 1));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pdf-submenu {
+  width: min(164px, calc(var(--viewport-width) - 24px));
+}
+
+.pdf-menu-choice > span:first-of-type {
+  flex: 1;
+}
+
+.pdf-menu-choice[data-state='checked'] [data-state='checked'] {
+  display: flex;
+  color: var(--accent);
+}
+
+.pdf-submenu-trigger > span {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--type-caption);
+}
+
+.pdf-menu .menu-item[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pdf-navigation,
+.pdf-navigation form {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pdf-navigation form {
+  font-size: 0.785714rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pdf-navigation input {
+  width: 34px;
+  height: 28px;
+  text-align: center;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  appearance: textfield;
+}
+
+.pdf-navigation input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pdf-navigation input:hover {
+    background: var(--hover);
+  }
+}
+
+.pdf-navigation input:focus {
+  background: var(--hover);
+}
+
+.pdf-controls[inert] {
+  opacity: 0.6;
+}
+
+@container header-center (max-width: 300px) {
+  .pdf-navigation input {
+    width: 28px;
+  }
+  .pdf-navigation,
+  .pdf-navigation form {
+    gap: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .pdf-controls .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .pdf-navigation input {
+    min-height: 44px;
+  }
+}

@@ -1,34 +1,21 @@
 import { text as t } from '@/app/i18n/server.mjs';
 import "server-only";
 
-import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { z } from "zod";
 
 import type { AppConfig } from "@/app/config.mjs";
 import { speechProviders, speechProvider, type SynthesisSelection } from '@/app/speech/providers';
 import { ApiError } from "@/shared/http/api-error";
 
-import type { Authorization, ModelCatalog, ProviderSettings } from "../schema";
+import type { ModelCatalog, ProviderSettings, SpeechConnectionInput, SpeechSettings } from "../schema";
 import { chatgptLogin } from "./chatgpt-login";
 import { createModelRuntime, invalidateSubscriptionCatalog, modelCatalog, resolveModel, ModelAccessError, thinkingLevels } from '../runtime.mjs';
 import { SpeechConnections, type SpeechTarget } from './speech-connections';
-import type { SpeechConnectionInput, SpeechSettings } from '../schema';
+import { authorizationProviders, OAuthSession } from './oauth-session';
 import { listModelConnections } from './connections';
 
-type Login = {
-  snapshot: Authorization;
-  controller: AbortController;
-  done: Promise<void>;
-  submit?: (url: string) => void;
-};
-
-const authorizationProviders: ProviderSettings['authorizationProviders'] = [
-  { id: 'openai', name: 'ChatGPT', capabilities: ['text', 'speech'] },
-];
 const deepseek = speechProviders.deepseek;
 
 function matchesProvider(runtime: ModelRuntime, provider: { providerId: string; origin: string }) {
@@ -46,19 +33,21 @@ function selectedSynthesis(providers: ReturnType<typeof configuredSynthesisProvi
   return providers.find(provider => provider.providerId === preferred) ?? providers[0];
 }
 
-function authorizationProvider(id: string) {
-  const provider = authorizationProviders.find(provider => provider.id === id);
-  if (!provider) throw new ApiError(404, 'authorization_provider_missing', t('errors.authorizationProviderMissing'));
-  return provider;
-}
-
 export class ModelProviders {
   private runtime?: Promise<ModelRuntime>;
-  private login?: Login;
+  readonly oauth: OAuthSession;
 
   private readonly speech: SpeechConnections;
 
-  constructor(private readonly config: AppConfig) { this.speech = new SpeechConnections(config); }
+  constructor(private readonly config: AppConfig) {
+    this.speech = new SpeechConnections(config);
+    this.oauth = new OAuthSession(
+      config.piDir,
+      () => this.getRuntime(),
+      () => this.speech.select('chatgpt', 'if-empty'),
+      () => { if (this.speech.readSettings().activeId === 'chatgpt') this.speech.select(null); },
+    );
+  }
 
   async speechSettings(): Promise<SpeechSettings> {
     const stored = this.speech.readSettings();
@@ -142,6 +131,7 @@ export class ModelProviders {
     return { ...catalog, models: catalog.models.map(model => ({
       id: `${model.provider}/${model.id}`, name: model.name, provider: model.provider,
       input: model.input, thinkingLevels: thinkingLevels(model),
+      ...(model.contextWindow > 0 ? { contextWindow: model.contextWindow } : {}),
     })) };
   }
 
@@ -210,10 +200,7 @@ export class ModelProviders {
       connections: listModelConnections(this.config, runtime),
       providers: runtime
         .getProviders()
-        .filter(
-          (provider) =>
-            runtime.hasConfiguredAuth(provider.id),
-        )
+        .filter(provider => runtime.hasConfiguredAuth(provider.id))
         .map((provider) => ({
           id: provider.id,
           name: provider.name,
@@ -224,141 +211,8 @@ export class ModelProviders {
               (credential.type === 'oauth' || (speechProvider(provider.id) && credential.type === 'api_key')),
           ),
         })),
-      authorization: this.login?.snapshot ?? null,
+      authorization: this.oauth.snapshot,
     };
-  }
-
-  private active() {
-    return (
-      this.login &&
-      ["starting", "waiting", "exchanging"].includes(this.login.snapshot.status)
-    );
-  }
-
-  private deviceId() {
-    const file = path.join(this.config.piDir, "device-id.json");
-    if (existsSync(file))
-      return z.uuid().parse(JSON.parse(readFileSync(file, "utf8")));
-    const id = randomUUID();
-    writeFileSync(file, JSON.stringify(id), { mode: 0o600 });
-    return id;
-  }
-
-  async connect(providerId: string, id: string) {
-    authorizationProvider(providerId);
-    const runtime = await this.getRuntime();
-    if (this.login?.snapshot.id === id && this.login.snapshot.providerId === providerId) return this.login.snapshot;
-    if (this.active())
-      throw new ApiError(
-        409,
-        "authorization_busy",
-        t('errors.authorizationBusy'),
-      );
-    const deviceId = this.deviceId();
-    const login: Login = {
-      snapshot: {
-        id,
-        providerId,
-        status: "starting",
-        url: null,
-        manualInput: false,
-        error: null,
-      },
-      controller: new AbortController(),
-      done: Promise.resolve(),
-    };
-    this.login = login;
-    login.done = runtime
-      .login(
-        providerId,
-        "oauth",
-        {
-          signal: login.controller.signal,
-          notify(event) {
-            if (event.type === "auth_url") {
-              login.snapshot = {
-                ...login.snapshot,
-                status: "waiting",
-                url: event.url,
-              };
-            } else if (event.type === "progress") {
-              login.snapshot = {
-                ...login.snapshot,
-                status: "exchanging",
-                manualInput: false,
-              };
-            }
-          },
-          prompt(prompt) {
-            return new Promise<string>((resolve, reject) => {
-              const signal = prompt.signal ?? login.controller.signal;
-              const abort = () => {
-                login.submit = undefined;
-                reject(signal.reason);
-              };
-              if (signal.aborted) return abort();
-              signal.addEventListener("abort", abort, { once: true });
-              login.snapshot = { ...login.snapshot, manualInput: true };
-              login.submit = (url) => {
-                signal.removeEventListener("abort", abort);
-                login.submit = undefined;
-                login.snapshot = { ...login.snapshot, manualInput: false };
-                resolve(url);
-              };
-            });
-          },
-        },
-        { getDeviceId: () => deviceId },
-      )
-      .then(() => {
-        if (providerId === 'openai') {
-          invalidateSubscriptionCatalog(runtime);
-          this.speech.select('chatgpt', 'if-empty');
-        }
-        login.snapshot = {
-          ...login.snapshot,
-          status: "connected",
-          url: null,
-          manualInput: false,
-        };
-      })
-      .catch((error: unknown) => {
-        login.snapshot = {
-          ...login.snapshot,
-          status: login.controller.signal.aborted ? "cancelled" : "failed",
-          url: null,
-          manualInput: false,
-          error: login.controller.signal.aborted
-            ? null
-            : error instanceof Error
-              ? error.message
-              : t('errors.chatgptConnection'),
-        };
-      });
-    return login.snapshot;
-  }
-
-  async cancel(providerId: string, id: string) {
-    if (this.login?.snapshot.id !== id || this.login.snapshot.providerId !== providerId)
-      throw new ApiError(
-        409,
-        "authorization_changed",
-        t('errors.authorizationChanged'),
-      );
-    if (this.active()) this.login.controller.abort();
-    await this.login.done;
-    return this.login.snapshot;
-  }
-
-  submit(providerId: string, id: string, url: string) {
-    if (this.login?.snapshot.id !== id || this.login.snapshot.providerId !== providerId || !this.login.submit)
-      throw new ApiError(
-        409,
-        "authorization_not_waiting",
-        t('errors.callbackNotWaiting'),
-      );
-    this.login.submit(url);
-    return this.login.snapshot;
   }
 
   async disconnect(providerId: string) {
@@ -369,16 +223,7 @@ export class ModelProviders {
       if (this.speech.readSettings().activeId === providerId && !configuredSynthesisProviders(runtime).includes(registered)) this.speech.select(null);
       return this.settings();
     }
-    authorizationProvider(providerId);
-    if (this.active() && this.login!.snapshot.providerId === providerId)
-      await this.cancel(providerId, this.login!.snapshot.id);
-    const runtime = await this.getRuntime();
-    await runtime.logout(providerId);
-    if (providerId === 'openai') {
-      invalidateSubscriptionCatalog(runtime);
-      if (this.speech.readSettings().activeId === 'chatgpt') this.speech.select(null);
-    }
-    if (this.login?.snapshot.providerId === providerId) this.login = undefined;
+    await this.oauth.disconnect(providerId);
     return this.settings();
   }
 }

@@ -97,7 +97,7 @@ test('the subscription catalog filters GPT 6.2 and shares only successful respon
   expect(failed.issues).toContainEqual({ provider: 'openai', message: expect.stringContaining('503') });
   status = 200;
   const [first, second] = await Promise.all([list(), list()]);
-  const model = { id: 'openai/gpt-6.2-sol', name, provider: 'openai', input: ['text', 'image'], thinkingLevels: ['low', 'medium', 'high', 'xhigh', 'max'] };
+  const model = { id: 'openai/gpt-6.2-sol', name, provider: 'openai', input: ['text', 'image'], contextWindow: 272000, thinkingLevels: ['low', 'medium', 'high', 'xhigh', 'max'] };
   expect(first).toEqual({ models: [model], issues: [] });
   expect(second).toEqual(first);
   name = '更新后的订阅目录';

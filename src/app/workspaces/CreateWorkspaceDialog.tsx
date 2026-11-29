@@ -7,7 +7,7 @@ import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { requestJson } from '@/shared/http/request-json';
-import { CreateEntityDialog } from '@/shared/ui/EntityControls';
+import { CreateEntityDialog } from '@/shared/ui/CreateEntityDialog';
 
 import type { Workspace } from './schema';
 

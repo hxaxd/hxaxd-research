@@ -1,5 +1,9 @@
 import type { ApiErrorResponse } from './api-error';
 
+export class HttpError extends Error {
+  constructor(message: string, readonly status: number, readonly code: string) { super(message); }
+}
+
 export async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
@@ -10,7 +14,8 @@ export async function requestJson<T>(url: string, init?: RequestInit): Promise<T
   });
   const data: unknown = await response.json();
   if (!response.ok) {
-    throw new Error((data as ApiErrorResponse).error.message);
+    const { message, code } = (data as ApiErrorResponse).error;
+    throw new HttpError(message, response.status, code);
   }
   return data as T;
 }

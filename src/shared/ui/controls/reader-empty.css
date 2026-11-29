@@ -1,0 +1,32 @@
+.reader-empty {
+  max-width: 420px;
+  margin: auto;
+  padding: 44px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.reader-mark {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  background: url('/icon.svg') center / contain no-repeat;
+  filter: drop-shadow(0 6px 14px #0f172a24);
+}
+
+.reader-empty h2 {
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+  margin: 10px 0 14px;
+  overflow-wrap: anywhere;
+  font-size: 1.35rem;
+}
+
+.reader-empty p {
+  font-size: var(--type-label);
+  line-height: 1.95;
+  margin-bottom: 18px;
+}
+

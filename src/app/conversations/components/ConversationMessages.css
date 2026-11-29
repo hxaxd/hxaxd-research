@@ -14,6 +14,26 @@
   pointer-events: none;
 }
 
+.conversation-compaction { color: var(--muted); }
+.conversation-compaction summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--type-label);
+}
+.conversation-compaction summary::-webkit-details-marker { display: none; }
+.conversation-compaction summary::before,
+.conversation-compaction summary::after { content: ''; flex: 1; height: 1px; background: var(--pane-divider); }
+.conversation-compaction > .markdown { padding: 0 8px 8px; color: var(--ink); }
+.message-files { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+
+@media (pointer: coarse) {
+  .conversation-compaction summary { min-height: 44px; }
+}
+
 .conversation-messages {
   flex: 1;
   min-height: 0;

@@ -17,7 +17,7 @@ import { ApiError } from '@/shared/http/api-error';
 
 import { folderMarkerFile, importMetadataSchema, type FolderMarker, type ImportResult } from '@/app/files/schema';
 import { isPdfPath, selectMainPdf } from '@/app/files/server/main-pdf';
-import { resolveWorkspacePath, validateRelativePath } from '@/app/files/server/paths';
+import { assertMutableMaterialPath, resolveMaterialPath, validateRelativePath } from '@/app/files/server/paths';
 
 async function importDestination(root: string, workspaceId: string, target: string, name: string, single: boolean, source: string) {
   const parsed = path.parse(name);
@@ -25,7 +25,7 @@ async function importDestination(root: string, workspaceId: string, target: stri
     const availableName = suffix === 0 ? name : single
       ? `${parsed.name} (${suffix})${parsed.ext}` : `${name} (${suffix})`;
     const relative = target ? `${target}/${availableName}` : availableName;
-    const absolute = await resolveWorkspacePath(root, workspaceId, relative, true);
+    const { absolute } = await resolveMaterialPath(root, workspaceId, relative, { allowMissing: true, mutable: true });
     if (target && suffix === 0) await mkdir(path.dirname(absolute), { recursive: true });
     try {
       if (single) await copyFile(source, absolute, constants.COPYFILE_EXCL);
@@ -108,7 +108,7 @@ export async function importWorkspaceFiles(
           if (name !== 'metadata' || info.valueTruncated)
             throw new ApiError(400, 'invalid_input', t('errors.importInput'));
           metadata = parseJsonInput(importMetadataSchema, value);
-          validateRelativePath(metadata.target);
+          if (metadata.target) assertMutableMaterialPath(validateRelativePath(metadata.target));
           if (metadata.folderName && validateRelativePath(metadata.folderName, false).includes('/'))
             throw new ApiError(400, 'invalid_input', t('errors.folderName'));
         } catch (error) {

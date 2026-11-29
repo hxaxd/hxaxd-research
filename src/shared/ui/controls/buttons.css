@@ -1,0 +1,123 @@
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-size);
+  height: var(--control-size);
+  padding: 0;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+}
+
+.icon-button:active:not(:disabled),
+.button:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+@media (hover: hover) {
+  .icon-button:where(:not(:disabled, .active, [data-state='open'], [aria-pressed='true'])):hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+
+.icon-button.active,
+.icon-button[aria-pressed='true']:not(.theme-toggle),
+.icon-button[data-state='open'] {
+  color: var(--accent);
+  background: var(--soft);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 15px;
+  border: 1px solid transparent;
+  font-size: var(--type-label);
+  font-weight: 550;
+  border-radius: var(--radius-control);
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 1px 2px #0f172a1f;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+}
+
+.secondary {
+  background: var(--control);
+  border-color: var(--control-line);
+  box-shadow: var(--control-shadow);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .secondary:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--strong-line);
+  }
+}
+
+.text-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: var(--radius-item);
+  font-size: var(--type-caption);
+  font-weight: 500;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .text-action:hover {
+    background: var(--soft);
+  }
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.preview-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--inset);
+}
+
+.preview-modes button {
+  padding: 4px 10px;
+  min-height: 26px;
+  border-radius: var(--radius-item);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.preview-modes button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--control-shadow);
+}
+

@@ -1,0 +1,199 @@
+.composer-area {
+  --composer-action-size: 34px;
+  flex: none;
+  min-width: 0;
+  max-height: 65%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px var(--conversation-gutter) 14px;
+}
+
+.composer {
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-dialog);
+  padding: 8px 9px 7px;
+  background-color: var(--composer);
+  box-shadow: var(--composer-shadow);
+  transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+}
+
+.composer:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--control-line));
+  box-shadow: var(--focus-ring), var(--composer-shadow);
+}
+
+.composer-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.composer-entry > .voice-button,
+.composer-entry > .send-button:first-of-type {
+  margin-inline-start: auto;
+}
+
+.composer-entry[hidden] { display: none; }
+
+.composer-field {
+  display: grid;
+  min-width: 0;
+  flex: 1 0 100%;
+  align-self: center;
+  max-height: 7.5em;
+  overflow: hidden;
+  font-size: max(1rem, calc(16px / var(--ui-scale, 1)));
+  line-height: 1.5;
+}
+
+.composer-field textarea,
+.composer-field::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: 7.5em;
+  padding: 8px 9px 6px;
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.composer-field::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.composer-field textarea {
+  width: 100%;
+  resize: none;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.composer-field textarea::placeholder { color: var(--muted); }
+
+.composer .icon-button,
+.composer .send-button,
+.voice-confirm {
+  width: var(--composer-action-size);
+  min-width: var(--composer-action-size);
+  height: var(--composer-action-size);
+  min-height: var(--composer-action-size);
+  padding: 0;
+  border-radius: 50%;
+}
+
+.composer .send-button,
+.voice-confirm {
+  display: grid;
+  flex: none;
+  place-items: center;
+  position: relative;
+  color: var(--on-accent);
+}
+
+.composer .send-button::before,
+.voice-confirm::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.composer .send-button.stop::before { background: var(--ink); }
+.composer .send-button.stop { color: var(--paper); }
+
+.composer .send-button svg,
+.voice-confirm svg { position: relative; }
+
+.dictation {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.dictation-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-size: .928571rem;
+}
+
+.dictation-status > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recording-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.voice-time {
+  color: var(--muted);
+  font-size: .857143rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.composer-drop-overlay {
+  position: absolute;
+  inset: 4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-surface);
+  background: var(--composer);
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.composer-upload-status { display: flex; align-items: center; gap: 6px; color: var(--muted); margin-block: 4px; }
+.composer-area .error-message { margin: 6px 0; }
+
+@media (pointer: coarse) {
+  .composer-area { --composer-action-size: 44px; }
+}
+
+@container (max-width: 260px) {
+  .composer-area { padding-inline: 6px; }
+  .composer-entry .model-selector-name { display: none; }
+}
+
+.voice-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--danger-line);
+  border-radius: 6px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--type-caption);
+  line-height: 1.7;
+}
+
+.voice-error .text-action {
+  color: var(--danger);
+  text-decoration: underline;
+}
+
+.model-notice {
+  color: var(--muted);
+  font-size: var(--type-caption);
+  margin: 0 0 10px;
+  line-height: 1.8;
+}

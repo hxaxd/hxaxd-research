@@ -9,7 +9,12 @@ import { startModelServer } from '../support/model-server.ts';
 import { startWorkbenchServer } from '../support/workbench-server.mjs';
 import { checkConversationScroll } from './conversation-scroll.mjs';
 import { checkColors } from './workbench-colors.mjs';
-import { checkConcurrentFirstQuotes, checkConversationStreamRecovery, checkEditorTabsAndSplit, checkExpandedDirectoryEvent, checkFirstConversationAfterGoingBack, checkFloatingVoice, checkHtmlTrustDialog, checkModelRefreshRaces, checkReaderSurvivesDirectoryChanges, checkReadingWorkflow, checkSkillSettings } from './workbench-interactions.mjs';
+import { checkConversationComposer, checkConversationStreamRecovery, checkSkillSettings } from './interactions/composer-conversations.mjs';
+import { checkExpandedDirectoryEvent, checkReaderSurvivesDirectoryChanges, checkTextEditingAndFileManagement } from './interactions/editor-files.mjs';
+import { checkModelRefreshRaces } from './interactions/model-settings.mjs';
+import { checkConcurrentFirstQuotes, checkFirstConversationAfterGoingBack, checkHtmlTrustDialog, checkReadingWorkflow } from './interactions/quotes.mjs';
+import { checkEditorTabsAndSplit } from './interactions/tabs-split.mjs';
+import { checkFloatingVoice } from './interactions/voice.mjs';
 import { checkLayout } from './workbench-layout.mjs';
 
 const layoutOnly = process.argv[2] === '--layout';
@@ -20,7 +25,7 @@ const streamReply = new PassThrough({ objectMode: true });
 before(async () => {
   browser = await chromium.launch();
   if (url) return;
-  server = await startWorkbenchServer();
+  server = await startWorkbenchServer({}, { pdfAssets: !layoutOnly });
   model = await startModelServer({ streamReply });
   const workspace = await server.createWorkspace();
   await writeFile(path.join(workspace.directory, 'notes.txt'), 'Study material for the reading workflow.');
@@ -49,12 +54,16 @@ if (!layoutOnly) {
   test('creating a folder preserves the current reader and editing the document reloads it', () =>
     checkReaderSurvivesDirectoryChanges(browser, server));
   test('reader tabs and independent split panes persist and adapt to compact windows', () => checkEditorTabsAndSplit(browser, server));
+  test('text editing preserves drafts through disk changes and material actions update open tabs', () =>
+    checkTextEditingAndFileManagement(browser, server));
   test('floating voice sends directly with the active reading and reveals the reply', () => checkFloatingVoice(browser, server, model));
   test('an event naming only an expanded directory refreshes that directory', () => checkExpandedDirectoryEvent(browser, server));
   test('speech retries on mount and pending speech and model lists cannot override a disconnect', () => checkModelRefreshRaces(browser));
   test('HTML selections clear correctly and scripts run only after accessible confirmation', () => checkHtmlTrustDialog(browser, server));
   test('reading selections, model settings and search preserve the draft', () => checkReadingWorkflow(browser, url));
   test('skill settings and completed runs refresh slash commands without a reload', () => checkSkillSettings(browser, url));
+  test('slash compaction, composer attachments and confirmed conversation deletion work end to end', () =>
+    checkConversationComposer(browser, server, model));
   test('palette previews match the workbench and text remains legible', () => checkColors(browser, url));
   test('streaming replies follow the bottom and preserve a reader’s position in history', () =>
     checkConversationScroll(browser, url, streamReply));

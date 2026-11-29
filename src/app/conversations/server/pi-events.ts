@@ -25,7 +25,7 @@ function argsOf(value: unknown): Pick<ChatMessage, 'args'> {
 }
 
 export function toolCallArgs(value: PiMessage): [string, Record<string, unknown>][] {
-  if (value.role !== 'assistant' || typeof value.content === 'string') return [];
+  if (value.role !== 'assistant') return [];
   return value.content.flatMap(item => item.type === 'toolCall' ? [[item.id, item.arguments] as [string, Record<string, unknown>]] : []);
 }
 
@@ -58,6 +58,7 @@ export function mapPiEvent(
   liveId: string,
   imageBase: string,
   quotes?: ConversationQuote[],
+  attachments?: string[],
 ): ChatMessage[] {
   if (
     event.type === 'message_start' ||
@@ -66,7 +67,10 @@ export function mapPiEvent(
   ) {
     const message = mapPiMessage(liveId, event.message, imageBase);
     if (!message) return messages;
-    if (message.role === 'user' && quotes?.length) message.quotes = quotes;
+    if (message.role === 'user') {
+      if (quotes?.length) message.quotes = quotes;
+      if (attachments?.length) message.attachments = attachments;
+    }
     const index = messages.findIndex((item) => item.id === message.id);
     const previous = messages[index];
     if (message.role === 'tool' && previous?.role === 'tool' && previous.args) message.args = previous.args;

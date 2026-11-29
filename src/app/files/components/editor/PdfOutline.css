@@ -1,0 +1,73 @@
+.pdf-outline {
+  position: absolute;
+  z-index: 4;
+  inset: 0 auto 0 0;
+  width: min(280px, 85%);
+  overflow: auto;
+  padding: 8px;
+  background: var(--floating-surface);
+  border-right: 1px solid var(--control-line);
+  border-radius: 0 10px 10px 0;
+  box-shadow: var(--floating-shadow);
+  transform-origin: left top;
+  animation: surface-in var(--duration-fast) var(--ease-out);
+}
+
+.pdf-outline-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 8px 10px;
+  font-size: var(--type-caption);
+}
+
+.pdf-outline ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pdf-outline ul ul {
+  padding-left: 12px;
+}
+
+.pdf-outline-row {
+  display: flex;
+  align-items: center;
+}
+
+.pdf-outline-row button:not(.icon-button) {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  text-align: left;
+  border-radius: 6px;
+  font-size: var(--type-caption);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pdf-outline button:hover {
+    background: var(--hover);
+  }
+}
+
+.pdf-outline-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.pdf-outline p {
+  color: var(--muted);
+  font-size: var(--type-caption);
+  padding: 12px;
+}
+
+@media (pointer: coarse) {
+  .pdf-outline-row button {
+    min-height: 44px;
+  }
+  .pdf-outline-toggle {
+    min-width: 44px;
+  }
+}

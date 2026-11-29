@@ -1,124 +1,15 @@
 @import 'tailwindcss';
-
-@import '../shared/ui/controls.css';
+@import '../shared/ui/controls/buttons.css';
+@import '../shared/ui/controls/reader-empty.css';
+@import '../shared/ui/controls/dialogs.css';
+@import '../shared/ui/controls/switches.css';
+@import '../shared/ui/controls/control-accessories.css';
+@import '../shared/ui/controls/overlays.css';
+@import './tokens.css';
+@import './scrollbars.css';
 
 /* Tailwind skips installed packages unless they are listed here. */
 @source '../../node_modules/streamdown/dist/*.js';
-
-@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
-
-@theme inline {
-  --color-ink: var(--ink);
-  /* Streamdown uses muted as a background color. */
-  --color-muted: var(--inset);
-  --color-line: var(--line);
-  --color-paper: var(--paper);
-  --color-ground: var(--ground);
-  --color-sidebar: var(--inset);
-  --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-soft: var(--soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --color-danger-line: var(--danger-line);
-  --color-hover: var(--hover);
-  --color-inset: var(--inset);
-  --color-raised: var(--raised);
-  --color-control: var(--control);
-  --color-control-line: var(--control-line);
-  --color-strong-line: var(--strong-line);
-  --color-on-accent: var(--on-accent);
-  --color-background: var(--paper);
-  --color-foreground: var(--ink);
-  --color-border: var(--line);
-  --color-muted-foreground: var(--muted);
-
-  --color-primary: var(--accent);
-  --color-primary-foreground: var(--on-accent);
-  --color-destructive: var(--danger);
-  --radius-control: var(--radius-control);
-  --radius-surface: var(--radius-surface);
-  --font-mono: Consolas, 'Cascadia Mono', monospace;
-}
-
-@layer research-theme {
-  :root {
-    --header-height: 48px;
-    --control: color-mix(in srgb, var(--paper) 90%, var(--ground));
-    --control-line: color-mix(in srgb, var(--ink) 11%, var(--paper));
-    --inset: color-mix(in srgb, var(--paper) 40%, var(--ground));
-    --surface-rim: color-mix(in srgb, var(--ink) 9%, transparent);
-    --inset-shadow: inset 0 1px 1.5px #0f172a0a;
-    --control-shadow: 0 1px 2px #0f172a0d;
-    --reader-shadow: 0 0 0 1px var(--surface-rim), 0 1px 2px #0f172a08, 0 8px 24px #0f172a0a;
-    --composer-shadow: 0 1px 2px #0f172a0d, 0 4px 14px #0f172a0f;
-    --dialog-shadow: 0 0 0 1px var(--surface-rim), 0 12px 36px #0f172a1f, 0 24px 64px #0f172a1a;
-    --selected-edge: color-mix(in srgb, var(--accent) 36%, var(--line));
-    --field-surface: color-mix(in srgb, var(--paper) 68%, var(--ground));
-    --floating-surface: color-mix(in srgb, var(--paper) 96%, white);
-    --pane-divider: color-mix(in srgb, var(--line) 85%, var(--paper));
-    --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-  :root[data-theme='dark'] {
-    --control: color-mix(in srgb, var(--paper) 92%, var(--ink));
-    --control-line: color-mix(in srgb, var(--ink) 13%, var(--paper));
-    --floating-surface: color-mix(in srgb, var(--paper) 92%, var(--ink));
-    --surface-rim: #ffffff14;
-    --inset-shadow: inset 0 1px 2px #00000040;
-    --control-shadow: 0 1px 2px #0000004d;
-    --reader-shadow: 0 0 0 1px var(--surface-rim), 0 4px 16px #0000004d;
-    --composer-shadow: 0 2px 6px #00000059, 0 8px 22px #00000038;
-    --dialog-shadow: 0 0 0 1px var(--surface-rim), 0 16px 48px #0000008c;
-  }
-
-  :where(.materials-panel, .settings-nav,
-    .desktop-workbench[data-materials-open='true'] .header-materials,
-    .mobile-workbench[data-compact-pane='materials'] .mobile-header) {
-    --ink: var(--nav-ink);
-    --muted: var(--nav-muted);
-    --accent: var(--nav-accent);
-    --on-accent: var(--sidebar);
-    --paper: var(--sidebar);
-    --line: var(--nav-line);
-    --control-line: var(--nav-line);
-    --pane-divider: var(--nav-line);
-    --strong-line: var(--nav-muted);
-    --hover: var(--nav-hover);
-    --field: color-mix(in srgb, var(--nav-ink) 4%, var(--sidebar));
-    --soft: var(--nav-selected);
-    --selection: var(--nav-selected);
-    --focus-ring: 0 0 0 2px color-mix(in srgb, var(--nav-accent) 28%, transparent);
-    --scrollbar-thumb: color-mix(in srgb, var(--nav-ink) 22%, transparent);
-    --scrollbar-thumb-hover: color-mix(in srgb, var(--nav-ink) 40%, transparent);
-    --scrollbar-thumb-active: var(--nav-accent);
-    color: var(--ink);
-  }
-}
-
-:root {
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --duration-press: 120ms;
-  --duration-fast: 150ms;
-  --duration-base: 200ms;
-  --control-size: 32px;
-  --touch-size: 32px;
-  --radius-item: 6px;
-  --radius-control: 8px;
-  --radius-surface: 11px;
-  --radius-dialog: 14px;
-  --layer-dialog-backdrop: 50;
-  --layer-dialog: 51;
-  --layer-menu: 60;
-  --type-caption: .857143rem;
-  --type-label: .928571rem;
-  --type-section: 1.071429rem;
-  --type-title: 1.285714rem;
-  --scrollbar-size: 8px;
-  --scrollbar-thumb: color-mix(in srgb, var(--strong-line) 42%, transparent);
-  --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 56%, transparent);
-  --scrollbar-thumb-active: color-mix(in srgb, var(--accent) 70%, transparent);
-}
 
 .workbench-viewport {
   --frame-margin: 0px;
@@ -129,63 +20,10 @@
 
 @media (pointer: coarse) {
   .workbench-viewport { --frame-margin: 0px; }
-  :root {
-    --control-size: 44px;
-    --touch-size: 44px;
-  }
 }
 
 * {
   box-sizing: border-box;
-}
-
-/* Chromium ignores scrollbar pseudo-elements when scrollbar-color is set. */
-@supports not selector(::-webkit-scrollbar) {
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-}
-
-*::-webkit-scrollbar {
-  width: var(--scrollbar-size);
-  height: var(--scrollbar-size);
-}
-
-*::-webkit-scrollbar-track,
-*::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-*::-webkit-scrollbar-button {
-  display: none;
-}
-
-*::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background-color: var(--scrollbar-thumb);
-  background-clip: padding-box;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: var(--scrollbar-thumb-hover);
-  }
-}
-
-*::-webkit-scrollbar-thumb:active {
-  background-color: var(--scrollbar-thumb-active);
-}
-
-:root {
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
-  --font-reading: var(--font-ui);
-  --font-mono: ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace;
-}
-
-:root[data-reading-font='serif'] {
-  --font-reading: 'Iowan Old Style', Georgia, 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
 }
 
 body {

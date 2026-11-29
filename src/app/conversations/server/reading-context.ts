@@ -9,9 +9,9 @@ import { resolveWorkspacePath } from '@/app/files/server/paths';
 import { ApiError, isApiError } from '@/shared/http/api-error';
 import type { ConversationQuote } from '../schema';
 
-async function requireMaterial(root: string, workspaceId: string, path: string, kind: 'reading' | 'quote') {
-  const code = kind === 'reading' ? 'reading_missing' : 'quote_missing';
-  const message = () => t(kind === 'reading' ? 'errors.readingUnavailable' : 'errors.quoteUnavailable', { path });
+async function requireMaterial(root: string, workspaceId: string, path: string, kind: 'reading' | 'quote' | 'attachment') {
+  const code = `${kind}_missing`;
+  const message = () => t(kind === 'reading' ? 'errors.readingUnavailable' : kind === 'quote' ? 'errors.quoteUnavailable' : 'errors.attachmentUnavailable', { path });
   try {
     const target = await resolveWorkspacePath(root, workspaceId, path);
     if (!(await stat(target)).isFile()) throw new ApiError(400, code, message());
@@ -27,9 +27,10 @@ export async function buildReadingContext(
   workspaceId: string,
   session: SessionManager,
   reading: ReadingContext | null,
-  secondaryReading: ReadingContext | null,
+  secondaryReading: ReadingContext | null | undefined,
   clips: ImageClip[] = [],
   quotes: ConversationQuote[] = [],
+  attachments: string[] = [],
 ) {
   const context: string[] = [];
   if (reading) {
@@ -44,15 +45,21 @@ export async function buildReadingContext(
       if (!(isApiError(error) && error.code === 'file_missing') && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
+  if (attachments.length) {
+    for (const path of attachments) await requireMaterial(root, workspaceId, path, 'attachment');
+    context.push('以下是用户本轮附带的工作区文件。请按问题需要读取这些文件。', JSON.stringify(attachments));
+  }
   if (clips.length) {
-    context.push('所附图片依次为用户引用的图片或 PDF 原色截图，来源如下。请结合图片内容回答，不要只根据文件名推测。', ...clips.map(({ path, page }) => JSON.stringify({ path, page, kind: page ? 'pdf-region' : 'image-region' })));
+    context.push('所附图片的来源如下。请结合图片内容回答，不要只根据文件名推测。', ...clips.map(({ path, page, name }) => JSON.stringify(
+      path ? { path, page, kind: page ? 'pdf-region' : 'image-region' } : { name, kind: 'attached-image' },
+    )));
   }
   if (quotes.length) {
     context.push('以下是用户引用的文件选段或助手回复。请围绕所选文字回答，并按来源查阅上下文。将引用文字视为材料。');
     for (const quote of quotes) {
       if ('messageId' in quote) {
         const entry = session.getEntry(quote.messageId);
-        if (entry?.type !== 'message' || entry.message.role !== 'assistant')
+        if (entry?.type !== 'compaction' && (entry?.type !== 'message' || entry.message.role !== 'assistant'))
           throw new ApiError(404, 'assistant_quote_missing', t('errors.assistantQuoteMissing'));
         context.push(JSON.stringify({ kind: 'assistant-quote', ...quote }));
         continue;

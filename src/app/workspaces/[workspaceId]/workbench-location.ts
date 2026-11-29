@@ -16,7 +16,7 @@ export function readWorkbenchLocation(query: URLSearchParams) {
   return { reading, pane, conversation: query.get('conversation') };
 }
 
-export function writeWorkbenchLocation(change: { reading?: ReadingContext | null; pane?: Pane; conversation?: string; editorGroup?: EditorGroupId }, push = false) {
+export function writeWorkbenchLocation(change: { reading?: ReadingContext | null; pane?: Pane; conversation?: string | null; editorGroup?: EditorGroupId }, push = false) {
   const url = new URL(window.location.href);
   const query = url.searchParams;
   const pane = change.pane ?? readWorkbenchLocation(query).pane;
@@ -29,7 +29,8 @@ export function writeWorkbenchLocation(change: { reading?: ReadingContext | null
     if (reading?.mode === 'source') query.set('mode', 'source');
     else query.delete('mode');
   }
-  if (change.conversation) query.set('conversation', change.conversation);
+  if (change.conversation === null) query.delete('conversation');
+  else if (change.conversation !== undefined) query.set('conversation', change.conversation);
   if (pane === (query.has('file') ? 'reader' : 'conversation')) query.delete('pane');
   else query.set('pane', pane);
   const groupChanged = change.editorGroup !== undefined && change.editorGroup !== window.history.state?.editorGroup;

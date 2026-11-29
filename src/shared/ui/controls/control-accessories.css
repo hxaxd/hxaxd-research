@@ -1,0 +1,12 @@
+.icon-button.danger {
+  color: var(--danger);
+}
+
+.header-spacer {
+  flex: 1;
+}
+
+.tool-spinner {
+  animation: spin 1.4s linear infinite;
+}
+

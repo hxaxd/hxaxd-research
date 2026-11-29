@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-export async function startWorkbenchServer(settings = {}) {
+export async function startWorkbenchServer(settings = {}, { pdfAssets = false } = {}) {
   const root = path.resolve('.runtime/dev');
   await mkdir(root, { recursive: true });
   const project = await mkdtemp(path.join(root, 'workbench-test-'));
@@ -57,7 +57,9 @@ export async function startWorkbenchServer(settings = {}) {
     const files = ['src', 'public/icons', 'config.default.jsonc', 'package.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json'];
     await Promise.all(files.map(name => cp(path.resolve(name), path.join(project, name), { recursive: true })));
     await writeFile(configFile, JSON.stringify({ ...settings, dataDir }));
-    await promisify(execFile)(process.execPath, ['src/app/install.mjs'], { cwd: project, env });
+    const run = script => promisify(execFile)(process.execPath, [script], { cwd: project, env });
+    await run('src/app/install.mjs');
+    if (pdfAssets) await run('src/app/files/copy-pdf-assets.mjs');
     await start();
     return {
       api, createWorkspace, dataDir, templateDir, get origin() { return origin; }, get output() { return output; },

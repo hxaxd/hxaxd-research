@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { CreateWorkspaceDialog } from '@/app/workspaces/CreateWorkspaceDialog';
 import type { Workspace } from '@/app/workspaces/schema';
 import { requestJson } from '@/shared/http/request-json';
-import { EntitySwitcher } from '@/shared/ui/EntityControls';
+import { EntitySwitcher } from '@/shared/ui/EntitySwitcher';
 
 export function WorkspaceSwitcher({ workspace, workspaces, onRenamed }: {
   workspace: Workspace;

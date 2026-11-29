@@ -8,7 +8,7 @@ export function POST(request: Request, context: { params: Promise<{ providerId: 
   return handleApiRequest(request, async () => {
     const { providerId } = await context.params;
     const { id } = parseJsonInput(authorizationRequestSchema, await request.text());
-    return getAppRuntime().models.connect(providerId, id);
+    return getAppRuntime().models.oauth.connect(providerId, id);
   });
 }
 
@@ -16,6 +16,6 @@ export function DELETE(request: Request, context: { params: Promise<{ providerId
   return handleApiRequest(request, async () => {
     const { providerId } = await context.params;
     const { id } = parseJsonInput(authorizationRequestSchema, await request.text());
-    return getAppRuntime().models.cancel(providerId, id);
+    return getAppRuntime().models.oauth.cancel(providerId, id);
   });
 }

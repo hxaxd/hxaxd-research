@@ -52,6 +52,35 @@ export function closeEditorTab(layout: EditorLayout, group: EditorGroupId, path:
   } });
 }
 
+export function includesEditorPath(target: string, path: string) {
+  return path === target || path.startsWith(`${target}/`);
+}
+
+export function renameEditorPath(layout: EditorLayout, from: string, to: string): EditorLayout {
+  const rename = (path: string) => includesEditorPath(from, path) ? `${to}${path.slice(from.length)}` : path;
+  const update = (group: EditorGroup): EditorGroup => {
+    const tabs = new Map<string, EditorTab>();
+    for (const tab of group.tabs) {
+      const path = rename(tab.path);
+      if (path !== tab.path || !tabs.has(path)) tabs.set(path, path === tab.path ? tab : { ...tab, path });
+    }
+    return { tabs: [...tabs.values()], activePath: group.activePath && rename(group.activePath) };
+  };
+  return { ...layout, primary: update(layout.primary), secondary: update(layout.secondary) };
+}
+
+export function removeEditorPath(layout: EditorLayout, target: string): EditorLayout {
+  const update = (group: EditorGroup): EditorGroup => {
+    const keep = (tab: EditorTab) => !includesEditorPath(target, tab.path);
+    const index = group.tabs.findIndex(tab => tab.path === group.activePath);
+    const activePath = group.activePath && includesEditorPath(target, group.activePath)
+      ? (group.tabs.slice(index + 1).find(keep) ?? group.tabs.slice(0, index).findLast(keep))?.path ?? null
+      : group.activePath;
+    return { tabs: group.tabs.filter(keep), activePath };
+  };
+  return normalize({ ...layout, primary: update(layout.primary), secondary: update(layout.secondary) });
+}
+
 export function closeEditorSplit(layout: EditorLayout): EditorLayout {
   // Keep the other group's documents accessible as tabs when closing the split.
   const group = layout.activeGroup;
@@ -85,5 +114,5 @@ export function loadEditorLayout(workspaceId: string, reading: ReadingContext | 
 }
 
 export function saveEditorLayout(workspaceId: string, layout: EditorLayout) {
-  try { localStorage.setItem(`research-editor-layout:${workspaceId}`, JSON.stringify(layout)); } catch { /* Storage is optional. */ }
+  try { localStorage.setItem(`research-editor-layout:${workspaceId}`, JSON.stringify(layout)); } catch {}
 }

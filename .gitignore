@@ -4,6 +4,7 @@
 /public/pdf-assets/
 /next-env.d.ts
 __pycache__/
+/.ruff_cache/
 
 .env
 .env.*

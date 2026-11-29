@@ -29,4 +29,5 @@
 ## 验证
 
 - 测试覆盖全部后端 API，以 HTTP 或命令行接口为最小粒度，验证业务行为和实际结果。可以模拟外部服务，不模拟内部业务模块。不直接测试内部函数、类、调用顺序或文件数量，不在多层重复验证同一行为，不添加重量级测试。前端交互、真实模型决策、翻译链路及 Agent 工具使用按开发任务需要验证。
+- 首次运行 `npm test` 前，用 `npm run translation:setup` 初始化翻译测试环境；`npm run test:node` 只运行 TypeScript 测试。首次运行 `npm run test:browser` 或 `npm run test:layout` 前，用 `npx playwright-core install chromium` 安装 Chromium。`npm run test:coverage` 仅统计测试进程内执行的代码，不含独立服务、命令行子进程或浏览器内执行的代码。
 - Agent 工作流的真实模型调试默认使用 GPT-6 Luna；用户另有指定时，以用户要求为准。

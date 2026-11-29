@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   activeTab, closeEditorSplit, closeEditorTab, focusEditorGroup, loadEditorLayout, openEditorTab,
-  otherGroup, saveEditorLayout, updateEditorPage, type EditorGroupId, type EditorLayout,
+  includesEditorPath, otherGroup, removeEditorPath, renameEditorPath, saveEditorLayout, updateEditorPage, type EditorGroupId, type EditorLayout,
 } from '@/app/files/editor-layout';
 import { sameReading, type PdfPageRequest, type ReadingContext, type ViewMode } from '@/app/files/schema';
 
@@ -76,6 +76,21 @@ export function useEditorLayout(workspaceId: string, initial: ReadingContext | n
     commit(updateEditorPage(current.current, group, path, page));
     if (request) setPageRequests(requests => requests[group] === request ? { ...requests, [group]: null } : requests);
   }, [commit]);
+  const renamePath = useCallback((from: string, to: string) => {
+    if (from === to) return;
+    const rename = (request?: PdfPageRequest | null) => request && includesEditorPath(from, request.path)
+      ? { ...request, path: `${to}${request.path.slice(from.length)}` } : request;
+    setPageRequests(requests => ({ primary: rename(requests.primary), secondary: rename(requests.secondary) }));
+    commit(renameEditorPath(current.current, from, to));
+  }, [commit]);
+  const removePath = useCallback((target: string) => {
+    const previous = current.current;
+    const next = removeEditorPath(previous, target);
+    const keep = (request?: PdfPageRequest | null) => request && !includesEditorPath(target, request.path) ? request : null;
+    const promoted = previous.primary.tabs.length > 0 && previous.primary.tabs.every(tab => includesEditorPath(target, tab.path));
+    setPageRequests(requests => ({ primary: keep(promoted ? requests.secondary : requests.primary), secondary: promoted ? null : keep(requests.secondary) }));
+    commit(next);
+  }, [commit]);
   const navigate = useCallback((pane: Pane) => commit(current.current, pane, true), [commit]);
   const restore = useCallback((reading: ReadingContext | null) => {
     if (!reading) return;
@@ -84,5 +99,5 @@ export function useEditorLayout(workspaceId: string, initial: ReadingContext | n
     open(reading, group, undefined, false, false);
   }, [open]);
 
-  return { editors, pageRequests, open, close, closeActive, collapse, focus, swapFocus, setRatio, setMode, setPage, navigate, restore };
+  return { editors, pageRequests, open, close, closeActive, collapse, focus, swapFocus, setRatio, setMode, setPage, navigate, restore, renamePath, removePath };
 }

@@ -5,6 +5,9 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
   const systemPrompts: string[] = [];
   const userPrompts: string[] = [];
   const userTurns: string[] = [];
+  const imageUrls: string[] = [];
+  const compactionPrompts: string[] = [];
+  const compactionGates = new Set<() => void>();
   const subagentRequests: { task: string; tools: string[]; users: string[]; model: string; reasoning?: string; auth?: string; system: string }[] = [];
   const holdingSubagents = new Set<string>();
   const longSubagent = Promise.withResolvers<void>();
@@ -38,7 +41,7 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
       return;
     }
     const { messages } = body as {
-      messages: { role: string; content: string | { text?: string }[] }[];
+      messages: { role: string; content: string | { text?: string; image_url?: { url: string } }[] }[];
     };
     const text = (content: string | { text?: string }[]) =>
       typeof content === 'string' ? content : content.map(part => part.text ?? '').join('');
@@ -48,6 +51,9 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     userPrompts.push(prompt);
     const turn = messages.slice(messages.findLastIndex(message => message.role === 'assistant') + 1);
     userTurns.push(turn.filter(message => message.role === 'user').map(message => text(message.content)).join('\n'));
+    for (const { content } of turn) if (typeof content !== 'string') {
+      for (const part of content) if (part.image_url) imageUrls.push(part.image_url.url);
+    }
     if (prompt.startsWith('[CHILD:')) {
       subagentRequests.push({
         task: prompt,
@@ -71,7 +77,19 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
         index, id: `call-${name}`, type: 'function', function: { name, arguments: JSON.stringify(args) },
       })) }, 'tool_calls');
     }
-    if (prompt.startsWith('[CHILD:HOLD ')) {
+    if ((prompt.startsWith('<conversation>\n') && prompt.includes('</conversation>')) ||
+        (prompt.startsWith('# Conversation\n') && prompt.includes('Create a concise checkpoint'))) {
+      compactionPrompts.push(prompt);
+      if (prompt.includes('[HOLD-COMPACTION]')) {
+        const gate = Promise.withResolvers<void>();
+        const resume = () => { compactionGates.delete(resume); gate.resolve(); };
+        response.once('close', resume);
+        compactionGates.add(resume);
+        await gate.promise;
+        if (response.destroyed) return;
+      }
+      frame({ role: 'assistant', content: '## Earlier findings\nControl and treatment results were recorded.' }, 'stop');
+    } else if (prompt.startsWith('[CHILD:HOLD ')) {
       holdingSubagents.add(prompt);
       response.on('close', () => holdingSubagents.delete(prompt));
       frame({ role: 'assistant', content: 'Child waiting' }, null);
@@ -139,6 +157,8 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     } else {
       frame({ role: 'assistant', content: '测试回答' }, 'stop');
     }
+    response.write(`data: ${JSON.stringify({ id: 'test-completion', object: 'chat.completion.chunk', created: 0,
+      model: 'test-model', choices: [], usage: { prompt_tokens: 1234, completion_tokens: 26, total_tokens: 1260 } })}\n\n`);
     response.end('data: [DONE]\n\n');
   });
   const origin = await listenOnLoopback(server);
@@ -146,6 +166,9 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     systemPrompts,
     userPrompts,
     userTurns,
+    imageUrls,
+    compactionPrompts,
+    releaseCompaction() { for (const resume of compactionGates) resume(); },
     subagentRequests,
     holdingSubagents,
     releaseLongSubagent: longSubagent.resolve,

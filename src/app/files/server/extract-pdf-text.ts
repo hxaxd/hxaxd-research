@@ -23,7 +23,6 @@ export async function extractPdfText(
   try {
     const pdf = await task.promise;
     if (
-      startPage < 1 ||
       startPage > pdf.numPages ||
       endPage < startPage ||
       endPage - startPage >= limits.pdfPages

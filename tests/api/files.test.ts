@@ -92,15 +92,109 @@ test('batch imports accept the configured file count and reject larger batches w
   expect(await (await api('/files')).json()).not.toContainEqual(expect.objectContaining({ name: 'rejected' }));
 });
 
-test('renaming a material directory makes its contents available at the new path', async () => {
+async function expectFileError(response: Response, status: number, code: string) {
+  expect(response.status).toBe(status);
+  expect(await response.json()).toMatchObject({ error: { code } });
+}
+
+const materialFile = (path: string) => '/file?' + new URLSearchParams({ path });
+
+test('creates an empty text file without overwriting an existing path', async () => {
+  const create = (path: string, content?: string) => api('/files', json('POST', { path, kind: 'file', content }));
+  const created = await create('draft.txt');
+  expect(created.status).toBe(201);
+  expect(await created.json()).toEqual({ path: 'draft.txt', kind: 'file', mtimeMs: expect.any(Number) });
+  await expectFileError(await create('draft.txt', 'replacement'), 409, 'conflict');
+  expect(await (await api(materialFile('draft.txt'))).text()).toBe('');
+  await expectFileError(await create('missing/draft.txt'), 404, 'directory_missing');
+  await expectFileError(await create('large.txt', '文'.repeat(21)), 413, 'too_large');
+  await expectFileError(await create('binary.txt', '\0'), 400, 'binary_file');
+});
+
+test('text saves check the disk modification time and can explicitly overwrite a conflict', async () => {
+  const file = 'draft.txt';
+  const resource = materialFile(file);
+  await writeFile(path.join(workspace.directory, file), 'original');
+  const initial = await (await api(resource + '&format=text')).json();
+  expect(initial).toMatchObject({ path: file, text: 'original', truncated: false, mtimeMs: expect.any(Number) });
+  const save = (text: string, expectedMtimeMs = initial.mtimeMs, force = false) => api('/file', json('PUT', {
+    path: file, text, expectedMtimeMs, force,
+  }));
+  const saved = await save('已修改');
+  expect(saved.status).toBe(200);
+  const result = await saved.json();
+  expect(result).toEqual({ path: file, size: 9, mtimeMs: expect.any(Number) });
+  expect(await (await api(resource + '&format=text')).json()).toMatchObject({ text: '已修改', mtimeMs: result.mtimeMs });
+  const stale = result.mtimeMs - 1000;
+  await expectFileError(await save('stale', stale), 409, 'file_changed');
+  expect(await (await api(resource)).text()).toBe('已修改');
+  expect((await save('overwrite', stale, true)).status).toBe(200);
+  await expectFileError(await save('contains\0NUL', stale, true), 400, 'binary_file');
+  await expectFileError(await save('文'.repeat(21), stale, true), 413, 'too_large');
+  expect(await (await api(resource)).text()).toBe('overwrite');
+});
+
+test('saving text does not replace existing binary, PDF, image or truncated content', async () => {
+  for (const [name, contents, status, code] of [
+    ['binary.bin', Buffer.from([255, 254, 253]), 400, 'binary_file'],
+    ['drawing.svg', '<svg/>', 400, 'binary_file'],
+    ['paper.pdf', '%PDF-1.5', 400, 'binary_file'],
+    ['truncated.txt', 'x'.repeat(limits.previewBytes + 1), 413, 'too_large'],
+  ] as const) {
+    await writeFile(path.join(workspace.directory, name), contents);
+    const result = await api('/file', json('PUT', { path: name, text: 'replacement', force: true }));
+    await expectFileError(result, status, code);
+    expect(Buffer.from(await (await api(materialFile(name))).arrayBuffer())).toEqual(Buffer.from(contents));
+  }
+});
+
+test('material mutations reject workspace control paths regardless of case', async () => {
+  await writeFile(path.join(workspace.directory, 'allowed.txt'), 'unchanged');
+  for (const path of ['workspace.json', 'WORKSPACE.JSON', '.pi', '.PI\\notes.txt']) {
+    await expectFileError(await api('/files', json('POST', { path, kind: 'file' })), 400, 'invalid_path');
+    await expectFileError(await api('/file', json('PUT', { path, text: 'changed', force: true })), 400, 'invalid_path');
+    await expectFileError(await api('/file', json('PATCH', { path, to: 'unused' })), 400, 'invalid_path');
+    await expectFileError(await api('/file', json('PATCH', { path: 'allowed.txt', to: path })), 400, 'invalid_path');
+    await expectFileError(await api(materialFile(path), { method: 'DELETE' }), 400, 'invalid_path');
+  }
+  expect(await (await api(materialFile('allowed.txt'))).text()).toBe('unchanged');
+  expect((await api('')).status).toBe(200);
+});
+
+test('renaming and moving materials keeps contents and rejects conflicts or self moves', async () => {
   const root = workspace.directory;
   const created = await api('/files', json('POST', { path: '论文材料' }));
   expect(created.status).toBe(201);
   expect(await created.json()).toEqual({ path: '论文材料' });
   await writeFile(path.join(root, '论文材料', '原文.md'), '# 论文');
-  await rename(path.join(root, '论文材料'), path.join(root, '任意目录'));
-  expect(await (await api('/files')).json()).toContainEqual(expect.objectContaining({ path: '任意目录', kind: 'directory' }));
-  expect(await (await api('/file?path=任意目录/原文.md')).text()).toBe('# 论文');
+  const move = (path: string, to: string) => api('/file', json('PATCH', { path, to }));
+  expect(await (await move('论文材料/原文.md', '论文材料/Note.md')).json()).toEqual({ path: '论文材料/原文.md', to: '论文材料/Note.md' });
+  expect((await move('论文材料/Note.md', '论文材料/NOTE.md')).status).toBe(200);
+  expect(await (await move('论文材料/NOTE.md', '论文材料/NOTE.md')).json()).toEqual({ path: '论文材料/NOTE.md', to: '论文材料/NOTE.md' });
+  await expectFileError(await move('论文材料', '论文材料/子目录'), 400, 'invalid_path');
+  expect((await move('论文材料', '任意目录/归档')).status).toBe(200);
+  expect(await (await api('/files?path=任意目录')).json()).toContainEqual(expect.objectContaining({ path: '任意目录/归档', kind: 'directory' }));
+  expect(await (await api(materialFile('任意目录/归档/NOTE.md'))).text()).toBe('# 论文');
+  await writeFile(path.join(root, 'existing.md'), 'existing');
+  await expectFileError(await move('任意目录/归档/NOTE.md', 'existing.md'), 409, 'conflict');
+  expect(await (await api(materialFile('existing.md'))).text()).toBe('existing');
+});
+
+test('deleting a material removes the file or directory tree, not its siblings', async () => {
+  const root = workspace.directory;
+  await mkdir(path.join(root, 'tree', 'child'), { recursive: true });
+  await writeFile(path.join(root, 'tree', 'child', 'keep-until-delete.txt'), 'a');
+  await writeFile(path.join(root, 'remove.txt'), 'b');
+  await writeFile(path.join(root, 'sibling.txt'), 'c');
+  for (const target of ['remove.txt', 'tree']) {
+    const resource = materialFile(target);
+    const deleted = await api(resource, { method: 'DELETE' });
+    expect(deleted.status).toBe(200);
+    expect(await deleted.json()).toEqual({ path: target });
+    await expectFileError(await api(resource, { method: 'DELETE' }), 404, 'file_missing');
+  }
+  expect((await api(materialFile('tree/child/keep-until-delete.txt'))).status).toBe(404);
+  expect(await (await api(materialFile('sibling.txt'))).text()).toBe('c');
 });
 
 test('directory creation checks paths and reports conflicts without replacing existing materials', async () => {

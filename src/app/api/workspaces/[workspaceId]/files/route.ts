@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { handleApiRequest, parseInput, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import {
-  createDirectorySchema,
+  createMaterialSchema,
   fileListQuerySchema,
   folderMarkerFile,
   folderMarkerRequestSchema,
@@ -12,6 +12,7 @@ import {
 } from '@/app/files/schema';
 import { findMainPdf } from '@/app/files/server/main-pdf';
 import { resolveMaterialPath } from '@/app/files/server/paths';
+import { checkTextContent } from '@/app/files/server/read-file';
 import { getWorkspace } from '@/app/workspaces/workspaces';
 import { getAppRuntime } from '@/app/runtime';
 import { ApiError } from '@/shared/http/api-error';
@@ -38,9 +39,9 @@ export function PATCH(request: Request, context: Context) {
     const { workspaceId } = await validatedIds(context);
     getWorkspace(app.config.workspaceDir, workspaceId);
     const input = parseJsonInput(folderMarkerRequestSchema, await request.text());
-    const { relative, absolute: directory } = await resolveMaterialPath(app.config.workspaceDir, workspaceId, input.path);
+    const { relative, absolute: directory } = await resolveMaterialPath(app.config.workspaceDir, workspaceId, input.path, { mutable: true });
     if (!(await stat(directory)).isDirectory()) throw new ApiError(400, 'invalid_input', t('errors.folderRequired'));
-    const target = path.join(directory, folderMarkerFile);
+    const { absolute: target } = await resolveMaterialPath(app.config.workspaceDir, workspaceId, `${relative}/${folderMarkerFile}`, { mutable: true, allowMissing: true });
     if (!input.type) {
       await rm(target, { force: true });
       return Response.json({ path: relative });
@@ -71,16 +72,20 @@ export function POST(request: Request, context: Context) {
     const app = getAppRuntime();
     const { workspaceId } = await validatedIds(context);
     getWorkspace(app.config.workspaceDir, workspaceId);
-    const input = parseJsonInput(createDirectorySchema, await request.text());
-    const { relative: safe, absolute: target } = await resolveMaterialPath(app.config.workspaceDir, workspaceId, input.path, { allowMissing: true });
+    const input = parseJsonInput(createMaterialSchema, await request.text());
+    const { relative: safe, absolute: target } = await resolveMaterialPath(app.config.workspaceDir, workspaceId, input.path, { allowMissing: true, mutable: true });
     try {
-      await mkdir(target);
+      if (input.kind === 'directory') await mkdir(target);
+      else {
+        checkTextContent(input.content, app.config.files.textBytes);
+        await writeFile(target, input.content, { encoding: 'utf8', flag: 'wx' });
+      }
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === 'EEXIST') throw new ApiError(409, 'conflict', t('errors.pathExists'));
       if (code === 'ENOENT') throw new ApiError(404, 'directory_missing', t('errors.parentMissing'));
       throw error;
     }
-    return Response.json({ path: safe }, { status: 201 });
+    return Response.json({ path: safe, ...(input.kind === 'file' && { kind: 'file', mtimeMs: (await stat(target)).mtimeMs }) }, { status: 201 });
   });
 }

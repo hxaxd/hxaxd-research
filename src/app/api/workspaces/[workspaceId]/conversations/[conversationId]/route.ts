@@ -11,7 +11,15 @@ type Context = {
 export function GET(request: Request, context: Context) {
   return handleApiRequest(request, async () => {
     const { workspaceId, conversationId } = await validatedIds(context);
-    return getAppRuntime().sessions.snapshot(workspaceId, conversationId);
+    const app = getAppRuntime();
+    return app.sessions.snapshot(workspaceId, conversationId, await app.models.getRuntime());
+  });
+}
+
+export function DELETE(request: Request, context: Context) {
+  return handleApiRequest(request, async () => {
+    const { workspaceId, conversationId } = await validatedIds(context);
+    return getAppRuntime().sessions.remove(workspaceId, conversationId);
   });
 }
 

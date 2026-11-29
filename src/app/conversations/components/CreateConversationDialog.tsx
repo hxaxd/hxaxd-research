@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { useRef } from 'react';
 
 import { requestJson } from '@/shared/http/request-json';
-import { CreateEntityDialog } from '@/shared/ui/EntityControls';
+import { CreateEntityDialog } from '@/shared/ui/CreateEntityDialog';
 
 import type { Conversation } from '../schema';
 

@@ -8,6 +8,24 @@ import { ApiError } from '@/shared/http/api-error';
 
 import { resolveWorkspacePath } from './paths';
 
+export function checkTextContent(text: string, maxBytes: number) {
+  if (Buffer.byteLength(text, 'utf8') > maxBytes)
+    throw new ApiError(413, 'too_large', t('errors.textSize'));
+  if (text.includes('\0')) throw new ApiError(400, 'binary_file', t('errors.binaryFile'));
+}
+
+export function decodeTextFile(bytes: Buffer) {
+  if (!bytes.includes(0)) {
+    const decoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
+    try {
+      return decoder.decode(bytes);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ERR_ENCODING_INVALID_ENCODED_DATA') throw error;
+    }
+  }
+  throw new ApiError(400, 'binary_file', t('errors.binaryFile'));
+}
+
 export async function readWorkspaceText(
   config: AppConfig,
   workspaceId: string,
@@ -19,18 +37,18 @@ export async function readWorkspaceText(
   if (info.size > config.files.textBytes)
     throw new ApiError(413, 'too_large', t('errors.textSize'));
   const bytes = await readFile(file);
-  if (bytes.includes(0))
-    throw new ApiError(400, 'binary_file', t('errors.binaryFile'));
+  const decoded = decodeTextFile(bytes);
   const truncated = bytes.length > config.files.previewBytes;
   // Streaming decoding leaves an unfinished final UTF-8 sequence buffered.
   const text = truncated
     ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes.subarray(0, config.files.previewBytes), { stream: true })
-    : bytes.toString('utf8');
+    : decoded;
   return {
     path: relative,
     text,
     offset: 0,
     truncated,
     size: bytes.length,
+    mtimeMs: info.mtimeMs,
   };
 }

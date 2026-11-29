@@ -1,0 +1,15 @@
+.composer-attachments { margin: 4px 4px 2px; }
+.composer-files { display: flex; flex-wrap: wrap; gap: 4px; }
+.composer-file {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+}
+.composer-file .file-attachment-chip { background: transparent; }
+.composer-attachments .composer-clips { padding: 4px 0; gap: 6px; }
+.composer-attachments .image-attachment { width: 116px; }
+.composer-attachments .image-attachment img { height: 56px; }
+.composer-attachments .composer-clip > .icon-button { inset-inline-end: 2px; }

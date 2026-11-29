@@ -8,6 +8,6 @@ export function POST(request: Request, context: { params: Promise<{ providerId: 
   return handleApiRequest(request, async () => {
     const { providerId } = await context.params;
     const { id, url } = parseJsonInput(authorizationCallbackSchema, await request.text());
-    return getAppRuntime().models.submit(providerId, id, url);
+    return getAppRuntime().models.oauth.submit(providerId, id, url);
   });
 }

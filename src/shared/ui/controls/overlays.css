@@ -1,0 +1,83 @@
+.menu-label {
+  padding: 6px 9px 8px;
+  color: var(--muted);
+  font-size: 0.785714rem;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 6px;
+  background: var(--line);
+}
+
+.menu-surface {
+  z-index: var(--layer-menu);
+  padding: 5px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-surface);
+  color: var(--ink);
+  background: var(--floating-surface);
+  box-shadow: var(--floating-shadow);
+  transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, center)));
+  animation: surface-in var(--duration-fast) var(--ease-out);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    .menu-surface {
+      background: color-mix(in srgb, var(--floating-surface) 95%, transparent);
+      backdrop-filter: blur(6px);
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dialog-overlay { backdrop-filter: none; }
+}
+
+[data-radix-popper-content-wrapper] {
+  zoom: calc(1 / var(--ui-scale, 1));
+}
+
+[data-radix-popper-content-wrapper] > * {
+  zoom: var(--ui-scale, 1);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 7px 10px;
+  font-size: var(--type-label);
+  border-radius: var(--radius-item);
+  cursor: pointer;
+  outline: none;
+}
+
+.menu-item[data-highlighted] {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.menu-surface[data-state='closed'] {
+  animation: surface-out var(--duration-press) var(--ease-out) both;
+  pointer-events: none;
+}
+
+.dialog-overlay[data-state='closed'],
+.dialog-content[data-state='closed'] {
+  animation: fade-out var(--duration-press) ease both;
+  pointer-events: none;
+}
+
+.dialog-content :where(input:not([type='range'], [type='file'], [type='radio'], [type='checkbox']), textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .menu-item {
+    min-height: 44px;
+  }
+}

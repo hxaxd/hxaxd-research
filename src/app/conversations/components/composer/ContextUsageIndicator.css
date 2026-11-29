@@ -1,0 +1,21 @@
+.context-usage {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--composer-action-size);
+  padding-inline: 6px;
+  border-radius: var(--radius-item);
+  color: var(--muted);
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.context-usage[data-high='true'] { color: var(--danger); }
+
+@media (hover: hover) and (pointer: fine) {
+  .context-usage:hover { background: var(--hover); }
+}
+
+.context-usage-popover { display: grid; }
+.context-usage-popover > span { padding: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.context-usage-popover .menu-item { min-height: 44px; }

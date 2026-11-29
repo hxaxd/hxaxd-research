@@ -37,21 +37,21 @@ Read, ask questions, and make decisions on your mobile device. AI handles files 
   <tr>
     <td width="50%" valign="top">
       <h3>Take your research environment with you</h3>
-      <p>Run the workbench on your own computer and use it through a browser. Connect from mobile devices with <a href="https://github.com/hxaxd/remote-everything">Remote Everything</a>, keeping your files, dependencies, and computation in the same environment.</p>
+      <p>Use <a href="https://github.com/hxaxd/remote-everything">Remote Everything</a> to reach your computer from your mobile browser, while your files and experiments stay in your research environment.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Keep reading. Speak your next step.</h3>
-      <p>Use voice input directly on the page. The assistant knows your current file and PDF page. Select a passage or a region of an image to ask about it, and open generated results directly, with less app switching and context copying.</p>
+      <p>When a question comes up, ask the assistant aloud without leaving what you’re reading.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h3>Settle into reading on your tablet</h3>
-      <p>The layout and touch controls are designed for landscape tablets. Core actions work without a mouse or physical keyboard. Collapse sidebars, resize panes, and move between reading and discussion comfortably during long sessions.</p>
+      <p>Read documents side by side on a landscape tablet to compare methods and conclusions across papers.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Use the ChatGPT subscription you already have</h3>
-      <p>Connect ChatGPT and use eligible subscription allowances for your research. Other model providers and compatible APIs are supported, with separate configuration for speech services.</p>
+      <p>Use an eligible ChatGPT subscription to keep reading papers and running experiments.</p>
     </td>
   </tr>
 </table>
@@ -84,19 +84,19 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 sh ./install.sh
 ```
 
-The script installs dependencies, prepares runtime configuration and templates, and builds the application. Start it with:
+After installation, start the workbench:
 
 ```sh
 npm start -- --hostname 127.0.0.1 --port 8642
 ```
 
-The default listening address is `127.0.0.1`, on port `8642`. Open **<http://127.0.0.1:8642>**.
+Open **<http://127.0.0.1:8642>** in your browser.
 
 ## Start with a research question
 
-1. Create a workspace, then import a PDF, documents, or an entire materials directory.
-2. Open a document, select a passage or an image region, and ask a question. You can also tap the microphone and speak.
-3. Ask the assistant to turn the discussion into notes, a translation, or a draft, or take it further with experiment scripts. Review results, make changes, and keep working in the same workspace.
+1. Create a workspace and import the materials relevant to your question.
+2. Read through the materials and ask the assistant aloud when a question comes up.
+3. Turn the discussion into notes or a draft, then keep working in the same workspace.
 
 <details>
 <summary><b>Find papers → Translate → Understand together</b></summary>
@@ -126,7 +126,7 @@ The default listening address is `127.0.0.1`, on port `8642`. Open **<http://127
 <details>
 <summary><b>Storage, model calls, and execution permissions</b></summary>
 
-- **Local storage:** Materials, conversations, and model credentials are saved in `.runtime/data/` by default. Change `dataDir` in `.runtime/config.jsonc` to use another location. Back up the entire data directory.
+- **Local storage:** Materials, conversations, and model credentials are saved in `.runtime/data/` by default.
 - **Model calls:** When using a cloud service, relevant context is sent to the provider you choose.
 - **Personal use:** No platform account is required. The workbench listens on the loopback interface by default. The agent can access files and programs permitted by the account running it.
 
@@ -134,13 +134,7 @@ The default listening address is `127.0.0.1`, on port `8642`. Open **<http://127
 
 ## Contributing
 
-Run `npm run translation:setup` once to install the Python environment for translation tests. Use `npm test` to run the API and command suites or `npm run test:node` to run just the TypeScript tests.
-
-`npm run test:coverage` measures code executed in the test process. The report excludes code executed by the separate workbench server, command-line subprocesses, and the browser.
-
-Install Chromium once with `npx playwright-core install chromium`. Run `npm run test:browser` to check desktop and touch layouts, reading selections, themes, and conversation scrolling. The suite creates a temporary workspace and uses a local model fixture. To check layout alone, use `npm run test:layout` or supply an existing workspace with `npm run test:layout -- "<workspace URL with an existing conversation>"`.
-
-Share your research workflows, report usability issues, or contribute code. Please submit questions and suggestions through [Issues](https://github.com/hxaxd/hxaxd-research/issues).
+Share your research workflows or report problems in [Issues](https://github.com/hxaxd/hxaxd-research/issues); code contributions are welcome too.
 
 <p align="center">
   <a href="LICENSE">MIT License</a> &nbsp;·&nbsp; © 2026 hxaxd

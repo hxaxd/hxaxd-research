@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { maxImageClips, imageClipSchema, readingContextSchema, quoteTextSchema, textQuoteSchema } from '@/app/files/schema';
+import { fileAttachmentsSchema, maxImageClips, imageClipSchema, readingContextSchema, quoteTextSchema, textQuoteSchema, type ImageClip } from '@/app/files/schema';
 import { thinkingLevelSchema } from '@/app/models/schema';
 import { createNamedSchema, idSchema } from '@/shared/schema';
 
@@ -23,9 +23,20 @@ export const sendMessageSchema = z.object({
   reading: readingContextSchema.nullable().default(null),
   secondaryReading: readingContextSchema.nullable().optional(),
   clips: z.array(imageClipSchema).max(maxImageClips).optional(),
+  attachments: fileAttachmentsSchema.optional(),
   quotes: textQuotesSchema.optional(),
   queueIfBusy: z.boolean().optional(),
 });
+export const compactConversationSchema = z.object({
+  model: z.string().min(1),
+  instructions: z.string().trim().max(4000).optional(),
+});
+export const compactConversationResultSchema = z.object({
+  summary: z.string(),
+  tokensBefore: z.number().int().nonnegative(),
+  firstKeptEntryId: z.string().min(1),
+});
+export const deleteConversationResultSchema = z.object({ id: idSchema });
 export const stopRunSchema = z.object({ id: idSchema, pending: z.boolean().optional() });
 export const answerQuestionSchema = z.object({
   id: z.string().min(1),
@@ -56,9 +67,16 @@ const queuedMessageSchema = z.object({ id: idSchema, text: z.string(), status: z
 export const messageSubmissionSchema = z.union([
   runSchema, queuedMessageSchema, z.object({ id: idSchema, status: z.literal('received') }),
 ]);
+const contextUsageSchema = z.object({
+  tokens: z.number().int().nonnegative().nullable(),
+  contextWindow: z.number().int().positive(),
+  percent: z.number().min(0).max(100).nullable(),
+});
 const chatMessageSchema = z.object({
   id: z.string(),
-  role: z.enum(['user', 'assistant', 'tool']),
+  role: z.enum(['user', 'assistant', 'tool', 'compaction']),
+  tokensBefore: z.number().int().nonnegative().optional(),
+  attachments: fileAttachmentsSchema.optional(),
   text: z.string(),
   images: z.array(z.object({ url: z.string() })).optional(),
   quotes: textQuotesSchema.optional(),
@@ -71,6 +89,8 @@ const chatMessageSchema = z.object({
 export const conversationSnapshotSchema = z.object({
   revision: z.number(),
   messages: z.array(chatMessageSchema),
+  contextUsage: contextUsageSchema.nullable().optional(),
+  compacting: z.boolean().optional(),
   run: runSchema.nullable(),
   queue: z.array(queuedMessageSchema),
   error: z.string().nullable(),
@@ -88,4 +108,6 @@ export type QueuedMessage = z.infer<typeof queuedMessageSchema>;
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
 export type ConversationSnapshot = z.infer<typeof conversationSnapshotSchema>;
 export type ConversationEvent = z.infer<typeof conversationEventSchema>;
-export type SendMessage = z.infer<typeof sendMessageSchema>;
+export type ContextUsage = z.infer<typeof contextUsageSchema>;
+export type CompactConversation = z.infer<typeof compactConversationSchema>;
+export type SendMessage = Omit<z.infer<typeof sendMessageSchema>, 'clips'> & { clips?: ImageClip[] };

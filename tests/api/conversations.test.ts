@@ -50,9 +50,15 @@ beforeEach(async () => {
   expect(response.status).toBe(201);
   model.userPrompts.length = 0;
   model.subagentRequests.length = 0;
+  model.compactionPrompts.length = 0;
+  model.imageUrls.length = 0;
 });
 afterEach(async () => {
-  const { run } = await snapshot();
+  model.releaseCompaction();
+  const response = await api();
+  if (response.status === 404) return;
+  expect(response.status).toBe(200);
+  const { run } = await response.json() as ConversationSnapshot;
   if (run?.status === 'running') await api('/stop', json('POST', { id: run.id }));
 });
 afterAll(async () => { await server?.close(); await model?.close(); });
@@ -76,6 +82,95 @@ test('file editing persists, duplicate sends do not repeat work, and conversatio
   expect((await snapshot()).messages).toEqual(first.messages);
   const missing = '/workspaces/' + randomUUID() + '/conversations/' + conversationId;
   expect((await server.api(missing + '/messages', json('POST', { id: randomUUID(), text: 'hello', model: 'test/test-model' }))).status).toBe(404);
+});
+
+test('an idle conversation can be deleted and no longer appears in its workspace', async () => {
+  const deleted = await api('', { method: 'DELETE' });
+  expect(deleted.status).toBe(200);
+  expect(await deleted.json()).toEqual({ id: conversationId });
+  expect(await (await server.api(workspace.resource + '/conversations')).json()).toEqual([]);
+  const missing = await api('', { method: 'DELETE' });
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toMatchObject({ error: { code: 'not_found' } });
+  expect((await api()).status).toBe(404);
+});
+
+test('deleting a running conversation cancels its pending question and discards queued work', async () => {
+  await message('[ASK]');
+  await expect.poll(async () => (await snapshot()).messages.some(item => item.question)).toBe(true);
+  const queued = await message('Must not run after deletion', { queueIfBusy: true });
+  expect(await queued.json()).toMatchObject({ status: 'queued' });
+  const busy = await api('/compact', json('POST', { model: 'test/test-model' }));
+  expect(busy.status).toBe(409);
+  expect(await busy.json()).toMatchObject({ error: { code: 'busy' } });
+  expect((await api('', { method: 'DELETE', signal: AbortSignal.timeout(5000) })).status).toBe(200);
+  expect((await api()).status).toBe(404);
+  expect(model.userPrompts).not.toContain('Must not run after deletion');
+});
+
+test('manual compaction streams activity, uses the supplied instructions and persists the summary and context usage', async () => {
+  const compact = (instructions?: string) => api('/compact', json('POST', { model: 'test/test-model', instructions }));
+  expect((await snapshot()).contextUsage).toBeNull();
+  const empty = await compact();
+  expect(empty.status).toBe(400);
+  expect(await empty.json()).toMatchObject({ error: { code: 'nothing_to_compact' } });
+  for (const label of ['Control', 'Treatment', 'Verification']) {
+    expect((await message(`${label} trial. ` + 'Observed and recorded a stable measurement. '.repeat(1100))).status).toBe(202);
+    await waitForRun();
+  }
+  const estimate = { tokens: 1260, contextWindow: 32000, percent: 1260 / 32000 * 100 };
+  expect((await snapshot()).contextUsage).toEqual(estimate);
+  const events = await conversationEvents();
+  try {
+    await events.read();
+    const pending = compact('Preserve the trial results [HOLD-COMPACTION]');
+    const ready = await Promise.race([
+      events.read().then(event => ({ event })),
+      pending.then(async response => ({ outcome: `${response.status}: ${await response.clone().text()}` })),
+    ]);
+    expect(ready).toMatchObject({ event: { snapshot: { compacting: true } } });
+    await expect.poll(() => model.compactionPrompts.some(prompt => prompt.includes('Additional focus: Preserve the trial results'))).toBe(true);
+    expect((await compact()).status).toBe(409);
+    model.releaseCompaction();
+    const response = await pending;
+    expect(response.status, await response.clone().text()).toBe(200);
+    const result = await response.json();
+    expect(result).toEqual({ summary: expect.stringContaining('Earlier findings'), tokensBefore: expect.any(Number), firstKeptEntryId: expect.any(String) });
+    let event;
+    do { event = await events.read(); } while (event.snapshot.compacting);
+    expect(event.snapshot.messages).toContainEqual(expect.objectContaining({ role: 'compaction', text: result.summary, tokensBefore: result.tokensBefore }));
+    expect(event.snapshot.contextUsage).toEqual({ tokens: null, contextWindow: 32000, percent: null });
+  } finally { events.close(); model.releaseCompaction(); }
+  await server.restart();
+  expect((await snapshot()).messages.at(-1)).toMatchObject({ role: 'compaction', text: expect.stringContaining('Earlier findings') });
+  expect((await snapshot()).contextUsage).toEqual({ tokens: null, contextWindow: 32000, percent: null });
+  await message('Continue after compaction');
+  expect((await waitForRun()).contextUsage).toEqual(estimate);
+});
+
+test('file attachments are validated, deduplicated and persisted with multi-format images', async () => {
+  await writeFile(path.join(workspace.directory, 'notes.txt'), 'experiment');
+  const missing = await message('Check files', { attachments: ['missing.txt'] });
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toMatchObject({ error: { code: 'attachment_missing' } });
+  const data = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  expect((await message('No image source', { clips: [{ data }] })).status).toBe(400);
+  expect((await message('Too many paths', { attachments: Array(9).fill('notes.txt') })).status).toBe(400);
+  expect((await message('Check files', { attachments: ['notes.txt', 'notes.txt'], clips: [
+    { name: 'pasted.gif', mimeType: 'image/gif', data },
+    { name: 'selection.webp', mimeType: 'image/webp', data: 'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA' },
+  ] })).status).toBe(202);
+  const saved = (await waitForRun()).messages.find(item => item.role === 'user')!;
+  expect(saved.attachments).toEqual(['notes.txt']);
+  expect(model.userTurns.at(-1)).toContain('["notes.txt"]');
+  expect(model.userTurns.at(-1)).toContain('"kind":"attached-image"');
+  expect(model.imageUrls.slice(-2)).toEqual([expect.stringMatching(/^data:image\/gif;/), expect.stringMatching(/^data:image\/webp;/)]);
+  expect(saved.images).toHaveLength(2);
+  for (const [index, mime] of ['image/gif', 'image/webp'].entries()) {
+    const image = await fetch(server.origin + saved.images![index].url);
+    expect(image.status).toBe(200);
+    expect(image.headers.get('content-type')).toBe(mime);
+  }
 });
 
 test('stream updates preserve prior messages and reconnect with a complete snapshot', async () => {

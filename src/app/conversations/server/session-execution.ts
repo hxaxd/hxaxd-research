@@ -1,0 +1,175 @@
+import 'server-only';
+
+import { createHash } from 'node:crypto';
+import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
+
+import type { AppConfig } from '@/app/config.mjs';
+import type { ReaderController } from '@/app/files/server/reader';
+import { text as t } from '@/app/i18n/server.mjs';
+import type { ModelProviders } from '@/app/models/server/providers';
+import { readAssistantPrompt } from '@/app/settings/server/assistant-prompt';
+import { readWorkspaceMemory } from '@/app/workspaces/server/memory';
+import { ApiError, isApiError } from '@/shared/http/api-error';
+
+import type { CompactConversation, ConversationRun, ConversationSnapshot, UserQuestion } from '../schema';
+import { skillCommandPrefix } from '../skill-command';
+import { openConversation } from './conversations';
+import { readConversationHistory, submissionEntryType } from './history';
+import { mapPiEvent } from './pi-events';
+import { createPiSession } from './session';
+import type { PendingSubmission } from './session-submissions';
+import { activeSkills } from './skills';
+
+export type SessionExecutionState = {
+  snapshot: ConversationSnapshot;
+  session?: { agent: AgentSession; signature: string };
+};
+
+type ConversationKey = { workspaceId: string; id: string };
+type ExecutionCallbacks = {
+  signal: AbortSignal;
+  ask: (question: UserQuestion, signal?: AbortSignal) => Promise<string | null>;
+  emit: (run?: ConversationRun) => void;
+  finish: () => void;
+};
+
+export function sessionUsage(session: AgentSession) {
+  const usage = session.getContextUsage();
+  return usage ? { ...usage, percent: usage.percent === null ? null : Math.min(100, usage.percent) } : null;
+}
+
+export class SessionExecution {
+  constructor(
+    private readonly config: AppConfig,
+    private readonly providers: ModelProviders,
+    private readonly reader: ReaderController,
+  ) {}
+
+  private updateCompaction(record: SessionExecutionState, session: AgentSession, event: AgentSessionEvent, workspaceId: string, id: string, signal: AbortSignal) {
+    if (event.type === 'compaction_start') {
+      record.snapshot = { ...record.snapshot, compacting: true };
+      if (signal.aborted) session.abortCompaction();
+    } else if (event.type === 'compaction_end') {
+      record.snapshot = {
+        ...record.snapshot, compacting: false, contextUsage: sessionUsage(session),
+        ...(event.result && { messages: readConversationHistory(session.sessionManager, workspaceId, id) }),
+      };
+    }
+  }
+
+  private async sessionFor(record: SessionExecutionState, conversation: ConversationKey, input: Pick<PendingSubmission['input'], 'model' | 'thinkingLevel' | 'clips'>, { signal, ask }: ExecutionCallbacks) {
+    const selection = await this.providers.resolve(input.model, signal);
+    if (input.clips?.length && !selection.model.input.includes('image'))
+      throw new ApiError(400, 'image_not_supported', t('models.noImages'));
+    const additionalPrompt = readAssistantPrompt(this.config.dataDir);
+    const { memory } = readWorkspaceMemory(this.config.workspaceDir, conversation.workspaceId);
+    const skills = activeSkills(this.config, conversation.workspaceId);
+    const fingerprint = skills.map(({ entry, mtimeMs }) => [entry.id, entry.path, mtimeMs]).sort();
+    const sessionSignature = createHash('sha256').update(JSON.stringify([additionalPrompt, memory, fingerprint])).digest('hex');
+    if (record.session?.signature !== sessionSignature) {
+      const agent = await createPiSession(
+        this.config, selection, conversation.workspaceId, conversation.id, this.reader,
+        { additionalPrompt, memory, skills: skills.map(({ skill }) => skill) },
+        ask,
+        record.session?.agent.sessionManager,
+      );
+      record.session?.agent.dispose();
+      record.session = { agent, signature: sessionSignature };
+    }
+    const session = record.session.agent;
+    signal.throwIfAborted();
+    await session.setModel(selection.model);
+    if (input.thinkingLevel) session.setThinkingLevel(input.thinkingLevel);
+    signal.throwIfAborted();
+    return session;
+  }
+
+  async run(record: SessionExecutionState, conversation: ConversationKey, { input, context, requestDigest }: PendingSubmission, run: ConversationRun, callbacks: ExecutionCallbacks) {
+    const { workspaceId, id } = conversation;
+    const { emit, finish, signal } = callbacks;
+    let unsubscribe: (() => void) | undefined;
+    try {
+      const session = await this.sessionFor(record, conversation, input, callbacks);
+      let liveId = '';
+      let sequence = 0;
+      unsubscribe = session.subscribe((event) => {
+        this.updateCompaction(record, session, event, workspaceId, id, signal);
+        if (event.type === 'auto_retry_start') run.retrying = true;
+        if (event.type === 'auto_retry_end') run.retrying = false;
+        if (event.type === 'message_start') {
+          if (event.message.role === 'assistant') run.retrying = false;
+          liveId = event.message.role === 'user' ? run.id : `live:${run.id}:${sequence++}`;
+        }
+        record.snapshot = {
+          ...record.snapshot,
+          messages: mapPiEvent(event, record.snapshot.messages, liveId, `/api/workspaces/${workspaceId}/conversations/${id}/images`, input.quotes, input.attachments),
+          ...(event.type === 'message_end' && event.message.role === 'assistant' && { contextUsage: sessionUsage(session) }),
+        };
+        emit(run);
+      });
+      run.status = 'running';
+      record.snapshot = { ...record.snapshot, contextUsage: sessionUsage(session) };
+      emit(run);
+      session.sessionManager.appendCustomEntry(submissionEntryType, { id: run.id, digest: requestDigest });
+      if (context) await session.sendCustomMessage({
+        customType: 'reading-context', content: context, display: false,
+        details: { quotes: input.quotes ?? [], attachments: input.attachments ?? [] },
+      });
+      signal.throwIfAborted();
+      await session.prompt(input.text, {
+        expandPromptTemplates: input.text.startsWith(skillCommandPrefix),
+        images: input.clips?.map(({ data, mimeType }) => ({ type: 'image', mimeType, data })),
+      });
+      const last = session.messages.findLast((message) => message.role === 'assistant');
+      if (last?.stopReason === 'error')
+        throw new ApiError(502, 'model_failed', last.errorMessage || t('errors.modelFailed'));
+      run.status = signal.aborted ? 'cancelled' : 'completed';
+    } catch (error) {
+      run.status = signal.aborted ? 'cancelled' : 'failed';
+      run.errorCode = signal.aborted
+        ? null
+        : isApiError(error)
+          ? error.code
+          : 'execution_failed';
+      const message = signal.aborted ? null : error instanceof Error ? error.message : t('errors.conversationFailed');
+      record.snapshot = { ...record.snapshot, error: message };
+      if (!signal.aborted) console.error('Pi run failed', run.id, error);
+    } finally {
+      unsubscribe?.();
+      finish();
+    }
+  }
+
+  refreshHistory(record: SessionExecutionState, { workspaceId, id }: ConversationKey) {
+    record.snapshot = {
+      ...record.snapshot,
+      messages: readConversationHistory(record.session?.agent.sessionManager ?? openConversation(this.config.workspaceDir, workspaceId, id), workspaceId, id),
+      compacting: false,
+      contextUsage: record.session ? sessionUsage(record.session.agent) : record.snapshot.contextUsage,
+    };
+  }
+
+  async compact(record: SessionExecutionState, conversation: ConversationKey, input: CompactConversation, callbacks: ExecutionCallbacks) {
+    const { workspaceId, id } = conversation;
+    const { emit, finish, signal } = callbacks;
+    let unsubscribe: (() => void) | undefined;
+    try {
+      const session = await this.sessionFor(record, conversation, input, callbacks);
+      unsubscribe = session.subscribe(event => {
+        if (event.type !== 'compaction_start' && event.type !== 'compaction_end') return;
+        this.updateCompaction(record, session, event, workspaceId, id, signal);
+        if (event.type === 'compaction_start') emit();
+      });
+      const { summary, tokensBefore, firstKeptEntryId } = await session.compact(input.instructions || undefined);
+      return { summary, tokensBefore, firstKeptEntryId };
+    } catch (error) {
+      if (signal.aborted) throw new ApiError(409, 'compaction_cancelled', t('common.cancelled'));
+      if (error instanceof Error && /^(Nothing to compact|Already compacted)/i.test(error.message))
+        throw new ApiError(400, 'nothing_to_compact', t('errors.nothingToCompact'));
+      throw error;
+    } finally {
+      unsubscribe?.();
+      finish();
+    }
+  }
+}

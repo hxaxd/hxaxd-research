@@ -18,9 +18,21 @@ test('the HTTP interface publishes its OpenAPI document at the documented addres
   expect(response.statusCode).toBe(200);
   const document = await response.body.json() as { paths: Record<string, object> };
   expect(document.paths['/api/workspaces']).toHaveProperty('post');
-  expect(document.paths['/api/workspaces/{workspaceId}/file']).toHaveProperty('get');
+  expect(Object.keys(document.paths['/api/workspaces/{workspaceId}/file']).sort()).toEqual(['delete', 'get', 'patch', 'put']);
+  expect(document.paths['/api/workspaces/{workspaceId}/file']).toHaveProperty('get.responses.200.content.application/json.schema.properties.mtimeMs');
+  expect(document.paths['/api/workspaces/{workspaceId}/files']).toHaveProperty('post.requestBody.content.application/json.schema.properties.kind.default', 'directory');
   expect(Object.keys(document.paths['/api/settings/skills']).sort()).toEqual(['delete', 'get', 'patch']);
   expect(Object.keys(document.paths['/api/workspaces/{workspaceId}/memory']).sort()).toEqual(['delete', 'get']);
+  const conversation = '/api/workspaces/{workspaceId}/conversations/{conversationId}';
+  expect(document.paths[conversation]).toHaveProperty('delete.responses.200.content.application/json.schema.properties.id');
+  expect(document.paths[conversation]).toHaveProperty('get.responses.200.content.application/json.schema.properties.contextUsage.properties.percent');
+  expect(document.paths[conversation]).toHaveProperty('get.responses.200.content.application/json.schema.properties.compacting');
+  expect(document.paths[conversation + '/compact']).toHaveProperty('post.requestBody.content.application/json.schema.properties.instructions.maxLength', 4000);
+  expect(document.paths[conversation + '/compact']).toHaveProperty('post.responses.200.content.application/json.schema.properties.firstKeptEntryId');
+  expect(document.paths[conversation + '/messages']).toHaveProperty('post.requestBody.content.application/json.schema.properties.attachments.maxItems', 8);
+  expect(document.paths[conversation + '/messages']).toHaveProperty('post.requestBody.content.application/json.schema.properties.clips.items.properties.mimeType.enum',
+    ['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+  expect(document.paths['/api/models']).toHaveProperty('get.responses.200.content.application/json.schema.properties.models.items.properties.contextWindow');
 });
 
 test('the standalone web manifest serves its icons without installing a service worker', async () => {

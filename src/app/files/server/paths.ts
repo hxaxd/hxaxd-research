@@ -24,12 +24,15 @@ export function validateRelativePath(value: string, allowEmpty = true): string {
   return normalized;
 }
 
+export function assertMutableMaterialPath(relative: string) {
+  const lower = relative.toLowerCase();
+  if (!lower || lower === 'workspace.json' || lower === '.pi' || lower.startsWith('.pi/'))
+    throw new ApiError(400, 'invalid_path', t('errors.protectedMaterialPath'));
+}
+
 function isWithin(root: string, target: string): boolean {
   const relative = path.relative(root, target);
-  return (
-    relative === '' ||
-    (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
-  );
+  return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 async function resolveWorkspaceRoot(
@@ -53,16 +56,17 @@ export async function resolveWorkspacePath(
   workspaceDir: string,
   workspaceId: string,
   relative: string,
-  allowMissing = false,
 ): Promise<string> {
-  return (await resolveMaterialPath(workspaceDir, workspaceId, relative, { allowMissing, allowEmpty: true })).absolute;
+  return (await resolveMaterialPath(workspaceDir, workspaceId, relative, { allowEmpty: true })).absolute;
 }
 
 export async function resolveMaterialPath(workspaceDir: string, workspaceId: string, value: string,
-  { allowMissing = false, allowEmpty = false } = {}) {
+  { allowMissing = false, allowEmpty = false, mutable = false } = {}) {
   const safe = validateRelativePath(value, allowEmpty);
+  if (mutable) assertMutableMaterialPath(safe);
   const root = await resolveWorkspaceRoot(workspaceDir, workspaceId);
   let target = root;
+  let canonical = root;
   for (const part of safe ? safe.split('/') : []) {
     target = path.join(/* turbopackIgnore: true */ target, part);
     let resolved: string;
@@ -74,7 +78,10 @@ export async function resolveMaterialPath(workspaceDir: string, workspaceId: str
         try {
           await lstat(target);
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+            canonical = path.join(/* turbopackIgnore: true */ canonical, part);
+            continue;
+          }
           throw error;
         }
       }
@@ -82,6 +89,8 @@ export async function resolveMaterialPath(workspaceDir: string, workspaceId: str
     }
     if (!isWithin(root, resolved))
       throw new ApiError(403, 'invalid_path', t('errors.pathExternal'));
+    canonical = resolved;
+    if (mutable) assertMutableMaterialPath(path.relative(root, resolved).split(path.sep).join('/'));
   }
-  return { relative: safe, absolute: target };
+  return { relative: safe, absolute: target, canonical };
 }

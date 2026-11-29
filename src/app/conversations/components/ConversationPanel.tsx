@@ -11,10 +11,10 @@ import type { ConfiguredModel, ThinkingLevel } from '@/app/models/schema';
 
 import type { AssistantQuote, Conversation, SendMessage } from '../schema';
 import type { SkillCommand } from '../skill-command';
-import { ConversationComposer } from './ConversationComposer';
+import { ConversationComposer } from './composer/ConversationComposer';
 import { ConversationMessages } from './ConversationMessages';
 import { useConversationStream } from './use-conversation-stream';
-import type { ConversationDrafts } from './use-conversation-drafts';
+import type { ConversationDrafts } from './composer/use-conversation-drafts';
 import type { useMessageDelivery, Delivery } from './use-message-delivery';
 
 export const ConversationPanel = memo(function ConversationPanel(props: ConversationProps) {
@@ -38,6 +38,7 @@ type ConversationProps = {
   onThinkingChange: (level: ThinkingLevel) => void;
   onQuote: (quote: AssistantQuote) => Promise<void>;
   onOpenDocument: (target: ReadingContext) => void;
+  onFilesChanged: (paths: string[]) => void;
 };
 
 function ActiveConversation({
@@ -54,6 +55,7 @@ function ActiveConversation({
   reading, secondaryReading, thinking, onThinkingChange,
   onQuote,
   onOpenDocument,
+  onFilesChanged,
 }: ConversationProps) {
   const selectedModel = models.find(item => item.id === model);
   const url = `/api/workspaces/${workspaceId}/conversations/${conversation.id}`;
@@ -95,7 +97,8 @@ function ActiveConversation({
           onOpenDocument={onOpenDocument} onQuote={onQuote} url={url} />
       </div>
       <ConversationComposer
-        url={url}
+        url={url} workspaceId={workspaceId} onFilesChanged={onFilesChanged} onOpenDocument={onOpenDocument}
+        contextUsage={snapshot?.contextUsage} compacting={snapshot?.compacting ?? false}
         skillCommands={skillCommands}
         model={model}
         thinkingLevel={thinking}
@@ -110,7 +113,7 @@ function ActiveConversation({
         onSend={input => delivery.send(url, input)}
         supportsImages={selectedModel?.input.includes('image') ?? false}
         modelControl={<ModelSelector models={models} model={model} onModelChange={onModelChange} thinking={thinking}
-          connected={connected} disabled={running}
+          connected={connected} disabled={running || (snapshot?.compacting ?? false)}
           onThinkingChange={onThinkingChange} />}
       />
     </>
