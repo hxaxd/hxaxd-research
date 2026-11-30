@@ -156,6 +156,14 @@
     "paperPdfMissing": "No PDF found for the paper"
   },
   "files": {
+    "open": "Open",
+    "copyPath": "Copy relative path",
+    "pathCopied": "Relative path copied",
+    "refreshList": "Refresh materials list",
+    "closeOtherTabs": "Close other tabs",
+    "closeTabsToRight": "Close tabs to the right",
+    "closeAllTabs": "Close all tabs",
+    "closeSplitView": "Close split view",
     "closeCurrent": "Close current material",
     "importCancelled": "Import cancelled",
     "materials": "Materials",
@@ -327,6 +335,9 @@
     "title": "Speech"
   },
   "conversations": {
+    "delete": "Delete conversation",
+    "copyMessage": "Copy full message",
+    "quoteReply": "Quote this reply",
     "retryWithoutReading": "Resend without missing material",
     "customAnswer": "Custom answer",
     "submitAnswer": "Submit answer",
@@ -459,6 +470,11 @@
     "noConnections": "No connections"
   },
   "common": {
+    "rename": "Rename",
+    "deleteConfirm": "Confirm deletion",
+    "download": "Download",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
     "connecting": "Connecting",
     "stop": "Stop",
     "close": "Close",
@@ -611,6 +627,7 @@
     "files": "Files",
     "papers": "Papers",
     "actions": "Actions",
-    "open": "Command palette"
+    "open": "Command palette",
+    "openPalette": "Open command palette"
   }
 }

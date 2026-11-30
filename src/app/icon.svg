@@ -1,6 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.25" fill="#14161a" stroke="#2c313c" stroke-width="1"/>
-  <path d="M7.5 8.75c3.4 0 6.1 1 8.15 2.95v11.8c-2.25-1.6-4.95-2.35-8.15-2.35V8.75Z" fill="#f8fafc"/>
-  <path d="M17.35 11.7c2.05-1.95 4.75-2.95 8.15-2.95v5.15l-8.15 8.15V11.7Z" fill="#60a5fa"/>
-  <path d="M25.5 15.65v5.5c-2.05 0-3.9.28-5.65.85l5.65-6.35Z" fill="#2563eb"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024" role="img"><title>hxaxd-research</title>
+<style>
+  .background-dark { display: none; }
+  @media (prefers-color-scheme: dark) {
+    .background-light { display: none; }
+    .background-dark { display: inline; }
+  }
+</style>
+<defs>
+  <linearGradient id="glass-face" x1="0" y1="0" x2="0.78" y2="1" gradientUnits="objectBoundingBox">
+    <stop stop-color="#FFFFFF" stop-opacity=".48"/>
+    <stop offset=".38" stop-color="#EAF6FF" stop-opacity=".22"/>
+    <stop offset=".72" stop-color="#E1F2FF" stop-opacity=".27"/>
+    <stop offset="1" stop-color="#F5FBFF" stop-opacity=".42"/>
+  </linearGradient>
+  <linearGradient id="front-face" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#FFFFFF" stop-opacity=".58"/>
+    <stop offset=".44" stop-color="#EAF6FF" stop-opacity=".35"/>
+    <stop offset=".70" stop-color="#D9EFFF" stop-opacity=".39"/>
+    <stop offset="1" stop-color="#FFFFFF" stop-opacity=".55"/>
+  </linearGradient>
+  <linearGradient id="edge-light" x1="0" y1="0" x2=".85" y2="1">
+    <stop stop-color="#FFFFFF" stop-opacity=".98"/>
+    <stop offset=".30" stop-color="#F7FCFF" stop-opacity=".76"/>
+    <stop offset=".55" stop-color="#C7E0EF" stop-opacity=".38"/>
+    <stop offset=".82" stop-color="#FFFFFF" stop-opacity=".88"/>
+    <stop offset="1" stop-color="#F7FCFF" stop-opacity=".94"/>
+  </linearGradient>
+  <linearGradient id="edge-shade" x1="0" y1="0" x2=".85" y2="1">
+    <stop stop-color="#335578" stop-opacity=".39"/>
+    <stop offset=".45" stop-color="#254E72" stop-opacity=".21"/>
+    <stop offset="1" stop-color="#173856" stop-opacity=".46"/>
+  </linearGradient>
+  <filter id="contact-shadow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#102B49" flood-opacity=".22"/>
+  </filter>
+  <filter id="front-shadow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <feDropShadow dx="-2" dy="3" stdDeviation="3.2" flood-color="#122C48" flood-opacity=".28"/>
+  </filter>
+  <path id="pane-left" d="M222 212H298Q320 212 320 234V790Q320 812 298 812H222Q200 812 200 790V234Q200 212 222 212Z"/>
+  <path id="pane-right" d="M726 212H802Q824 212 824 234V790Q824 812 802 812H726Q704 812 704 790V234Q704 212 726 212Z"/>
+  <path id="pane-crossbar" d="M326 465H698Q704 465 704 471V553Q704 559 698 559H326Q320 559 320 553V471Q320 465 326 465Z"/>
+  <path id="pane-rising" d="M222 812H308Q328 812 342 796L811 244Q835 212 802 212H716Q696 212 682 228L213 780Q189 812 222 812Z"/>
+  <path id="pane-descending" d="M222 212H308Q328 212 342 228L811 780Q835 812 802 812H716Q696 812 682 796L213 244Q189 212 222 212Z"/>
+  <mask id="behind-diagonals" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="white"/><use href="#pane-rising" fill="#242424"/><use href="#pane-descending" fill="#171717"/></mask>
+  <mask id="behind-front" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="white"/><use href="#pane-descending" fill="#202020"/></mask>
+</defs><defs>
+ <linearGradient id="background-color" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#9B98C2"/><stop offset=".55" stop-color="#615E91"/><stop offset="1" stop-color="#353F63"/></linearGradient>
+ <radialGradient id="background-light" cx=".24" cy=".10" r=".85"><stop stop-color="#E7DDF5" stop-opacity=".42"/><stop offset="1" stop-color="#E7DDF5" stop-opacity="0"/></radialGradient>
+ <linearGradient id="background-dark-color" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#44436D"/><stop offset=".55" stop-color="#272A4A"/><stop offset="1" stop-color="#141729"/></linearGradient>
+ <radialGradient id="background-dark-light" cx=".24" cy=".10" r=".85"><stop stop-color="#B7B5E8" stop-opacity=".42"/><stop offset="1" stop-color="#B7B5E8" stop-opacity="0"/></radialGradient>
+ <clipPath id="icon-clip"><rect width="1024" height="1024" rx="224"/></clipPath>
+ </defs>
+<g clip-path="url(#icon-clip)"><g class="background-light"><rect width="1024" height="1024" fill="url(#background-color)"/><rect width="1024" height="1024" fill="url(#background-light)"/></g>
+<g class="background-dark"><rect width="1024" height="1024" fill="url(#background-dark-color)"/><rect width="1024" height="1024" fill="url(#background-dark-light)"/></g><g id="foreground" stroke-linejoin="round"><g id="left" filter="url(#contact-shadow)">
+  <use href="#pane-left" fill="url(#glass-face)"/>
+  <g mask="url(#behind-diagonals)">
+   <use href="#pane-left" fill="none" stroke="url(#edge-shade)" stroke-width="4.2"/>
+   <use href="#pane-left" fill="none" stroke="url(#edge-light)" stroke-width="3" transform="translate(0,-1.2)"/>
+  </g>
+ </g><g id="right" filter="url(#contact-shadow)">
+  <use href="#pane-right" fill="url(#glass-face)"/>
+  <g mask="url(#behind-diagonals)">
+   <use href="#pane-right" fill="none" stroke="url(#edge-shade)" stroke-width="4.2"/>
+   <use href="#pane-right" fill="none" stroke="url(#edge-light)" stroke-width="3" transform="translate(0,-1.2)"/>
+  </g>
+ </g><g id="crossbar" filter="url(#contact-shadow)">
+  <use href="#pane-crossbar" fill="url(#glass-face)"/>
+  <g mask="url(#behind-diagonals)">
+   <use href="#pane-crossbar" fill="none" stroke="url(#edge-shade)" stroke-width="4.2"/>
+   <use href="#pane-crossbar" fill="none" stroke="url(#edge-light)" stroke-width="3" transform="translate(0,-1.2)"/>
+  </g>
+ </g><g id="rising" filter="url(#contact-shadow)">
+  <use href="#pane-rising" fill="url(#glass-face)"/>
+  <g mask="url(#behind-front)">
+   <use href="#pane-rising" fill="none" stroke="url(#edge-shade)" stroke-width="4.2"/>
+   <use href="#pane-rising" fill="none" stroke="url(#edge-light)" stroke-width="3" transform="translate(0,-1.2)"/>
+  </g>
+ </g><g id="descending" filter="url(#front-shadow)">
+  <use href="#pane-descending" fill="url(#front-face)"/>
+  <g >
+   <use href="#pane-descending" fill="none" stroke="url(#edge-shade)" stroke-width="4.2"/>
+   <use href="#pane-descending" fill="none" stroke="url(#edge-light)" stroke-width="3" transform="translate(0,-1.2)"/>
+  </g>
+ </g></g></g>
 </svg>

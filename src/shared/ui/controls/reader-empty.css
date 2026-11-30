@@ -10,8 +10,12 @@
   width: 56px;
   height: 56px;
   margin: 0 auto 18px;
-  background: url('/icon.svg') center / contain no-repeat;
+  background: url('/icons/brand-light.svg') center / contain no-repeat;
   filter: drop-shadow(0 6px 14px #0f172a24);
+}
+
+:root[data-theme='dark'] .reader-mark {
+  background-image: url('/icons/brand-dark.svg');
 }
 
 .reader-empty h2 {

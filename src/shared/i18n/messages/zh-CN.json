@@ -156,6 +156,14 @@
     "paperPdfMissing": "没有找到论文 PDF"
   },
   "files": {
+    "open": "打开",
+    "copyPath": "复制相对路径",
+    "pathCopied": "已复制相对路径",
+    "refreshList": "刷新材料列表",
+    "closeOtherTabs": "关闭其他标签",
+    "closeTabsToRight": "关闭右侧标签",
+    "closeAllTabs": "关闭全部标签",
+    "closeSplitView": "关闭分屏",
     "closeCurrent": "关闭当前材料",
     "importCancelled": "导入已取消",
     "materials": "材料",
@@ -274,7 +282,7 @@
     "selectedFiles": "已选 {count} 个文件",
     "unmarkPaper": "取消论文标记",
     "markedPaper": "已标记为论文",
-    "openMain": "打开主文档",
+    "openMain": "打开主文件",
     "importAsPaperHint": "会建立论文文件夹，默认打开最外层的 PDF。",
     "folderCreated": "已新建文件夹",
     "markPaper": "标记为论文",
@@ -327,6 +335,9 @@
     "title": "语音"
   },
   "conversations": {
+    "delete": "删除对话",
+    "copyMessage": "复制全文",
+    "quoteReply": "引用此回复",
     "retryWithoutReading": "移除失效材料并重发",
     "customAnswer": "其他回答",
     "submitAnswer": "提交回答",
@@ -459,6 +470,11 @@
     "noConnections": "暂无连接"
   },
   "common": {
+    "rename": "重命名",
+    "deleteConfirm": "确认删除",
+    "download": "下载",
+    "copied": "已复制",
+    "copyFailed": "复制失败",
     "connecting": "连接中",
     "stop": "停止",
     "close": "关闭",
@@ -611,6 +627,7 @@
     "files": "文件",
     "papers": "论文",
     "actions": "操作",
-    "open": "命令面板"
+    "open": "命令面板",
+    "openPalette": "打开命令面板"
   }
 }

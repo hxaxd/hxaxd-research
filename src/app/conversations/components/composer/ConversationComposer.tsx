@@ -34,12 +34,16 @@ function clock(seconds: number) {
 export function ConversationComposer({
   url, workspaceId, skillCommands, model, thinkingLevel, run, queue, drafts, conversationId, onClearReading, onOpenReading,
   reading, secondaryReading, connected, delivering, onSend, supportsImages, modelControl,
-  contextUsage, compacting, onOpenDocument, onFilesChanged,
+  contextUsage, compacting, canCompact, onCompact, compactError, onClearCompactError, onOpenDocument, onFilesChanged,
 }: {
   url: string;
   workspaceId: string;
   contextUsage?: ContextUsage | null;
   compacting: boolean;
+  canCompact: boolean;
+  onCompact: (instructions: string, onStart?: () => void) => Promise<void>;
+  compactError: string;
+  onClearCompactError: () => void;
   onOpenDocument: (target: ReadingContext) => void;
   onFilesChanged: (paths: string[]) => void;
   skillCommands: SkillCommand[];
@@ -76,7 +80,6 @@ export function ConversationComposer({
   const dictating = voice.state !== 'idle';
   const running = run?.status === 'accepted' || run?.status === 'running';
   const compactMatch = /^\/compact(?:\s+([\s\S]*))?$/.exec(text.trim());
-  const compactBusy = running || compacting || delivering || queue.length > 0;
   const slash = useSlashCommandMenu({ text, skillCommands, enabled: !submitting && !dictating, onChoose(value) {
     changeText(value);
     textarea.current?.focus();
@@ -122,16 +125,8 @@ export function ConversationComposer({
 
   function compact(instructions: string, fromCommand = false) {
     if (submitting || dictating) return;
-    if (!model || compactBusy) {
-      setError(t(!model ? 'models.none' : 'errors.conversationBusy'));
-      return;
-    }
-    if (instructions.trim().length > 4000) {
-      setError(t('errors.compactInstructionsLength'));
-      return;
-    }
-    if (fromCommand) changeText('');
-    void runAction(() => requestJson(`${url}/compact`, { method: 'POST', body: JSON.stringify({ model, instructions }) }));
+    setError('');
+    void onCompact(instructions, fromCommand ? () => changeText('') : undefined);
   }
 
   function send() {
@@ -147,6 +142,7 @@ export function ConversationComposer({
     });
     drafts.clear(conversationId);
     setError('');
+    onClearCompactError();
     slash.reset();
   }
 
@@ -173,7 +169,7 @@ export function ConversationComposer({
       {files.dragging && <div className="composer-drop-overlay" role="status">{t('conversations.dropAttachment')}</div>}
       {files.uploading && <p className="composer-upload-status" role="status"><LoaderCircle size={14} className="tool-spinner" aria-hidden="true" />{t('conversations.uploadingAttachment')}</p>}
       {files.error && <p className="error-message" role="alert">{files.error}</p>}
-      {error && <p className="error-message" role="alert">{error}</p>}
+      {(error || compactError) && <p className="error-message" role="alert">{error || compactError}</p>}
       {voiceNotice && !active && <p className="model-notice" role="status">{voiceNotice}</p>}
       {voice.error && <div className="voice-error" role="alert">
         <span>{voice.error}</span>
@@ -198,7 +194,7 @@ export function ConversationComposer({
             <AttachmentPicker disabled={files.busy} onFiles={files.addFiles} />
             {modelControl}
             <ContextUsageIndicator usage={contextUsage} compacting={compacting}
-              disabled={!model || compactBusy || submitting} onCompact={() => compact('')} />
+              disabled={!canCompact || submitting} onCompact={() => compact('')} />
           </>}
           {!dictating && <button type="button" className="icon-button voice-button"
             aria-label={voiceLabel} title={voiceLabel} disabled={voiceSettingsLoading} onClick={startVoice}>

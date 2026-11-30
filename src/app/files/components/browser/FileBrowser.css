@@ -36,8 +36,16 @@
 .file-browser {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.file-browser-tree {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 4px var(--materials-gutter) 10px;
+  padding: 0 var(--materials-gutter) 10px;
 }
 
 .file-search {
@@ -45,7 +53,8 @@
   align-items: center;
   gap: 6px;
   min-height: var(--control-size);
-  margin: 0 0 8px;
+  flex: none;
+  margin: 0 var(--materials-gutter) 8px;
   padding: 0 4px 0 9px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);

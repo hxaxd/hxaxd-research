@@ -19,8 +19,7 @@
   inset: 0;
   z-index: var(--layer-dialog-backdrop);
   background: var(--overlay);
-  backdrop-filter: blur(3px);
-  animation: fade-in var(--duration-base) var(--ease-out);
+  animation: fade-in var(--duration-fast) var(--ease-out);
 }
 
 :where(.dialog-content) {
@@ -37,7 +36,7 @@
   background: var(--floating-surface);
   box-shadow: var(--dialog-shadow);
   border-radius: var(--radius-dialog);
-  animation: dialog-in var(--duration-base) var(--ease-out);
+  animation: dialog-in var(--duration-fast) var(--ease-out);
 }
 
 .dialog-heading {

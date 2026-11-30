@@ -3,10 +3,12 @@
 import '../conversations.css';
 import './ConversationMessages.css';
 
+import { Minimize2, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { ContextMenu, ContextMenuItem } from '@/shared/ui/ContextMenu';
 import { Markdown } from '@/shared/ui/Markdown';
 import type { ReadingContext } from '@/app/files/schema';
 import { resolveWorkspaceLink } from '@/app/files/workspace-link';
@@ -21,7 +23,8 @@ import { useAssistantSelection } from './use-assistant-selection';
 import { useMessagePlayback } from './use-message-playback';
 
 export const ConversationMessages = memo(function ConversationMessages({
-  snapshot, outgoing, workspaceId, onStopDelivery, onRetryDelivery, onDismissDelivery, onOpenDocument, onQuote, url,
+  snapshot, outgoing, workspaceId, onStopDelivery, onRetryDelivery, onDismissDelivery, onOpenDocument, onOpenBeside, onQuote, url,
+  onCreateConversation, canCompact, onCompact,
 }: {
   snapshot: ConversationSnapshot | null;
   outgoing?: Delivery[];
@@ -30,6 +33,10 @@ export const ConversationMessages = memo(function ConversationMessages({
   onRetryDelivery: (item: Delivery) => void;
   onDismissDelivery: (id: string) => void;
   onOpenDocument: (target: ReadingContext) => void;
+  onOpenBeside?: (target: ReadingContext) => void;
+  onCreateConversation: () => void;
+  canCompact: boolean;
+  onCompact: () => void;
   onQuote: (quote: AssistantQuote) => Promise<void>;
   url: string;
 }) {
@@ -116,7 +123,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   }, [onDismissDelivery]);
 
   return <>
-    <div
+    <ContextMenu allowNativeSelection trigger={<div
       className="conversation-messages"
       ref={history}
       onScroll={(event) => {
@@ -144,7 +151,7 @@ export const ConversationMessages = memo(function ConversationMessages({
         const deliveryError = delivery?.error ??
           (delivery?.status === 'failed' && delivery.input.id === snapshot?.run?.id ? snapshot.error : null);
         return <MessageArticle key={message.id} message={message} components={components} streaming={message.id === streamingId}
-          onJumpToReply={jumpToReply} onOpenDocument={onOpenDocument}
+          onJumpToReply={jumpToReply} onOpenDocument={onOpenDocument} onOpenBeside={onOpenBeside} onQuote={onQuote}
           canRead={canRead} audio={playback?.id === message.id ? playback : null}
           onReadAloud={readAloud} onStopPlayback={stopPlayback} onPlaybackError={failPlayback}
           delivery={delivery} deliveryError={deliveryError} onStopDelivery={onStopDelivery}
@@ -173,7 +180,12 @@ export const ConversationMessages = memo(function ConversationMessages({
         </p>
       )}
       </div>
-    </div>
+    </div>}>
+      <ContextMenuItem onSelect={onCreateConversation}><Plus size={15} aria-hidden="true" />{t('conversations.create')}</ContextMenuItem>
+      <ContextMenuItem disabled={!canCompact} onSelect={onCompact}>
+        <Minimize2 size={15} aria-hidden="true" />{t('conversations.compactContext')}
+      </ContextMenuItem>
+    </ContextMenu>
     {selection && <QuoteSelectionActions text={selection.text}
       onRead={canRead ? () => { void readAloud(selection.messageId, selection.text); clearQuote(); } : undefined}
       onClear={clearQuote}

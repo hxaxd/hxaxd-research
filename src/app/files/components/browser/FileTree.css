@@ -43,8 +43,6 @@
   .file-tree-row:not(:hover, :focus-within) :is(.file-open-beside, .file-row-menu:not([data-state='open'])) { opacity: 0; }
 }
 
-.file-row-danger[data-highlighted], .file-row-danger { color: var(--danger); }
-
 .folder-toggle {
   display: grid;
   place-items: center;

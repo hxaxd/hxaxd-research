@@ -45,27 +45,68 @@ export async function checkLayout(browser, url) {
       visualViewport.dispatchEvent(new Event('resize'));
     });
     await scale.fill('100');
-    await page.locator('.workbench-header').waitFor();
+    const desktop = page.locator('.desktop-workbench');
+    await desktop.waitFor();
     await page.getByRole('button', { name: '关闭设置' }).click();
     assert.equal(await draft.inputValue(), '布局切换中的草稿');
     assert.ok((await page.locator('.reader-panel').boundingBox()).width >= 320);
     assert.ok((await page.locator('.conversation-panel').boundingBox()).width >= 300);
+    const toggle = desktop.locator('button[aria-controls="conversation-panel"]');
+    const chatActionXs = () => desktop.locator('.conversation-header-actions button').evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().x));
     for (const width of [705, 1366]) {
       await page.setViewportSize({ width, height: 780 });
-      const toggle = page.locator('.workbench-header button[aria-controls="conversation-panel"]');
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      const left = (await toggle.boundingBox()).x;
+      if (width === 1366) await desktop.locator('.materials-header').waitFor();
+      await toggle.waitFor();
+      const openedXs = await chatActionXs();
+      assert.equal(openedXs.length, 3);
       const readerWidth = (await page.locator('.reader-panel').boundingBox()).width;
       await toggle.click();
       await page.waitForFunction(width => document.querySelector('.reader-panel').getBoundingClientRect().width > width + 1, readerWidth);
       assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-      assert.ok(Math.abs((await toggle.boundingBox()).x - left) <= 1, 'Chat toggle moved when closing');
+      const bare = desktop.locator('.editor-pane-header[data-bare="true"]');
+      await bare.waitFor();
+      assert.equal(await bare.evaluate(el => getComputedStyle(el).borderBottomWidth), '0px');
+      await bare.getByRole('button', { name: '设置', exact: true }).waitFor();
+      const closedXs = await chatActionXs();
+      assert.equal(closedXs.length, 3);
+      assert.ok(closedXs.every((x, i) => Math.abs(x - openedXs[i]) <= 1), 'Chat actions moved when closing');
       await toggle.click();
       await page.waitForFunction(width => Math.abs(document.querySelector('.reader-panel').getBoundingClientRect().width - width) <= 1, readerWidth, { timeout: 3000 })
         .catch(async cause => { throw new Error(`At ${width}px (touch=${hasTouch}), reopening changed reader width from ${readerWidth} to ${(await page.locator('.reader-panel').boundingBox()).width}`, { cause }); });
       assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-      assert.ok(Math.abs((await toggle.boundingBox()).x - left) <= 1, 'Chat toggle moved when opening');
+      assert.ok((await chatActionXs()).every((x, i) => Math.abs(x - closedXs[i]) <= 1), 'Chat actions moved when opening');
     }
+    await desktop.getByRole('button', { name: 'notes.txt', exact: true }).click();
+    const headers = desktop.locator('.materials-header, .editor-pane-header, .conversation-header');
+    await desktop.locator('.editor-pane-header:not([data-bare])').waitFor();
+    const metrics = await headers.evaluateAll(elements => elements.map(el => {
+      const { bottom, height } = el.getBoundingClientRect();
+      const buttons = Array.from(el.querySelectorAll('button'), button => {
+        const { width, height } = button.getBoundingClientRect();
+        return Math.min(width, height);
+      });
+      return { bottom, height, buttons };
+    }));
+    assert.equal(metrics.length, 3);
+    for (const { bottom, height, buttons } of metrics) {
+      assert.ok(Math.abs(bottom - metrics[0].bottom) <= 1, 'Pane header bottoms are not aligned');
+      assert.ok(Math.abs(height - (hasTouch ? 46 : 38)) <= 1, 'Unexpected pane header height');
+      if (hasTouch) assert.ok(buttons.every(size => size >= 44), 'Pane header button is too small for touch');
+    }
+    await desktop.locator('.materials-header button[aria-controls="materials-panel"]').click();
+    const expandMaterials = desktop.locator('.editor-pane-leading button[aria-controls="materials-panel"][aria-expanded="false"]');
+    await expandMaterials.click();
+    await desktop.locator('.materials-header button[aria-expanded="true"][aria-controls="materials-panel"]').waitFor();
+    await desktop.getByRole('button', { name: '并排对照', exact: true }).click();
+    await desktop.locator('.editor-groups[data-split="true"]').waitFor();
+    const splitXs = await chatActionXs();
+    await toggle.click();
+    const secondaryToggle = desktop.locator('[data-group="secondary"] .editor-pane-trailing button[aria-controls="conversation-panel"]');
+    await secondaryToggle.waitFor();
+    assert.ok((await chatActionXs()).every((x, i) => Math.abs(x - splitXs[i]) <= 1), 'Chat actions moved with split panes');
+    await secondaryToggle.click();
+    await desktop.locator('.conversation-header button[aria-expanded="true"][aria-controls="conversation-panel"]').waitFor();
     if (!hasTouch) {
       const divider = page.locator('[role="separator"][aria-controls="conversation-panel"]');
       const before = Number(await divider.getAttribute('aria-valuenow'));

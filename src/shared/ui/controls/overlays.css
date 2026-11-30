@@ -18,7 +18,7 @@
   color: var(--ink);
   background: var(--floating-surface);
   box-shadow: var(--floating-shadow);
-  transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, center)));
+  transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-context-menu-content-transform-origin, var(--radix-select-content-transform-origin, center))));
   animation: surface-in var(--duration-fast) var(--ease-out);
 }
 
@@ -29,10 +29,6 @@
       backdrop-filter: blur(6px);
     }
   }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .dialog-overlay { backdrop-filter: none; }
 }
 
 [data-radix-popper-content-wrapper] {
@@ -58,6 +54,25 @@
 .menu-item[data-highlighted] {
   background: var(--hover);
   color: var(--ink);
+}
+
+.menu-item[data-disabled] {
+  opacity: 0.42;
+  pointer-events: none;
+  cursor: default;
+}
+
+.menu-item-danger,
+.menu-item-danger[data-highlighted] {
+  color: var(--danger);
+}
+
+.menu-item-danger[data-highlighted] {
+  background: var(--danger-soft);
+}
+
+@media (hover: hover) {
+  .menu-item-danger:not([data-disabled]):hover { background: var(--danger-soft); }
 }
 
 .menu-surface[data-state='closed'] {

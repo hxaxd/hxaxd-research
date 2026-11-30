@@ -3,19 +3,20 @@
 import './EditorPane.css';
 
 import { Columns2, X } from 'lucide-react';
-import { memo, useCallback, useEffect, useId, useRef, useState, type Ref } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { FileTypeIcon } from '../../file-icon';
 import type { EditorGroup, EditorGroupId } from '../../editor-layout';
 import type { ImageClip, PdfPageRequest, ReadingContext, TextQuote, ViewMode } from '../../schema';
+import { EditorTabContextMenu } from './EditorTabContextMenu';
 import { FilePreview, FilePreviewControls } from './FilePreview';
 import { ReaderToolbarProvider } from './ReaderToolbar';
 import type { TextEditHandle } from './TextEditor';
 
 export const EditorPane = memo(function EditorPane({
-  workspaceId, id, group, focused, hidden, compact, split, stacked, mobileTools, revision, pageRequest,
-  onFocus, onSwitch, onOpen, onOpenBeside, onClose, onCloseSplit, onMode, onPage, onReload, onBrowse, onCapture, onQuote, editRef, guard,
+  workspaceId, id, group, focused, hidden, compact, split, stacked, mobileTools, leading, trailing, revision, pageRequest,
+  onFocus, onSwitch, onOpen, onOpenBeside, onClose, onCloseOthers, onCloseRight, onCloseAll, onCloseSplit, onMode, onPage, onReload, onBrowse, onCapture, onQuote, editRef, guard,
 }: {
   workspaceId: string;
   id: EditorGroupId;
@@ -26,6 +27,8 @@ export const EditorPane = memo(function EditorPane({
   split: boolean;
   stacked: boolean;
   mobileTools: HTMLElement | null;
+  leading?: ReactNode;
+  trailing?: ReactNode;
   revision: number;
   pageRequest: PdfPageRequest | null;
   onFocus: (group: EditorGroupId) => void;
@@ -33,6 +36,9 @@ export const EditorPane = memo(function EditorPane({
   onOpen: (reading: ReadingContext, group: EditorGroupId) => void;
   onOpenBeside: (reading: ReadingContext) => void;
   onClose: (group: EditorGroupId, path: string) => void;
+  onCloseOthers: (group: EditorGroupId, path: string) => void;
+  onCloseRight: (group: EditorGroupId, path: string) => void;
+  onCloseAll: (group: EditorGroupId) => void;
   onCloseSplit: () => void;
   onMode: (group: EditorGroupId, path: string, mode: ViewMode) => void;
   onPage: (group: EditorGroupId, path: string, page: number, request?: PdfPageRequest) => void;
@@ -78,7 +84,8 @@ export const EditorPane = memo(function EditorPane({
   return <section className="editor-pane" data-group={id} data-focused={focused} hidden={hidden}
     aria-label={label} onPointerDown={focus} onFocus={focus}>
     <ReaderToolbarProvider value={compact ? (focused ? mobileTools : null) : groupTools}>
-      {(showTabs || stacked) && <div className="editor-pane-header">
+      {(showTabs || stacked || leading || trailing) && <div className="editor-pane-header" data-bare={!showTabs && !stacked ? true : undefined}>
+        {leading && <div className="editor-pane-leading">{leading}</div>}
         {showTabs && <div className="editor-tabs" role="tablist" aria-label={label} onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || (event.target as HTMLElement).role !== 'tab') return;
           const index = group.tabs.findIndex(item => item.path === path);
@@ -92,7 +99,11 @@ export const EditorPane = memo(function EditorPane({
           {group.tabs.map((item, index) => {
             const name = item.path.split('/').pop()!;
             const active = item.path === path;
-            return <div className="editor-tab" data-active={active} key={item.path}
+            return <EditorTabContextMenu key={item.path} workspaceId={workspaceId} path={item.path} count={group.tabs.length} index={index}
+              onClose={() => onClose(id, item.path)} onCloseOthers={() => onCloseOthers(id, item.path)}
+              onCloseRight={() => onCloseRight(id, item.path)} onCloseAll={() => onCloseAll(id)}
+              onOpenBeside={compact ? undefined : () => onOpenBeside(item)} onCloseSplit={!compact && split ? onCloseSplit : undefined}
+              onReload={() => onReload(item.path)} trigger={<div className="editor-tab" data-active={active}
               onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
               onAuxClick={event => { if (event.button === 1) { event.preventDefault(); onClose(id, item.path); } }}>
               <button type="button" role="tab" id={`${domId}-tab-${index}`} aria-controls={`${domId}-document`} aria-selected={active}
@@ -105,7 +116,7 @@ export const EditorPane = memo(function EditorPane({
                   onClose(id, item.path);
                   if (active) requestAnimationFrame(() => selected.current?.focus({ preventScroll: true }));
                 }}><X size={14} aria-hidden="true" /></button>
-            </div>;
+            </div>} />;
           })}
         </div>}
         {!compact && path && <div className="editor-controls">
@@ -116,6 +127,7 @@ export const EditorPane = memo(function EditorPane({
         </div>}
         {stacked && <button type="button" className="icon-button editor-group-switch" aria-label={switchLabel} title={switchLabel}
           onClick={onSwitch}><Columns2 size={17} aria-hidden="true" /></button>}
+        {trailing && <div className="editor-pane-trailing">{trailing}</div>}
       </div>}
       <div className="editor-document" id={`${domId}-document`} role={showTabs ? 'tabpanel' : undefined}
         aria-labelledby={showTabs ? `${domId}-tab-${group.tabs.findIndex(item => item.path === path)}` : undefined}>

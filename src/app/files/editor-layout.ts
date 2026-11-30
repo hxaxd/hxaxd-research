@@ -52,6 +52,26 @@ export function closeEditorTab(layout: EditorLayout, group: EditorGroupId, path:
   } });
 }
 
+export function closeOtherEditorTabs(layout: EditorLayout, group: EditorGroupId, path: string): EditorLayout {
+  const tab = layout[group].tabs.find(tab => tab.path === path);
+  if (!tab || layout[group].tabs.length <= 1) return layout;
+  return normalize({ ...layout, [group]: { tabs: [tab], activePath: path } });
+}
+
+export function closeEditorTabsToRight(layout: EditorLayout, group: EditorGroupId, path: string): EditorLayout {
+  const { tabs, activePath } = layout[group];
+  const index = tabs.findIndex(tab => tab.path === path);
+  if (index < 0 || index === tabs.length - 1) return layout;
+  const remaining = tabs.slice(0, index + 1);
+  return normalize({ ...layout, [group]: { tabs: remaining,
+    activePath: remaining.some(tab => tab.path === activePath) ? activePath : path } });
+}
+
+export function closeAllEditorTabs(layout: EditorLayout, group: EditorGroupId): EditorLayout {
+  if (!layout[group].tabs.length) return layout;
+  return normalize({ ...layout, [group]: emptyGroup });
+}
+
 export function includesEditorPath(target: string, path: string) {
   return path === target || path.startsWith(`${target}/`);
 }

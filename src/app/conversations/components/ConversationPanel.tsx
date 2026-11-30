@@ -2,12 +2,13 @@
 
 import '../conversations.css';
 
-
-import { memo, useCallback, useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'use-intl';
 
 import type { ReadingContext } from '@/app/files/schema';
 import { ModelSelector } from '@/app/models/components/ModelSelector';
 import type { ConfiguredModel, ThinkingLevel } from '@/app/models/schema';
+import { requestJson } from '@/shared/http/request-json';
 
 import type { AssistantQuote, Conversation, SendMessage } from '../schema';
 import type { SkillCommand } from '../skill-command';
@@ -38,6 +39,8 @@ type ConversationProps = {
   onThinkingChange: (level: ThinkingLevel) => void;
   onQuote: (quote: AssistantQuote) => Promise<void>;
   onOpenDocument: (target: ReadingContext) => void;
+  onOpenBeside?: (target: ReadingContext) => void;
+  onCreateConversation: () => void;
   onFilesChanged: (paths: string[]) => void;
 };
 
@@ -54,9 +57,12 @@ function ActiveConversation({
   onClearReading,
   reading, secondaryReading, thinking, onThinkingChange,
   onQuote,
-  onOpenDocument,
+  onOpenDocument, onOpenBeside, onCreateConversation,
   onFilesChanged,
 }: ConversationProps) {
+  const t = useTranslations();
+  const [compactPending, setCompactPending] = useState(false);
+  const [compactError, setCompactError] = useState('');
   const selectedModel = models.find(item => item.id === model);
   const url = `/api/workspaces/${workspaceId}/conversations/${conversation.id}`;
   const { snapshot, connected, error } = useConversationStream(url);
@@ -82,6 +88,31 @@ function ActiveConversation({
   }, [readingPath, onClearReading, retry, url]);
   const dismissDelivery = useCallback((id: string) => dismiss(url, id), [dismiss, url]);
   const running = snapshot?.run?.status === 'accepted' || snapshot?.run?.status === 'running';
+  const delivering = outgoing?.some(item => item.status === 'sending' || item.status === 'retrying' || item.status === 'stopping') ?? false;
+  const compacting = compactPending || (snapshot?.compacting ?? false);
+  const compactBusy = running || compacting || delivering || !!snapshot?.queue.length;
+  const canCompact = Boolean(model && !compactBusy && snapshot?.messages.length);
+
+  async function compact(instructions: string, onStart?: () => void) {
+    if (!model || compactBusy) {
+      setCompactError(t(!model ? 'models.none' : 'errors.conversationBusy'));
+      return;
+    }
+    if (instructions.trim().length > 4000) {
+      setCompactError(t('errors.compactInstructionsLength'));
+      return;
+    }
+    setCompactPending(true);
+    setCompactError('');
+    onStart?.();
+    try {
+      await requestJson(`${url}/compact`, { method: 'POST', body: JSON.stringify({ model, instructions }) });
+    } catch (error) {
+      setCompactError((error as Error).message);
+    } finally {
+      setCompactPending(false);
+    }
+  }
   return (
     <>
       {error && (
@@ -94,11 +125,13 @@ function ActiveConversation({
           onStopDelivery={stopDelivery}
           onRetryDelivery={retryDelivery}
           onDismissDelivery={dismissDelivery}
-          onOpenDocument={onOpenDocument} onQuote={onQuote} url={url} />
+          onOpenDocument={onOpenDocument} onOpenBeside={onOpenBeside} onQuote={onQuote} url={url}
+          onCreateConversation={onCreateConversation} canCompact={canCompact} onCompact={() => void compact('')} />
       </div>
       <ConversationComposer
         url={url} workspaceId={workspaceId} onFilesChanged={onFilesChanged} onOpenDocument={onOpenDocument}
-        contextUsage={snapshot?.contextUsage} compacting={snapshot?.compacting ?? false}
+        contextUsage={snapshot?.contextUsage} compacting={compacting} canCompact={canCompact}
+        onCompact={compact} compactError={compactError} onClearCompactError={() => setCompactError('')}
         skillCommands={skillCommands}
         model={model}
         thinkingLevel={thinking}
@@ -109,11 +142,11 @@ function ActiveConversation({
         reading={reading}
         secondaryReading={secondaryReading}
         connected={connected}
-        delivering={outgoing?.some(item => item.status === 'sending' || item.status === 'retrying' || item.status === 'stopping') ?? false}
+        delivering={delivering}
         onSend={input => delivery.send(url, input)}
         supportsImages={selectedModel?.input.includes('image') ?? false}
         modelControl={<ModelSelector models={models} model={model} onModelChange={onModelChange} thinking={thinking}
-          connected={connected} disabled={running || (snapshot?.compacting ?? false)}
+          connected={connected} disabled={running || compacting}
           onThinkingChange={onThinkingChange} />}
       />
     </>

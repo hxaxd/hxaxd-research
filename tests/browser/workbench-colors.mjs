@@ -12,7 +12,10 @@ export async function checkColors(browser, url) {
   const settings = page.locator('.settings-dialog');
 
   for (const mode of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: mode === 'light' ? 'dark' : 'light' });
     await settings.locator(`input[name="appearance-mode"][value="${mode}"]`).check();
+    await page.waitForFunction(mode => getComputedStyle(document.querySelector('.materials-header .brand-mark'))
+      .backgroundImage.includes(`/icons/brand-${mode}.svg`), mode);
     const choices = settings.locator(`input[name="${mode}-palette"]`);
     const palettes = await choices.all();
     assert.ok(palettes.length > 0, 'The selected appearance mode offers palette choices');
@@ -34,12 +37,12 @@ export async function checkColors(browser, url) {
           return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
         }
         const contrasts = [
-          ['.workspace-name button', '.header-materials'],
+          ['.workspace-name button', '.materials-header'],
           ['.materials-heading', '.materials-panel'],
           ['.file-search input', '.file-search', '::placeholder'],
           ['.settings-nav button.is-active', '.settings-nav button.is-active'],
           ['.settings-nav button:not(.is-active)', '.settings-nav'],
-          ['.conversation-name button', '.header-actions'],
+          ['.conversation-name button', '.conversation-header'],
           ['.model-selector-trigger', '.composer'],
           ['.composer .attachment-picker', '.composer'],
           ['.composer .context-usage', '.composer'],

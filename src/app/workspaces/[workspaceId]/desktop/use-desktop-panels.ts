@@ -53,11 +53,8 @@ function save(side: Side, panel: Panel) {
   window.dispatchEvent(new Event('research-layout'));
 }
 
-function columns(materials: number, conversation: number, materialsHeader: number, singleSide: boolean) {
-  return {
-    main: { gridTemplateColumns: `${materials}px 0 minmax(0, 1fr) 0 ${conversation}px` },
-    header: { gridTemplateColumns: singleSide ? 'minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.25fr)' : `${materialsHeader}px minmax(0, 1fr) ${Math.max(160, conversation)}px` },
-  };
+function columns(materials: number, conversation: number) {
+  return { main: { gridTemplateColumns: `${materials}px 0 minmax(0, 1fr) 0 ${conversation}px` } };
 }
 
 export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: number | null) {
@@ -136,12 +133,8 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
   }, [ref]);
   function moveDivider(side: Side, width: number) {
     const element = ref.current!;
-    const next = columns(side === 'materials' ? width : panels.materials.open ? widths.materials : 0,
-      side === 'conversation' ? width : panels.conversation.open ? widths.conversation : 0,
-      side === 'materials' && width > 0 ? width : widths.materials, singleSide);
-    element.style.gridTemplateColumns = next.main.gridTemplateColumns;
-    const header = element.parentElement!.querySelector<HTMLElement>('.app-header')!;
-    header.style.gridTemplateColumns = next.header.gridTemplateColumns;
+    element.style.gridTemplateColumns = columns(side === 'materials' ? width : panels.materials.open ? widths.materials : 0,
+      side === 'conversation' ? width : panels.conversation.open ? widths.conversation : 0).main.gridTemplateColumns;
   }
   function updateDrag(time: number) {
     const current = dragRef.current!;
@@ -171,10 +164,7 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
     if (current?.pointerId !== event.pointerId) return;
     cancelAnimationFrame(frame.current);
     frame.current = 0;
-    // Restore the React-controlled columns before committing the saved width.
-    const element = ref.current!;
-    element.style.gridTemplateColumns = layoutColumns.main.gridTemplateColumns;
-    element.parentElement!.querySelector<HTMLElement>('.app-header')!.style.gridTemplateColumns = layoutColumns.header.gridTemplateColumns;
+    ref.current!.style.gridTemplateColumns = layoutColumns.main.gridTemplateColumns;
     if (!cancelled)
       save(current.side, {
         open: !current.closing,
@@ -258,8 +248,8 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
   const { materials, conversation } = widths;
   const materialsOpen = panels.materials.open;
   const conversationOpen = panels.conversation.open;
-  const layoutColumns = useMemo(() => columns(materialsOpen ? materials : 0, conversationOpen ? conversation : 0, materials, singleSide),
-    [materialsOpen, conversationOpen, materials, conversation, singleSide]);
+  const layoutColumns = useMemo(() => columns(materialsOpen ? materials : 0, conversationOpen ? conversation : 0),
+    [materialsOpen, conversationOpen, materials, conversation]);
   const style = useMemo(() => ({
     '--materials-content-width': `${materials}px`,
     '--conversation-content-width': `${conversation}px`,

@@ -7,6 +7,7 @@
 }
 
 .mobile-header {
+  --pane-name-height: 44px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -31,8 +32,7 @@
   font-weight: 600;
 }
 
-.mobile-header .icon-button,
-.mobile-header .entity-switcher-name {
+.mobile-header .icon-button {
   min-height: 44px;
 }
 
@@ -50,11 +50,6 @@
 .mobile-header .icon-button {
   min-width: 44px;
 }
-
-.mobile-heading .entity-switcher-name {
-  justify-content: center;
-}
-
 
 .mobile-workbench .workbench {
   grid: minmax(0, 1fr) / minmax(0, 1fr);

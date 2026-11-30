@@ -2,16 +2,21 @@
 
 import './FileBrowser.css';
 
-import { Search, X } from 'lucide-react';
+import { FilePlus, FolderPlus, RefreshCw, Search, Upload, X } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { ContextMenu, ContextMenuItem } from '@/shared/ui/ContextMenu';
+
 import { FileActionDialogs, type FileAction } from './FileActionDialogs';
+import { FileBrowserToolbar } from './FileBrowserToolbar';
 import { FileRow, FileTree, FileTreeFolder, useFileList, type FileListRevisions } from './FileTree';
 
-export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, revisions, activePath, onOpenFile, onOpenBeside, compact, onChanged, onRenamed, onRemoved, allowMutation }: {
+export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, revisions, activePath, onOpenFile, onOpenBeside, compact, onChanged, onRenamed, onRemoved, allowMutation, onPapersOnlyChange, onOpenCommands }: {
   workspaceId: string;
   papersOnly: boolean;
+  onPapersOnlyChange: (value: boolean) => void;
+  onOpenCommands: () => void;
   revisions: FileListRevisions;
   activePath: string | null;
   onOpenFile: (path: string) => void;
@@ -24,6 +29,7 @@ export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, 
 }) {
   const t = useTranslations();
   const [action, setAction] = useState<FileAction | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => {
@@ -36,7 +42,13 @@ export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, 
   const searching = query.trim() !== search;
   const { files, error } = useFileList(workspaceId, params, revisions.revision, flat && !searching);
   const tree = { workspaceId, revisions, activePath, onOpenFile, onOpenBeside, compact, onChanged, onAction: setAction };
-  return (
+  return <>
+    <FileBrowserToolbar workspaceId={workspaceId} papersOnly={papersOnly} onPapersOnlyChange={onPapersOnlyChange}
+      onChanged={() => onChanged()} onOpenCommands={onOpenCommands} onAction={setAction}
+      importOpen={importOpen} onImportOpenChange={setImportOpen} onImported={result => {
+        onChanged([result.path]);
+        if (result.main) onOpenFile(result.main);
+      }} />
     <section className="file-browser">
       <label className="file-search">
         <Search size={14} aria-hidden="true" />
@@ -46,6 +58,7 @@ export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, 
         {query && <button type="button" className="icon-button" aria-label={t('files.clearSearch')} title={t('files.clearSearch')}
           onClick={() => setQuery('')}><X size={13} aria-hidden="true" /></button>}
       </label>
+      <ContextMenu trigger={<div className="file-browser-tree">
       {!flat && !searching && <FileTree {...tree} directory="" />}
       {(flat || searching) && <>
         {error && <p role="alert" className="error-message">{error}</p>}
@@ -54,11 +67,21 @@ export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, 
         <div className="file-tree file-tree-root">
           {files?.map(file => file.kind === 'directory'
             ? <FileTreeFolder key={file.path} file={file} showPath {...tree} />
-            : <FileRow key={file.path} file={file} showPath activePath={activePath} onOpenFile={onOpenFile} onOpenBeside={compact ? undefined : onOpenBeside} onAction={setAction} />)}
+            : <FileRow key={file.path} workspaceId={workspaceId} file={file} showPath activePath={activePath} onOpenFile={onOpenFile} onOpenBeside={compact ? undefined : onOpenBeside} onAction={setAction} />)}
         </div>
       </>}
-      {action && <FileActionDialogs workspaceId={workspaceId} action={action} onClose={() => setAction(null)}
-        onOpenFile={onOpenFile} onChanged={onChanged} onRenamed={onRenamed} onRemoved={onRemoved} allowMutation={allowMutation} />}
+      </div>}>
+        <ContextMenuItem onSelect={() => setAction({ kind: 'file' })}><FilePlus size={15} aria-hidden="true" />{t('files.createFile')}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => setAction({ kind: 'directory' })}><FolderPlus size={15} aria-hidden="true" />{t('files.createFolder')}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => setImportOpen(true)}><Upload size={15} aria-hidden="true" />{t('files.importMaterials')}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => onChanged()}><RefreshCw size={15} aria-hidden="true" />{t('files.refreshList')}</ContextMenuItem>
+        <ContextMenuItem onSelect={onOpenCommands}><Search size={15} aria-hidden="true" />{t('commands.openPalette')}</ContextMenuItem>
+      </ContextMenu>
     </section>
-  );
+    {action && <FileActionDialogs workspaceId={workspaceId} action={action} onClose={() => setAction(null)}
+      onOpenFile={onOpenFile} onChanged={paths => {
+        if ((action.kind === 'file' || action.kind === 'directory') && !action.parent) onPapersOnlyChange(false);
+        onChanged(paths);
+      }} onRenamed={onRenamed} onRemoved={onRemoved} allowMutation={allowMutation} />}
+  </>;
 });

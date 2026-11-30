@@ -10,6 +10,7 @@ import { startWorkbenchServer } from '../support/workbench-server.mjs';
 import { checkConversationScroll } from './conversation-scroll.mjs';
 import { checkColors } from './workbench-colors.mjs';
 import { checkConversationComposer, checkConversationStreamRecovery, checkSkillSettings } from './interactions/composer-conversations.mjs';
+import { checkConversationContextMenus, checkEditorTabContextMenus, checkMaterialsContextMenus, checkSwitcherContextMenus } from './interactions/context-menus.mjs';
 import { checkExpandedDirectoryEvent, checkReaderSurvivesDirectoryChanges, checkTextEditingAndFileManagement } from './interactions/editor-files.mjs';
 import { checkModelRefreshRaces } from './interactions/model-settings.mjs';
 import { checkConcurrentFirstQuotes, checkFirstConversationAfterGoingBack, checkHtmlTrustDialog, checkReadingWorkflow } from './interactions/quotes.mjs';
@@ -46,6 +47,10 @@ after(async () => {
 
 test('layout changes preserve the draft and keep settings usable', () => checkLayout(browser, url));
 if (!layoutOnly) {
+  test('switchers close on a second click, rename without shifting, and confirm deletion', () => checkSwitcherContextMenus(browser, server));
+  test('material rows and the tree background open only their own menus', () => checkMaterialsContextMenus(browser, server));
+  test('tab context menus close tabs in bulk without losing dirty drafts', () => checkEditorTabContextMenus(browser, server));
+  test('messages, attachments and conversation history offer distinct menus and preserve native actions', () => checkConversationContextMenus(browser, server));
   test('going back before the first conversation was created keeps it available', () =>
     checkFirstConversationAfterGoingBack(browser, server));
   test('quoting two files while the first conversation is being created keeps both excerpts in one draft', () =>

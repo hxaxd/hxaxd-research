@@ -3,7 +3,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import {
-  activeTab, closeEditorSplit, closeEditorTab, focusEditorGroup, loadEditorLayout, openEditorTab,
+  activeTab, closeAllEditorTabs, closeEditorSplit, closeEditorTab, closeEditorTabsToRight, closeOtherEditorTabs,
+  focusEditorGroup, loadEditorLayout, openEditorTab,
   includesEditorPath, otherGroup, removeEditorPath, renameEditorPath, saveEditorLayout, updateEditorPage, type EditorGroupId, type EditorLayout,
 } from '@/app/files/editor-layout';
 import { sameReading, type PdfPageRequest, type ReadingContext, type ViewMode } from '@/app/files/schema';
@@ -44,16 +45,29 @@ export function useEditorLayout(workspaceId: string, initial: ReadingContext | n
     commit(next, pane, push, updateLocation);
   }, [commit]);
 
-  const close = useCallback((group: EditorGroupId, path: string, pane?: Pane) => {
+  const commitClose = useCallback((group: EditorGroupId, next: EditorLayout, pane?: Pane) => {
     const previous = current.current;
-    const next = closeEditorTab(previous, group, path);
-    if (next.primary === previous.secondary) {
-      setPageRequests(requests => ({ primary: requests.secondary }));
-    } else if (previous[group].activePath === path) {
-      setPageRequests(requests => ({ ...requests, [group]: null }));
+    if (next !== previous) {
+      if (next.primary === previous.secondary) {
+        setPageRequests(requests => ({ primary: requests.secondary }));
+      } else if (previous[group].activePath !== next[group].activePath) {
+        setPageRequests(requests => ({ ...requests, [group]: null }));
+      }
     }
     commit(next, pane);
   }, [commit]);
+  const close = useCallback((group: EditorGroupId, path: string, pane?: Pane) => {
+    commitClose(group, closeEditorTab(current.current, group, path), pane);
+  }, [commitClose]);
+  const closeOthers = useCallback((group: EditorGroupId, path: string) => {
+    commitClose(group, closeOtherEditorTabs(current.current, group, path));
+  }, [commitClose]);
+  const closeRight = useCallback((group: EditorGroupId, path: string) => {
+    commitClose(group, closeEditorTabsToRight(current.current, group, path));
+  }, [commitClose]);
+  const closeAll = useCallback((group: EditorGroupId) => {
+    commitClose(group, closeAllEditorTabs(current.current, group));
+  }, [commitClose]);
   const closeActive = useCallback(() => {
     const layout = current.current;
     const path = layout[layout.activeGroup].activePath;
@@ -99,5 +113,6 @@ export function useEditorLayout(workspaceId: string, initial: ReadingContext | n
     open(reading, group, undefined, false, false);
   }, [open]);
 
-  return { editors, pageRequests, open, close, closeActive, collapse, focus, swapFocus, setRatio, setMode, setPage, navigate, restore, renamePath, removePath };
+  return { editors, pageRequests, open, close, closeOthers, closeRight, closeAll, closeActive, collapse, focus,
+    swapFocus, setRatio, setMode, setPage, navigate, restore, renamePath, removePath };
 }

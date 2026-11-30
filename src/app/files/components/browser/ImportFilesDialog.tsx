@@ -13,13 +13,22 @@ import type { ImportResult } from '../../schema';
 
 export function ImportFilesDialog({
   workspaceId,
+  open: controlledOpen,
+  onOpenChange,
   onImported,
 }: {
   workspaceId: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onImported: (result: ImportResult) => void;
 }) {
   const t = useTranslations();
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  function setOpen(value: boolean) {
+    if (controlledOpen === undefined) setLocalOpen(value);
+    onOpenChange?.(value);
+  }
   const [files, setFiles] = useState<File[]>([]);
   const [paper, setPaper] = useState(false);
   const hasPdf = files.some(file => /\.pdf$/i.test(file.name));

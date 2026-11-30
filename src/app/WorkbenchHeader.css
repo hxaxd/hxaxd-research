@@ -12,10 +12,7 @@
   outline-color: var(--accent);
 }
 
-.header-center,
-.header-identity,
-.header-actions,
-.header-materials {
+.header-identity {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -26,28 +23,25 @@
   flex: 1;
 }
 
-.header-actions {
-  flex: none;
-}
-
 .workspace-name {
   min-width: 0;
   font-size: var(--type-label);
   font-weight: 600;
 }
 
-.workspace-name > .brand-mark {
-  margin-inline: 2px 0;
-}
-
-.workspace-name > input {
-  margin-right: 4px;
-}
-
 .brand-mark {
   display: block;
-  background: url('/icon.svg') center / contain no-repeat;
+  background: url('/icons/brand-light.svg') center / contain no-repeat;
   height: 22px;
   width: 22px;
   flex: none;
+}
+
+.materials-header .brand-mark {
+  width: 19px;
+  height: 19px;
+}
+
+:root[data-theme='dark'] .brand-mark {
+  background-image: url('/icons/brand-dark.svg');
 }

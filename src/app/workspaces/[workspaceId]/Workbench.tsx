@@ -15,7 +15,6 @@ import { useMessageDelivery } from '@/app/conversations/components/use-message-d
 import type { Conversation } from '@/app/conversations/schema';
 import type { SkillCommand } from '@/app/conversations/skill-command';
 import { FileBrowser } from '@/app/files/components/browser/FileBrowser';
-import { FileBrowserToolbar } from '@/app/files/components/browser/FileBrowserToolbar';
 import { EditorDivider, splitColumns } from '@/app/files/components/editor/EditorDivider';
 import { EditorPane } from '@/app/files/components/editor/EditorPane';
 import { FilePreviewHeader } from '@/app/files/components/editor/FilePreview';
@@ -28,7 +27,7 @@ import { WorkspaceSwitcher } from '@/app/workspaces/WorkspaceSwitcher';
 import { EntitySwitcher } from '@/shared/ui/EntitySwitcher';
 
 import { useWorkbenchViewport, type Viewport } from '../WorkbenchViewport';
-import { DesktopHeader } from './desktop/DesktopHeader';
+import { ConversationActions, ConversationHeader, MaterialsHeader, PanelToggle } from './desktop/PanelHeaders';
 import { useDesktopPanels } from './desktop/use-desktop-panels';
 import Loading from './loading';
 import { MobileHeader } from './mobile/MobileHeader';
@@ -65,13 +64,15 @@ function WorkbenchContent({
   const { skillCommands, refreshSkills } = useWorkspaceSkillCommands(workspaceId, initialSkillCommands);
 
   const editor = useEditorLayout(workspaceId, initialLocation.reading, initialLocation.pane);
-  const { editors, pageRequests, open, close, closeActive, collapse, focus, navigate: navigateEditor, restore } = editor;
+  const { editors, pageRequests, open, close, closeOthers, closeRight, closeAll, closeActive, collapse, focus, navigate: navigateEditor, restore } = editor;
   const reading = activeTab(editors);
   const file = reading?.path ?? null;
   const comparison = activeTab(editors, otherGroup(editors.activeGroup));
   const secondaryReading = sameReading(reading, comparison) ? null : comparison;
   const split = editors.secondary.tabs.length > 0;
   const { readerRef, sideBySide, stacked, deferReaderResize } = useReaderViewport({ split, compact, file, comparison: comparison?.path });
+  const firstReader = stacked ? editors.activeGroup : 'primary';
+  const lastReader = sideBySide ? 'secondary' : firstReader;
   const [papersOnly, setPapersOnly] = useState(false);
   const [creatingConversation, setCreatingConversation] = useState(false);
   const [readerTools, setReaderTools] = useState<HTMLElement | null>(null);
@@ -113,20 +114,34 @@ function WorkbenchContent({
   const openBeside = useCallback((target: ReadingContext) => openDocument(target, 'beside'), [openDocument]);
   const openFileBeside = useCallback((path: string) => openDocument({ path }, 'secondary'), [openDocument]);
   const openFile = useCallback((path: string) => openDocument({ path }), [openDocument]);
-  const groupsForClose = useCallback((id: EditorGroupId, path: string) => {
-    const groups: EditorGroupId[] = editors[id].activePath === path ? [id] : [];
-    if (id === 'primary' && editors.primary.tabs.length === 1) groups.push('secondary');
-    return groups;
-  }, [editors]);
+  const guardTabClose = useCallback((id: EditorGroupId, removes: (path: string) => boolean, action: () => void) => {
+    const path = editors[id].activePath;
+    const groups: EditorGroupId[] = path && removes(path) ? [id] : [];
+    if (id === 'primary' && editors.primary.tabs.every(tab => removes(tab.path))) groups.push('secondary');
+    guard(groups, action);
+  }, [editors, guard]);
   const closeTab = useCallback((id: EditorGroupId, path: string) => {
-    guard(groupsForClose(id, path), () => close(id, path));
-  }, [close, groupsForClose, guard]);
+    guardTabClose(id, tab => tab === path, () => close(id, path));
+  }, [close, guardTabClose]);
+  const closeOtherTabs = useCallback((id: EditorGroupId, path: string) => {
+    guardTabClose(id, tab => tab !== path, () => closeOthers(id, path));
+  }, [closeOthers, guardTabClose]);
+  const closeTabsToRight = useCallback((id: EditorGroupId, path: string) => {
+    const tabs = editors[id].tabs;
+    const index = tabs.findIndex(tab => tab.path === path);
+    if (index < 0) return;
+    guardTabClose(id, tab => tabs.findIndex(item => item.path === tab) > index, () => closeRight(id, path));
+  }, [editors, closeRight, guardTabClose]);
+  const closeAllTabs = useCallback((id: EditorGroupId) => {
+    guardTabClose(id, () => true, () => closeAll(id));
+  }, [closeAll, guardTabClose]);
   const clearReading = useCallback(() => {
-    guard(file ? groupsForClose(editors.activeGroup, file) : [], () => {
+    if (!file) return;
+    guardTabClose(editors.activeGroup, tab => tab === file, () => {
       closeActive();
       setPane('conversation');
     });
-  }, [closeActive, editors.activeGroup, file, groupsForClose, guard]);
+  }, [closeActive, editors.activeGroup, file, guardTabClose]);
   const collapseSplit = useCallback(() => {
     guard(editors.activeGroup === 'primary' ? ['secondary'] : ['primary', 'secondary'], collapse);
   }, [collapse, editors.activeGroup, guard]);
@@ -154,14 +169,15 @@ function WorkbenchContent({
   }, [reveal]);
   const toggleMaterials = useCallback(() => setOpen('materials', !materialsOpen), [setOpen, materialsOpen]);
   const toggleConversation = useCallback(() => setOpen('conversation', !conversationOpen), [setOpen, conversationOpen]);
+  const createConversation = useCallback(() => setCreatingConversation(true), []);
   const workspaceSwitcher = useMemo(() => <WorkspaceSwitcher workspace={workspace} workspaces={workspaces} onRenamed={setWorkspace} />,
     [workspace, workspaces]);
   const conversationSwitcher = useMemo(() => (
     <EntitySwitcher key={conversationId} className="conversation-name" value={conversationId ?? ''}
       label={t('conversations.switch')} nameLabel={t('conversations.name')} items={conversations} onSelect={selectConversation}
-      createLabel={t('conversations.create')} onCreate={() => setCreatingConversation(true)} onSave={renameConversation}
-      onDelete={deleteConversation} deleteLabel={name => t('conversations.deleteNamed', { name })} />
-  ), [conversationId, conversations, selectConversation, t, renameConversation, deleteConversation]);
+      createLabel={t('conversations.create')} onCreate={createConversation} onSave={renameConversation}
+      onDelete={deleteConversation} deleteActionLabel={t('conversations.delete')} deleteLabel={name => t('conversations.deleteNamed', { name })} />
+  ), [conversationId, conversations, selectConversation, t, createConversation, renameConversation, deleteConversation]);
   const readerHeader = <FilePreviewHeader workspaceId={workspaceId} path={file} mode={reading?.mode ?? 'preview'}
     onModeChange={mode => { if (file) editor.setMode(editors.activeGroup, file, mode); }}
     onReload={() => { if (file) reloadFile(file); }} toolbarRef={setReaderTools}
@@ -171,17 +187,13 @@ function WorkbenchContent({
     <div className={clsx('app-shell workspace-shell', compact ? 'mobile-workbench' : 'desktop-workbench')}
       style={compact ? undefined : layout.style} data-materials-open={materialsOpen} data-conversation-open={conversationOpen}
       data-compact-pane={compact ? pane : undefined}>
-      {compact
-        ? <MobileHeader pane={pane} navigate={navigate} workspace={workspaceSwitcher} reader={readerHeader} conversation={conversationSwitcher} />
-        : <DesktopHeader style={layout.columns.header} workspace={workspaceSwitcher} path={file} conversation={conversationSwitcher}
-          materialsOpen={materialsOpen} conversationOpen={conversationOpen}
-          toggleMaterials={toggleMaterials} toggleConversation={toggleConversation} />}
+      {compact && <MobileHeader pane={pane} navigate={navigate} workspace={workspaceSwitcher} reader={readerHeader} conversation={conversationSwitcher} />}
       {unsavedDialog}
       {commandsOpen && <CommandPalette onDismiss={closeCommands} workspaceId={workspaceId} workspaces={workspaces}
         revision={fileLists.revision} onOpenFile={openFile} compact={compact} actions={{
           toggleMaterials: compact ? () => navigate('materials') : toggleMaterials,
           toggleConversation: compact ? () => navigate('conversation') : toggleConversation,
-          newConversation: () => setCreatingConversation(true),
+          newConversation: createConversation,
         }} />}
       {creatingConversation && <CreateConversationDialog workspaceId={workspaceId} onCreated={conversation => {
         addConversation(conversation);
@@ -193,11 +205,11 @@ function WorkbenchContent({
         <aside className={clsx('materials-panel', layout.closing === 'materials' && 'collapse-pending')} id="materials-panel"
           tabIndex={-1} data-collapse-label={t('workspaces.collapseMaterials')} aria-label={t('files.materials')} data-open={materialsOpen}>
           <div className="panel-content" inert={!materialsOpen}>
+            {!compact && materialsOpen && <MaterialsHeader onToggle={toggleMaterials}>{workspaceSwitcher}</MaterialsHeader>}
             {workspaceIssues.map(issue => <p key={issue} role="alert" className="error-message">{issue}</p>)}
             {fileError && <p className="error-message" role="alert">{fileError}</p>}
-            <FileBrowserToolbar onOpenCommands={openCommands} workspaceId={workspaceId} papersOnly={papersOnly}
-              onPapersOnlyChange={setPapersOnly} onChanged={refreshFiles} onOpenFile={openFile} />
             <FileBrowser workspaceId={workspaceId} papersOnly={papersOnly} revisions={fileLists} activePath={file}
+              onPapersOnlyChange={setPapersOnly} onOpenCommands={openCommands}
               onOpenFile={openFile} onOpenBeside={openFileBeside} compact={compact} onChanged={refreshFiles}
               onRenamed={editor.renamePath} onRemoved={editor.removePath} allowMutation={allowMutation} />
           </div>
@@ -212,9 +224,12 @@ function WorkbenchContent({
               return <EditorPane key={id} id={id} group={editors[id]} workspaceId={workspaceId}
                 focused={editors.activeGroup === id} hidden={stacked && editors.activeGroup !== id} compact={compact}
                 split={split} stacked={stacked} mobileTools={compact ? readerTools : null}
+                leading={!compact && !materialsOpen && id === firstReader && <PanelToggle side="materials" open={false} onToggle={toggleMaterials} />}
+                trailing={!compact && !conversationOpen && id === lastReader && <ConversationActions open={false} onToggle={toggleConversation} />}
                 revision={path ? fileRevisions[path] ?? 0 : 0} pageRequest={pageRequests[id] ?? null}
                 onFocus={editor.focus} onSwitch={editor.swapFocus} onOpen={openDocument} onOpenBeside={openBeside}
-                onClose={closeTab} onCloseSplit={collapseSplit} onMode={editor.setMode} onPage={editor.setPage}
+                onClose={closeTab} onCloseOthers={closeOtherTabs} onCloseRight={closeTabsToRight} onCloseAll={closeAllTabs}
+                onCloseSplit={collapseSplit} onMode={editor.setMode} onPage={editor.setPage}
                 editRef={editRefs[id]} guard={guard}
                 onReload={reloadFile} onBrowse={browseFiles} onCapture={attachImage} onQuote={attachQuote} />;
             })}
@@ -231,16 +246,18 @@ function WorkbenchContent({
         <section className={clsx('conversation-panel', layout.closing === 'conversation' && 'collapse-pending')} id="conversation-panel"
           data-collapse-label={t('workspaces.collapseConversation')} aria-label={t('conversations.title')} data-open={conversationOpen}>
           <div className="panel-content" inert={!conversationOpen}>
+            {!compact && conversationOpen && <ConversationHeader onToggle={toggleConversation}>{conversationSwitcher}</ConversationHeader>}
             {modelError && <p className="error-message" role="alert">{modelError}</p>}
             {modelIssues.map(issue => <p className="error-message" role="alert" key={issue.provider}>{issue.provider}：{issue.message}</p>)}
             {currentConversation
               ? <ConversationPanel workspaceId={workspaceId} conversation={currentConversation} delivery={delivery}
                 thinking={thinking} onThinkingChange={selectThinking} drafts={drafts} skillCommands={skillCommands} onRunFinished={refreshSkills}
                 models={models} model={model} onModelChange={selectModel} reading={reading} secondaryReading={secondaryReading}
-                onClearReading={clearReading} onQuote={attachQuote} onOpenDocument={openDocument} onFilesChanged={refreshFiles} />
+                onClearReading={clearReading} onQuote={attachQuote} onOpenDocument={openDocument}
+                onOpenBeside={compact ? undefined : openBeside} onCreateConversation={createConversation} onFilesChanged={refreshFiles} />
               : <div className="chat-empty">
                 <p>{t('conversations.none')}</p>
-                <button type="button" className="button secondary" onClick={() => setCreatingConversation(true)}>{t('conversations.create')}</button>
+                <button type="button" className="button secondary" onClick={createConversation}>{t('conversations.create')}</button>
               </div>}
           </div>
         </section>
