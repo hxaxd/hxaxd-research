@@ -142,7 +142,7 @@ export async function checkReadingWorkflow(browser, url) {
     const draft = '在阅读原文后继续提问';
     await compose.fill(draft);
     if (hasTouch) await page.getByRole('button', { name: '材料', exact: true }).tap();
-    else await page.getByRole('button', { name: '选择材料', exact: true }).click();
+    else await page.getByRole('button', { name: '浏览材料', exact: true }).click();
     const search = page.getByRole('searchbox');
     await search.fill('notes.txt');
     await page.getByRole('button', { name: 'notes.txt', exact: true }).click();
@@ -173,10 +173,10 @@ export async function checkReadingWorkflow(browser, url) {
     await settings.locator('.model-settings').waitFor();
     await page.waitForFunction(() => !!document.activeElement?.closest('.settings-dialog'));
     await settings.getByRole('button', { name: '外观', exact: true }).click();
-    await settings.getByRole('radio', { name: '深海蓝', exact: true }).check();
+    await settings.getByRole('radio', { name: 'Tokyo Night', exact: true }).check();
     await settings.getByRole('radio', { name: '暗色', exact: true }).check();
-    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#16202a');
-    const expectedSurface = await settings.locator('input[value="ink"] + span .palette-swatch i').last()
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), '#16161e');
+    const expectedSurface = await settings.locator('input[value="tokyo-night"] + span .palette-swatch i').last()
       .evaluate(el => getComputedStyle(el).backgroundColor);
     const paletteApplied = () => page.waitForFunction(color =>
       getComputedStyle(document.querySelector('.conversation-panel')).backgroundColor === color, expectedSurface);

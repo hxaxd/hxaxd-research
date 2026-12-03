@@ -12,9 +12,10 @@ type Context = { params: Promise<{ workspaceId: string }> };
 
 export function GET(request: Request, context: Context) {
   return handleApiRequest(request, async () => {
-    const { config } = getAppRuntime();
+    const { config, sessions } = getAppRuntime();
     const { workspaceId } = await validatedIds(context);
-    return listConversations(config.workspaceDir, workspaceId);
+    const conversations = await listConversations(config.workspaceDir, workspaceId);
+    return conversations.map(item => ({ ...item, activity: sessions.activityFor(workspaceId, item.id) }));
   });
 }
 

@@ -1,0 +1,11 @@
+.palette-swatch {
+  display: grid;
+  grid-template-columns: 23% minmax(0, 1fr) 30%;
+  overflow: hidden;
+}
+
+.palette-swatch i { position: relative; }
+.palette-swatch i + i { border-inline-start: 1px solid var(--line); }
+.palette-swatch i:first-child { background: var(--sidebar); }
+.palette-swatch i:nth-child(2) { background: var(--paper); }
+.palette-swatch i:last-child { background: var(--conversation-surface); }

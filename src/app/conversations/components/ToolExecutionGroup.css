@@ -1,16 +1,19 @@
-.tool-message {
-  font-size: var(--type-caption);
-}
-
-.conversation-message-list > .tool-message {
-  border-block: 1px solid var(--pane-divider);
-  padding-block: 3px;
-}
-
-.tool-message > summary {
-  border-radius: var(--radius-item);
-}
-
+.tool-timeline { position: relative; list-style: none; padding: 0; }
+.tool-timeline:has(> li + li)::before { content: ''; position: absolute; inset: 12px auto 12px 13px; width: 1px; background: var(--pane-divider); }
+.tool-message { min-width: 0; color: var(--muted); font-size: var(--type-caption); }
+.tool-summary { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 5px; cursor: pointer; list-style: none; border-radius: var(--radius-item); }
+.tool-summary::-webkit-details-marker { display: none; }
+.tool-kind { position: relative; flex: none; background: var(--conversation-surface); }
+.tool-label { flex: none; }
+.tool-chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; padding: 1px 5px; background: var(--inset); font-family: var(--font-mono); font-size: .785714rem; }
+.tool-step-status { flex: none; margin-inline-start: auto; color: var(--muted); }
+.tool-step-status[data-tool-status='running'] { color: var(--accent); }
+.tool-step-status[data-tool-status='error'], .tool-error > summary { color: var(--danger); }
+.tool-chevron { flex: none; transition: transform var(--duration-fast) var(--ease-out); }
+.tool-message[open] > summary > .tool-chevron { transform: rotate(180deg); }
+.tool-detail { display: grid; gap: 8px; padding: 2px 0 6px 26px; }
+.tool-section { display: grid; gap: 4px; min-width: 0; }
+.tool-section h4 { font-size: .714286rem; font-weight: 600; letter-spacing: .025em; }
 .tool-section-output {
   margin: 0;
   max-height: 230px;
@@ -22,46 +25,12 @@
   background: var(--field-surface);
   padding: 10px 12px;
   font-family: var(--font-mono);
-  font-size: 0.785714rem;
+  font-size: .785714rem;
   line-height: 1.6;
 }
-
-.tool-section-output.is-error {
-  border-color: var(--danger-line);
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .tool-message > summary:hover { background: var(--hover); }
-}
-
-.tool-state {
-  margin-left: auto;
-  font-size: 0.785714rem;
-  white-space: nowrap;
-}
-
-.tool-chevron {
-  flex: none;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.tool-message[open] > summary > .tool-chevron {
-  transform: rotate(180deg);
-}
-
-.tool-error > summary {
-  color: var(--danger);
-}
-
-.tool-message > summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-@media (pointer: coarse) {
-  .tool-message > summary {
-    min-height: 44px;
-  }
-}
+.tool-section-output.is-error { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger); }
+.tool-branches { display: grid; gap: 2px; list-style: none; margin: 0 16px 3px 26px; padding-inline-start: 7px; border-inline-start: 1px solid var(--pane-divider); color: var(--muted); font-size: var(--type-caption); }
+.tool-branches li { display: flex; align-items: center; gap: 6px; min-height: 19px; }
+.tool-branches li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .tool-summary:hover { background: var(--hover); } }
+@media (pointer: coarse) { .tool-summary { min-height: 44px; } }

@@ -4,11 +4,12 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   activeTab, closeAllEditorTabs, closeEditorSplit, closeEditorTab, closeEditorTabsToRight, closeOtherEditorTabs,
-  focusEditorGroup, loadEditorLayout, openEditorTab,
+  focusEditorGroup, loadEditorLayout, moveEditorTab, openEditorTab, reorderEditorTab,
   includesEditorPath, otherGroup, removeEditorPath, renameEditorPath, saveEditorLayout, updateEditorPage, type EditorGroupId, type EditorLayout,
 } from '@/app/files/editor-layout';
 import { sameReading, type PdfPageRequest, type ReadingContext, type ViewMode } from '@/app/files/schema';
 
+import { useEditorHistory } from './use-editor-history';
 import { writeWorkbenchLocation, type Pane } from './workbench-location';
 
 type OpenGroup = EditorGroupId | 'active' | 'beside';
@@ -16,6 +17,8 @@ type OpenGroup = EditorGroupId | 'active' | 'beside';
 export function useEditorLayout(workspaceId: string, initial: ReadingContext | null, initialPane: Pane) {
   const [editors, setEditors] = useState(() => loadEditorLayout(workspaceId, initial, window.history.state?.editorGroup));
   const current = useRef(editors);
+  const { recentFiles, closedTab, recordOpen, recordClose, forgetClosed, renameInHistory, removeFromHistory } =
+    useEditorHistory(workspaceId, initial?.path ?? activeTab(editors)?.path);
   const [pageRequests, setPageRequests] = useState<Partial<Record<EditorGroupId, PdfPageRequest | null>>>({});
   useLayoutEffect(() => {
     const layout = current.current;
@@ -42,20 +45,52 @@ export function useEditorLayout(workspaceId: string, initial: ReadingContext | n
     const destination = next.activeGroup;
     setPageRequests(requests => ({ ...requests, [destination]: tab.page ? { path: tab.path, page: tab.page } : null,
       ...(group !== destination && { [group]: null }) }));
+    recordOpen(tab.path, destination);
     commit(next, pane, push, updateLocation);
+  }, [commit, recordOpen]);
+
+  const reorder = useCallback((group: EditorGroupId, fromPath: string, toIndex: number) => {
+    commit(reorderEditorTab(current.current, group, fromPath, toIndex));
   }, [commit]);
+  const moveTab = useCallback((fromGroup: EditorGroupId, path: string, toGroup: EditorGroupId, toIndex?: number) => {
+    const previous = current.current;
+    const next = moveEditorTab(previous, fromGroup, path, toGroup, toIndex);
+    if (next === previous) return;
+    if (fromGroup !== toGroup) {
+      const group = next.activeGroup;
+      const tab = activeTab(next);
+      setPageRequests(requests => ({ ...requests,
+        [fromGroup]: previous[fromGroup].activePath === path ? null : requests[fromGroup], [toGroup]: null,
+        [group]: tab?.page ? { path: tab.path, page: tab.page } : null }));
+      recordOpen(path, group);
+    }
+    commit(next);
+  }, [commit, recordOpen]);
+
+  const reopenGroup = closedTab && (closedTab.group === 'primary' || editors.secondary.tabs.length)
+    ? closedTab.group : editors.activeGroup;
+  const reopenClosed = useCallback(() => {
+    if (!closedTab) return;
+    forgetClosed(closedTab);
+    open(closedTab.tab, reopenGroup, 'reader', true);
+  }, [closedTab, forgetClosed, open, reopenGroup]);
 
   const commitClose = useCallback((group: EditorGroupId, next: EditorLayout, pane?: Pane) => {
     const previous = current.current;
     if (next !== previous) {
-      if (next.primary === previous.secondary) {
+      const promoted = next.primary === previous.secondary;
+      const removed = previous[group].tabs.filter(tab => promoted || !next[group].tabs.includes(tab));
+      const active = activeTab(previous, group);
+      const latest = removed.toReversed();
+      recordClose(group, active && removed.includes(active) ? [active, ...latest.filter(tab => tab !== active)] : latest);
+      if (promoted) {
         setPageRequests(requests => ({ primary: requests.secondary }));
       } else if (previous[group].activePath !== next[group].activePath) {
         setPageRequests(requests => ({ ...requests, [group]: null }));
       }
     }
     commit(next, pane);
-  }, [commit]);
+  }, [commit, recordClose]);
   const close = useCallback((group: EditorGroupId, path: string, pane?: Pane) => {
     commitClose(group, closeEditorTab(current.current, group, path), pane);
   }, [commitClose]);
@@ -95,16 +130,18 @@ export function useEditorLayout(workspaceId: string, initial: ReadingContext | n
     const rename = (request?: PdfPageRequest | null) => request && includesEditorPath(from, request.path)
       ? { ...request, path: `${to}${request.path.slice(from.length)}` } : request;
     setPageRequests(requests => ({ primary: rename(requests.primary), secondary: rename(requests.secondary) }));
+    renameInHistory(from, to);
     commit(renameEditorPath(current.current, from, to));
-  }, [commit]);
+  }, [commit, renameInHistory]);
   const removePath = useCallback((target: string) => {
     const previous = current.current;
     const next = removeEditorPath(previous, target);
     const keep = (request?: PdfPageRequest | null) => request && !includesEditorPath(target, request.path) ? request : null;
     const promoted = previous.primary.tabs.length > 0 && previous.primary.tabs.every(tab => includesEditorPath(target, tab.path));
     setPageRequests(requests => ({ primary: keep(promoted ? requests.secondary : requests.primary), secondary: promoted ? null : keep(requests.secondary) }));
+    removeFromHistory(target);
     commit(next);
-  }, [commit]);
+  }, [commit, removeFromHistory]);
   const navigate = useCallback((pane: Pane) => commit(current.current, pane, true), [commit]);
   const restore = useCallback((reading: ReadingContext | null) => {
     if (!reading) return;
@@ -114,5 +151,6 @@ export function useEditorLayout(workspaceId: string, initial: ReadingContext | n
   }, [open]);
 
   return { editors, pageRequests, open, close, closeOthers, closeRight, closeAll, closeActive, collapse, focus,
-    swapFocus, setRatio, setMode, setPage, navigate, restore, renamePath, removePath };
+    reorder, moveTab, swapFocus, setRatio, setMode, setPage, navigate, restore, renamePath, removePath,
+    recentFiles, hasClosedTabs: !!closedTab, reopenClosed, reopenGroup, closedTab };
 }

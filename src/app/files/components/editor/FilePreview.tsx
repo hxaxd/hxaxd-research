@@ -11,7 +11,6 @@ import {
   Ellipsis,
   File,
   FileText,
-  FolderOpen,
   Pencil,
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useState, type ReactNode, type Ref } from 'react';
@@ -23,6 +22,7 @@ import { TextPreview } from './TextPreview';
 import { DocumentSelection } from './DocumentSelection';
 import { ImagePreview } from './ImagePreview';
 import { HtmlPreview } from './HtmlPreview';
+import { EditorLaunchpad, type EditorLaunchActions } from './EditorLaunchpad';
 import { FileMenuItems } from './FileMenuItems';
 import { FileTypeIcon } from '../../file-icon';
 import { ReaderToolbar } from './ReaderToolbar';
@@ -56,7 +56,7 @@ export const FilePreview = memo(function FilePreview({
   path,
   revision,
   onPageChange,
-  onBrowse,
+  launch,
   onFocus,
   onReload,
   onOpenBeside,
@@ -75,7 +75,7 @@ export const FilePreview = memo(function FilePreview({
   path: string | null;
   revision: number;
   onPageChange: (page: number, request?: PdfPageRequest) => void;
-  onBrowse: () => void;
+  launch: EditorLaunchActions;
   onFocus: () => void;
   onReload: () => void;
   onOpenBeside?: () => void;
@@ -95,16 +95,7 @@ export const FilePreview = memo(function FilePreview({
   const [editFile, setEditFile] = useState<{ file: TextFile; revision: number } | null>(null);
   const exit = useCallback(() => setEditFile(null), []);
   const capturePdf = useCallback((clip: Omit<ImageClip, 'path'>) => onCapture({ ...clip, path: path! }), [onCapture, path]);
-  if (!path) return (
-    <div className="reader-empty">
-      <div className="reader-mark" aria-hidden="true" />
-      <h2>{t('files.noneOpen')}</h2>
-      <button type="button" className="button secondary" onClick={onBrowse}>
-        <FolderOpen size={16} aria-hidden="true" />
-        {t('files.browse')}
-      </button>
-    </div>
-  );
+  if (!path) return <EditorLaunchpad {...launch} onOpen={path => onOpenDocument({ path })} />;
 
   const name = path.split('/').pop()!;
   const extension = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';

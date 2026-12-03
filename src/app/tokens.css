@@ -37,6 +37,7 @@
 @layer research-theme {
   :root {
     --header-height: 48px;
+    --status-waiting: #92400e;
     --control: color-mix(in srgb, var(--paper) 90%, var(--ground));
     --control-line: color-mix(in srgb, var(--ink) 11%, var(--paper));
     --inset: color-mix(in srgb, var(--paper) 40%, var(--ground));
@@ -52,6 +53,7 @@
     --focus-ring: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
   }
   :root[data-theme='dark'] {
+    --status-waiting: #fbbf24;
     --control: color-mix(in srgb, var(--paper) 92%, var(--ink));
     --control-line: color-mix(in srgb, var(--ink) 13%, var(--paper));
     --floating-surface: color-mix(in srgb, var(--paper) 92%, var(--ink));

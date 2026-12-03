@@ -4,8 +4,8 @@ import './FileTree.css';
 
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { clsx } from 'clsx';
-import { BookMarked, BookOpen, ChevronRight, Columns2, Ellipsis, FilePlus, FileText, Folder, FolderOpen, FolderPlus, Pencil, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { BookMarked, BookOpen, ChevronRight, Columns2, Ellipsis, FolderInput, Paperclip, FilePlus, FileText, Folder, FolderOpen, FolderPlus, Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 
@@ -14,7 +14,9 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from '@/shared/ui/
 import { CopyFilePathItem, DownloadFileItem } from '../FilePathMenuItems';
 import { FileTypeIcon } from '../../file-icon';
 import type { FileEntry } from '../../schema';
-import type { FileAction } from './FileActionDialogs';
+import { useFileList } from '../../use-file-list';
+import { useTreeDrop } from './use-tree-drop';
+import { useTreeRow, type TreeRowActions } from './use-tree-row';
 
 export type FileListRevisions = { revision: number; all: number; directories: ReadonlyMap<string, number> };
 
@@ -26,22 +28,7 @@ type TreeProps = {
   onOpenBeside: (path: string) => void;
   compact: boolean;
   onChanged: (paths?: string[]) => void;
-  onAction: (action: FileAction) => void;
-};
-
-export function useFileList(workspaceId: string, params: Record<string, string>, revision: number, enabled = true) {
-  const url = `/api/workspaces/${workspaceId}/files?${new URLSearchParams(params)}`;
-  const [result, setResult] = useState<{ url: string; files: FileEntry[] | null; error: string } | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    void requestJson<FileEntry[]>(url, { signal: controller.signal })
-      .then(files => setResult({ url, files, error: '' }))
-      .catch(error => { if (!controller.signal.aborted) setResult({ url, files: null, error: error.message }); });
-    return () => controller.abort();
-  }, [url, revision, enabled]);
-  return enabled && result?.url === url ? result : { files: null, error: '' };
-}
+} & TreeRowActions;
 
 export function FileTree({ directory, ...props }: TreeProps & { directory: string }) {
   const t = useTranslations();
@@ -53,22 +40,24 @@ export function FileTree({ directory, ...props }: TreeProps & { directory: strin
     {!error && files?.length === 0 && <p className="empty-small">{t('files.empty')}</p>}
     {files?.map(file => file.kind === 'directory'
       ? <FileTreeFolder key={file.path} file={file} {...props} />
-      : <FileRow key={file.path} workspaceId={props.workspaceId} file={file} activePath={props.activePath} onOpenFile={props.onOpenFile} onOpenBeside={props.compact ? undefined : props.onOpenBeside} onAction={props.onAction} />)}
+      : <FileRow key={file.path} file={file} {...props} />)}
   </div>;
 }
 
-export function FileRow({ workspaceId, file, activePath, onOpenFile, onOpenBeside, onAction, showPath }: {
-  workspaceId: string; file: FileEntry; activePath: string | null; onOpenFile: (path: string) => void; onOpenBeside?: (path: string) => void;
-  onAction: TreeProps['onAction']; showPath?: boolean;
-}) {
+export function FileRow({ file, showPath, ...props }: TreeProps & { file: FileEntry; showPath?: boolean }) {
+  const { workspaceId, activePath, onOpenFile } = props;
+  const onOpenBeside = props.compact ? undefined : props.onOpenBeside;
   const t = useTranslations();
+  const row = useTreeRow(file, props);
   const active = activePath === file.path;
-  return <ContextMenu trigger={<div className={clsx('file-tree-row file-leaf', active && 'selected')}><button type="button" className="file-open" title={file.path}
-    aria-current={active ? 'true' : undefined} onClick={() => onOpenFile(file.path)}>
-    <FileTypeIcon name={file.name} size={15} />
-    <span>{file.name}</span>
-    {showPath && file.path.includes('/') && <small className="file-location">{file.path.slice(0, file.path.lastIndexOf('/'))}</small>}
-  </button>
+  const icon = <FileTypeIcon name={file.name} size={15} />;
+  const mutations = { path: file.path, onAction: props.onAction, onRename: row.requestRename, attach: () => props.onAttach(file.path) };
+  return <ContextMenu onCloseAutoFocus={row.onMenuClose} trigger={<div {...row.rowProps} className={clsx('file-tree-row file-leaf', active && 'selected')}>
+    {row.renaming ? <div className="file-open">{icon}{row.input}</div> : <button type="button" className="file-open" title={file.path}
+      aria-current={active ? 'true' : undefined} onClick={() => onOpenFile(file.path)}>
+      {icon}<span>{file.name}</span>
+      {showPath && file.path.includes('/') && <small className="file-location">{file.path.slice(0, file.path.lastIndexOf('/'))}</small>}
+    </button>}
     {onOpenBeside && <button type="button" className="icon-button file-open-beside" aria-label={t('files.openBeside')}
       title={t('files.openBeside')} onClick={() => onOpenBeside(file.path)}><Columns2 size={15} aria-hidden="true" /></button>}
     <Menu.Root modal={false}>
@@ -76,10 +65,10 @@ export function FileRow({ workspaceId, file, activePath, onOpenFile, onOpenBesid
         <Ellipsis size={14} aria-hidden="true" />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content className="menu-surface" align="end" sideOffset={4} collisionPadding={8}>
+        <Menu.Content className="menu-surface" align="end" sideOffset={4} collisionPadding={8} onCloseAutoFocus={row.onMenuClose}>
           {onOpenBeside && <Menu.Item className="menu-item" onSelect={() => onOpenBeside(file.path)}>
             <Columns2 size={15} aria-hidden="true" />{t('files.openBeside')}</Menu.Item>}
-          <MutationItems path={file.path} onAction={onAction} />
+          <MutationItems {...mutations} />
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
@@ -91,16 +80,28 @@ export function FileRow({ workspaceId, file, activePath, onOpenFile, onOpenBesid
     <CopyFilePathItem path={file.path} />
     <DownloadFileItem workspaceId={workspaceId} path={file.path} />
     <ContextMenuSeparator />
-    <ContextMutationItems path={file.path} onAction={onAction} />
+    <MutationItems {...mutations} context />
   </ContextMenu>;
 }
 
 export function FileTreeFolder({ file, showPath, ...props }: TreeProps & { file: FileEntry; showPath?: boolean }) {
   const t = useTranslations();
   const inside = !!props.activePath?.startsWith(`${file.path}/`);
-  const [open, setOpen] = useState(() => inside && file.marker?.type !== 'paper');
+  const reveal = props.revealRequest;
+  const expandFor = reveal?.path.startsWith(`${file.path}/`) ? reveal.id : undefined;
+  const [lastReveal, setLastReveal] = useState(expandFor);
+  const [open, setOpen] = useState(() => expandFor !== undefined || (inside && file.marker?.type !== 'paper'));
+  if (expandFor !== undefined && expandFor !== lastReveal) {
+    setLastReveal(expandFor);
+    setOpen(true);
+  }
   const paper = file.marker?.type === 'paper' ? file.marker : undefined;
   const main = paper?.main;
+  const row = useTreeRow(file, props, main);
+  const drop = useTreeDrop(file.path, props.move, open ? undefined : () => setOpen(true));
+  const icon = paper ? <BookOpen size={15} aria-hidden="true" />
+    : open ? <FolderOpen size={15} aria-hidden="true" /> : <Folder size={15} aria-hidden="true" />;
+  const mutations = { path: file.path, onAction: props.onAction, onRename: row.requestRename, attach: main ? () => props.onAttach(main) : undefined };
   const active = !!main && props.activePath === main;
   const toggle = () => setOpen(value => !value);
   const create = (kind: 'file' | 'directory') => {
@@ -119,25 +120,23 @@ export function FileTreeFolder({ file, showPath, ...props }: TreeProps & { file:
     }
   }
   return <div className={clsx('file-tree-folder', paper && 'is-paper', open && 'is-open')}>
-    <ContextMenu trigger={<div className={clsx('file-tree-row', (active || (inside && !open)) && 'selected')}>
+    <ContextMenu onCloseAutoFocus={row.onMenuClose} trigger={<div {...row.rowProps} {...drop.handlers} data-drop-target={drop.target || undefined}
+      className={clsx('file-tree-row', (active || (inside && !open)) && 'selected')}>
       <button type="button" className="folder-toggle" aria-label={t(open ? 'common.collapse' : 'common.expand')}
         aria-expanded={open} onClick={toggle}>
         <ChevronRight className="folder-chevron" size={13} aria-hidden="true" />
       </button>
-      <button type="button" className="file-open" title={paper?.title ?? file.path}
-        aria-current={active ? 'true' : undefined}
-        onClick={() => main ? props.onOpenFile(main) : toggle()}>
-        {paper ? <BookOpen size={15} aria-hidden="true" />
-          : open ? <FolderOpen size={15} aria-hidden="true" /> : <Folder size={15} aria-hidden="true" />}
-        <span>{paper?.title || file.name}</span>
+      {row.renaming ? <div className="file-open">{icon}{row.input}</div> : <button type="button" className="file-open" title={paper?.title ?? file.path}
+        aria-current={active ? 'true' : undefined} onClick={() => main ? props.onOpenFile(main) : toggle()}>
+        {icon}<span>{paper?.title || file.name}</span>
         {showPath && file.path.includes('/') && <small className="file-location">{file.path.slice(0, file.path.lastIndexOf('/'))}</small>}
-      </button>
+      </button>}
       <Menu.Root modal={false}>
         <Menu.Trigger className="icon-button file-row-menu" aria-label={t('files.folderActions')} title={t('files.folderActions')}>
           <Ellipsis size={14} aria-hidden="true" />
         </Menu.Trigger>
         <Menu.Portal>
-          <Menu.Content className="menu-surface" align="end" sideOffset={4} collisionPadding={8}>
+          <Menu.Content className="menu-surface" align="end" sideOffset={4} collisionPadding={8} onCloseAutoFocus={row.onMenuClose}>
             {main && <Menu.Item className="menu-item" onSelect={() => props.onOpenFile(main)}>
               <FileText size={15} aria-hidden="true" />{t('files.openMain')}</Menu.Item>}
             {main && <Menu.Item className="menu-item" onSelect={() => props.onOpenBeside(main)}>
@@ -151,7 +150,7 @@ export function FileTreeFolder({ file, showPath, ...props }: TreeProps & { file:
               <FilePlus size={15} aria-hidden="true" />{t('files.createFileHere')}</Menu.Item>
             <Menu.Item className="menu-item" onSelect={() => create('directory')}>
               <FolderPlus size={15} aria-hidden="true" />{t('files.createFolderHere')}</Menu.Item>
-            <MutationItems path={file.path} onAction={props.onAction} />
+            <MutationItems {...mutations} />
           </Menu.Content>
         </Menu.Portal>
       </Menu.Root>
@@ -174,28 +173,24 @@ export function FileTreeFolder({ file, showPath, ...props }: TreeProps & { file:
       <ContextMenuItem onSelect={() => create('directory')}><FolderPlus size={15} aria-hidden="true" />{t('files.createFolderHere')}</ContextMenuItem>
       <CopyFilePathItem path={file.path} />
       <ContextMenuSeparator />
-      <ContextMutationItems path={file.path} onAction={props.onAction} />
+      <MutationItems {...mutations} context />
     </ContextMenu>
     {open && <FileTree {...props} directory={file.path} />}
   </div>;
 }
 
-function ContextMutationItems({ path, onAction }: { path: string; onAction: TreeProps['onAction'] }) {
-  const t = useTranslations();
+function MutationItems({ path, onAction, onRename, attach, context }: {
+  path: string; onAction: TreeProps['onAction']; onRename: () => void; attach?: () => void; context?: boolean;
+}) {
+  const t = useTranslations('files');
+  const Item = context ? ContextMenuItem : Menu.Item;
   return <>
-    <ContextMenuItem onSelect={() => onAction({ kind: 'move', path })}>
-      <Pencil size={15} aria-hidden="true" />{t('files.renameMove')}</ContextMenuItem>
-    <ContextMenuItem danger onSelect={() => onAction({ kind: 'delete', path })}>
-      <Trash2 size={15} aria-hidden="true" />{t('files.delete')}</ContextMenuItem>
-  </>;
-}
-
-function MutationItems({ path, onAction }: { path: string; onAction: TreeProps['onAction'] }) {
-  const t = useTranslations();
-  return <>
-    <Menu.Item className="menu-item" onSelect={() => onAction({ kind: 'move', path })}>
-      <Pencil size={15} aria-hidden="true" />{t('files.renameMove')}</Menu.Item>
-    <Menu.Item className="menu-item menu-item-danger" onSelect={() => onAction({ kind: 'delete', path })}>
-      <Trash2 size={15} aria-hidden="true" />{t('files.delete')}</Menu.Item>
+    {attach && <Item className="menu-item" onSelect={attach}><Paperclip size={15} aria-hidden="true" />{t('attachToConversation')}</Item>}
+    <Item className="menu-item" onSelect={onRename}><Pencil size={15} aria-hidden="true" />{t('rename')}</Item>
+    <Item className="menu-item" onSelect={() => onAction({ kind: 'move', path })}><FolderInput size={15} aria-hidden="true" />{t('moveTo')}</Item>
+    {context ? <ContextMenuItem danger onSelect={() => onAction({ kind: 'delete', path })}>
+      <Trash2 size={15} aria-hidden="true" />{t('delete')}</ContextMenuItem>
+      : <Menu.Item className="menu-item menu-item-danger" onSelect={() => onAction({ kind: 'delete', path })}>
+        <Trash2 size={15} aria-hidden="true" />{t('delete')}</Menu.Item>}
   </>;
 }

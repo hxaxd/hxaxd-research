@@ -26,15 +26,15 @@
   container: header-center / inline-size;
 }
 
+.mobile-heading:has(.task-list-toggle) { gap: 3px; }
+
 .mobile-heading .entity-switcher {
   flex: 1;
   font-size: 1.071429rem;
   font-weight: 600;
 }
 
-.mobile-header .icon-button {
-  min-height: 44px;
-}
+.mobile-header .icon-button { min-width: 44px; min-height: 44px; }
 
 .mobile-header .preview-modes {
   padding: 2px;
@@ -45,10 +45,6 @@
   min-width: 46px;
   padding: 5px 11px;
   font-size: var(--type-caption);
-}
-
-.mobile-header .icon-button {
-  min-width: 44px;
 }
 
 .mobile-workbench .workbench {

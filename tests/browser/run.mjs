@@ -14,8 +14,11 @@ import { checkConversationContextMenus, checkEditorTabContextMenus, checkMateria
 import { checkExpandedDirectoryEvent, checkReaderSurvivesDirectoryChanges, checkTextEditingAndFileManagement } from './interactions/editor-files.mjs';
 import { checkModelRefreshRaces } from './interactions/model-settings.mjs';
 import { checkConcurrentFirstQuotes, checkFirstConversationAfterGoingBack, checkHtmlTrustDialog, checkReadingWorkflow } from './interactions/quotes.mjs';
+import { checkSpatialEditor, checkSpatialMaterials, checkSpatialTouch } from './interactions/spatial-interactions.mjs';
+import { checkTaskWorkbench, checkTouchTaskList } from './interactions/tasks.mjs';
 import { checkEditorTabsAndSplit } from './interactions/tabs-split.mjs';
 import { checkFloatingVoice } from './interactions/voice.mjs';
+import { checkCommandThemes, checkWorkbenchShortcuts } from './interactions/workbench-ergonomics.mjs';
 import { checkLayout } from './workbench-layout.mjs';
 
 const layoutOnly = process.argv[2] === '--layout';
@@ -69,7 +72,14 @@ if (!layoutOnly) {
   test('skill settings and completed runs refresh slash commands without a reload', () => checkSkillSettings(browser, url));
   test('slash compaction, composer attachments and confirmed conversation deletion work end to end', () =>
     checkConversationComposer(browser, server, model));
-  test('palette previews match the workbench and text remains legible', () => checkColors(browser, url));
+  test('the task workbench tracks live background runs, exposes steps and hands off deliverables', () => checkTaskWorkbench(browser, server));
+  test('the compact task list is operable by touch', () => checkTouchTaskList(browser, url));
+  test('the command palette searches tasks and previews, cancels, and commits themes', () => checkCommandThemes(browser, server));
+  test('global shortcuts manage panels, editor tabs, shortcuts help and divider widths', () => checkWorkbenchShortcuts(browser, server));
+  test('spatial editor tabs, breadcrumbs and recent files support direct manipulation', () => checkSpatialEditor(browser, server));
+  test('spatial material moves, keyboard editing and composer drops preserve workspace paths', () => checkSpatialMaterials(browser, server));
+  test('spatial editor and attachment actions have touch alternatives', () => checkSpatialTouch(browser, server));
+  test('palette previews match the workbench and text remains legible', () => checkColors(browser, server));
   test('streaming replies follow the bottom and preserve a reader’s position in history', () =>
     checkConversationScroll(browser, url, streamReply));
 }

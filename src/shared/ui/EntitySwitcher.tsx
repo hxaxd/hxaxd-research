@@ -2,7 +2,6 @@
 
 import './EntitySwitcher.css';
 
-import * as Dialog from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
 import { clsx } from 'clsx';
 import { Check, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -10,6 +9,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from './ContextMenu';
+import { DeleteEntityDialog } from './DeleteEntityDialog';
 
 export function EntitySwitcher({
   value,
@@ -24,6 +24,7 @@ export function EntitySwitcher({
   deleteLabel,
   deleteActionLabel,
   leading,
+  itemStatus,
   className = '',
 }: {
   value: string;
@@ -38,6 +39,7 @@ export function EntitySwitcher({
   deleteLabel?: (name: string) => string;
   deleteActionLabel?: string;
   leading?: ReactNode;
+  itemStatus?: (id: string) => ReactNode;
   className?: string;
 }) {
   const t = useTranslations();
@@ -180,7 +182,7 @@ export function EntitySwitcher({
             {items.map(item => {
               const select = <button className="menu-item" key={item.id} aria-pressed={item.id === value} disabled={deleting}
                 title={item.name} onClick={() => { onSelect(item.id); changeOpen(false); }}>
-                <span>{item.name}</span>{item.id === value && <Check size={15} aria-hidden="true" />}
+                <span className="entity-switcher-item-name">{item.name}</span>{itemStatus?.(item.id)}{item.id === value && <Check size={15} aria-hidden="true" />}
               </button>;
               const label = onDelete && deleteLabel?.(item.name);
               if (!label && item.id !== value) return select;
@@ -209,21 +211,9 @@ export function EntitySwitcher({
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
-    <Dialog.Root open={!!confirmDelete} onOpenChange={next => { if (!next && !deleting) setConfirmDelete(null); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="dialog-content">
-          <div className="dialog-heading"><Dialog.Title>{deleteActionLabel ?? deleteLabel?.(name)}</Dialog.Title></div>
-          <Dialog.Description>{name}</Dialog.Description>
-          {deleteError && <p className="error-message" role="alert">{deleteError}</p>}
-          <div className="dialog-actions">
-            <Dialog.Close className="button secondary" disabled={deleting}>{t('common.cancel')}</Dialog.Close>
-            <button type="button" className="button secondary entity-delete" disabled={deleting}
-              onClick={() => { if (confirmDelete) void remove(confirmDelete); }}>{t('common.deleteConfirm')}</button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <DeleteEntityDialog open={!!confirmDelete} onOpenChange={next => { if (!next) setConfirmDelete(null); }}
+      title={deleteActionLabel ?? deleteLabel?.(name)} name={name} pending={deleting} error={deleteError}
+      onConfirm={() => { if (confirmDelete) void remove(confirmDelete); }} />
     </>
   );
 }

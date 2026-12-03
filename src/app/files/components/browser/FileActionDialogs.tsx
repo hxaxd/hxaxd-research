@@ -29,7 +29,7 @@ export function FileActionDialogs({ workspaceId, action, onClose, onChanged, onO
   const deleting = action.kind === 'delete';
   const creating = action.kind === 'file' || action.kind === 'directory';
   const title = t(action.kind === 'file' ? 'files.createFile' : action.kind === 'directory' ? 'files.createFolder'
-    : deleting ? 'files.deleteConfirm' : 'files.renameMove');
+    : deleting ? 'files.deleteConfirm' : 'files.moveTo');
   const trimmed = value.trim();
   async function submit() {
     setBusy(true);

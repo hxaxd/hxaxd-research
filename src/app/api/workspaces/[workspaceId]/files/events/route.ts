@@ -99,7 +99,9 @@ export function GET(
     return eventStream(request, app.config.events.heartbeatMs, (output) => {
       const unsubscribeFiles = subscribeFiles(workspaceId, path.join(app.config.workspaceDir, workspaceId), app.config.events.fileBatchMs, output);
       const unsubscribe = app.reader.subscribe(workspaceId, (document) => output.send(document, 'reader'));
-      return { dispose() { unsubscribe(); unsubscribeFiles(); } };
+      const unsubscribeConversations = app.sessions.subscribeWorkspace(workspaceId, event => output.send(event, 'conversation'));
+      output.send({ activities: app.sessions.workspaceActivities(workspaceId) }, 'conversation');
+      return { dispose() { unsubscribeConversations(); unsubscribe(); unsubscribeFiles(); } };
     });
   });
 }

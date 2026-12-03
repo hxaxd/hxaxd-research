@@ -1,0 +1,46 @@
+.shortcut-help {
+  width: min(480px, calc(var(--viewport-width) - 32px));
+}
+
+.shortcut-help-groups {
+  display: grid;
+  gap: 14px;
+  overflow: auto;
+}
+
+.shortcut-help-groups h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--type-caption);
+  font-weight: 600;
+}
+
+.shortcut-help-groups dl { margin: 0; }
+
+.shortcut-help-groups dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+  border-bottom: 1px solid var(--pane-divider);
+  font-size: var(--type-label);
+}
+
+.shortcut-help-groups dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+}
+
+:is(.shortcut-help, .command-palette) kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  background: var(--control);
+  color: var(--ink);
+  font: var(--type-caption)/1.4 var(--font-mono);
+  white-space: nowrap;
+}

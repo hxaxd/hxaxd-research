@@ -34,3 +34,22 @@
   margin-bottom: 18px;
 }
 
+.reader-launchpad { width: min(100%, 420px); padding-block: 24px; }
+.reader-resume { margin: 18px auto; max-width: 280px; text-align: start; }
+.reader-resume h3 { margin: 0 8px 4px; font-size: var(--type-caption); font-weight: 600; }
+.reader-resume ul { margin: 0; padding: 0; list-style: none; }
+.reader-resume button {
+  width: 100%; min-height: 30px; display: flex; align-items: center; gap: 7px;
+  padding-inline: 8px; text-align: start; border-radius: var(--radius-item); color: var(--ink); font-size: var(--type-label);
+}
+.reader-resume button:hover { background: var(--hover); }
+.reader-resume svg { flex: none; }
+.reader-resume :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-resume small { margin-inline-start: auto; max-width: 46%; color: var(--muted); font-size: var(--type-caption); }
+.reader-launch-actions { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.reader-launch-actions kbd { color: var(--muted); font-size: var(--type-caption); }
+@media (pointer: coarse) {
+  .reader-resume button, .reader-launch-actions button { min-height: 44px; }
+  .reader-launch-actions kbd { display: none; }
+}
+

@@ -9,14 +9,18 @@ import { useTranslations } from 'use-intl';
 import { FileTypeIcon } from '../../file-icon';
 import type { EditorGroup, EditorGroupId } from '../../editor-layout';
 import type { ImageClip, PdfPageRequest, ReadingContext, TextQuote, ViewMode } from '../../schema';
-import { EditorTabContextMenu } from './EditorTabContextMenu';
+import { EditorBreadcrumb } from './EditorBreadcrumb';
+import type { EditorLaunchActions } from './EditorLaunchpad';
+import { useEditorDrop, type PlaceEditorTab } from './use-editor-drop';
+import { EditorTabContextMenu, EditorTabTouchMenu } from './EditorTabContextMenu';
 import { FilePreview, FilePreviewControls } from './FilePreview';
 import { ReaderToolbarProvider } from './ReaderToolbar';
 import type { TextEditHandle } from './TextEditor';
 
 export const EditorPane = memo(function EditorPane({
   workspaceId, id, group, focused, hidden, compact, split, stacked, mobileTools, leading, trailing, revision, pageRequest,
-  onFocus, onSwitch, onOpen, onOpenBeside, onClose, onCloseOthers, onCloseRight, onCloseAll, onCloseSplit, onMode, onPage, onReload, onBrowse, onCapture, onQuote, editRef, guard,
+  onFocus, onSwitch, onOpen, onOpenBeside, onClose, onCloseOthers, onCloseRight, onCloseAll, onCloseSplit, onMode, onPage, onReload, onCapture, onQuote, editRef, guard,
+  onPlaceTab, onRevealInTree, onReopenClosed, hasClosedTabs, onToggleFocus, launch, listRevision,
 }: {
   workspaceId: string;
   id: EditorGroupId;
@@ -43,7 +47,13 @@ export const EditorPane = memo(function EditorPane({
   onMode: (group: EditorGroupId, path: string, mode: ViewMode) => void;
   onPage: (group: EditorGroupId, path: string, page: number, request?: PdfPageRequest) => void;
   onReload: (path: string) => void;
-  onBrowse: () => void;
+  onPlaceTab: PlaceEditorTab;
+  onRevealInTree: (path: string) => void;
+  onReopenClosed: () => void;
+  hasClosedTabs: boolean;
+  onToggleFocus?: () => void;
+  launch: EditorLaunchActions;
+  listRevision: number;
   onCapture: (clip: ImageClip) => Promise<void>;
   onQuote: (quote: TextQuote) => Promise<void>;
   editRef: Ref<TextEditHandle>;
@@ -78,15 +88,25 @@ export const EditorPane = memo(function EditorPane({
     else if (right > visible.right) strip.scrollLeft += right - visible.right;
   }, [path, hidden, compact]);
 
+  const drop = useEditorDrop({ id, group, split, onPlaceTab, onDropFile: (path, to) => onOpen({ path }, to) });
+  const showTouchMenu = !compact || group.tabs.length > 1;
   const label = t(id === 'primary' ? 'files.primaryGroup' : 'files.secondaryGroup');
   const switchLabel = t(id === 'primary' ? 'files.switchToSecondary' : 'files.switchToPrimary');
   const showTabs = compact ? group.tabs.length > 1 || !!dirtyPath : !!group.tabs.length;
   return <section className="editor-pane" data-group={id} data-focused={focused} hidden={hidden}
-    aria-label={label} onPointerDown={focus} onFocus={focus}>
+    aria-label={label} onPointerDown={focus} onFocus={focus} {...drop.pane}>
+    {drop.zone && <div className="editor-drop-zone" data-zone={drop.zone} aria-hidden="true" />}
     <ReaderToolbarProvider value={compact ? (focused ? mobileTools : null) : groupTools}>
       {(showTabs || stacked || leading || trailing) && <div className="editor-pane-header" data-bare={!showTabs && !stacked ? true : undefined}>
         {leading && <div className="editor-pane-leading">{leading}</div>}
-        {showTabs && <div className="editor-tabs" role="tablist" aria-label={label} onKeyDown={event => {
+        {showTabs && <div className="editor-tabs" role="tablist" aria-label={label}
+          onWheel={event => {
+            const el = event.currentTarget;
+            if (el.scrollWidth > el.clientWidth && Math.abs(event.deltaY) > Math.abs(event.deltaX)) el.scrollLeft += event.deltaY;
+          }}
+          onDoubleClick={event => {
+            if (event.target === event.currentTarget || (event.target as Element).closest('[role="tab"]')) onToggleFocus?.();
+          }} onKeyDown={event => {
           if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || (event.target as HTMLElement).role !== 'tab') return;
           const index = group.tabs.findIndex(item => item.path === path);
           const last = group.tabs.length - 1;
@@ -103,7 +123,8 @@ export const EditorPane = memo(function EditorPane({
               onClose={() => onClose(id, item.path)} onCloseOthers={() => onCloseOthers(id, item.path)}
               onCloseRight={() => onCloseRight(id, item.path)} onCloseAll={() => onCloseAll(id)}
               onOpenBeside={compact ? undefined : () => onOpenBeside(item)} onCloseSplit={!compact && split ? onCloseSplit : undefined}
-              onReload={() => onReload(item.path)} trigger={<div className="editor-tab" data-active={active}
+              onReload={() => onReload(item.path)} onReveal={() => onRevealInTree(item.path)} onReopenClosed={onReopenClosed}
+              hasClosedTabs={hasClosedTabs} trigger={<div className="editor-tab" data-active={active} {...drop.tab(item.path, index)}
               onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
               onAuxClick={event => { if (event.button === 1) { event.preventDefault(); onClose(id, item.path); } }}>
               <button type="button" role="tab" id={`${domId}-tab-${index}`} aria-controls={`${domId}-document`} aria-selected={active}
@@ -116,6 +137,10 @@ export const EditorPane = memo(function EditorPane({
                   onClose(id, item.path);
                   if (active) requestAnimationFrame(() => selected.current?.focus({ preventScroll: true }));
                 }}><X size={14} aria-hidden="true" /></button>
+              {showTouchMenu && <EditorTabTouchMenu index={index} count={group.tabs.length} hasClosedTabs={hasClosedTabs}
+                onReorder={next => onPlaceTab(id, item.path, id, next)} onReveal={() => onRevealInTree(item.path)}
+                onMove={split || group.tabs.length > 1 ? () => onPlaceTab(id, item.path, id === 'primary' ? 'secondary' : 'primary', undefined, !split) : undefined}
+                onReopenClosed={onReopenClosed} onToggleFocus={onToggleFocus} />}
             </div>} />;
           })}
         </div>}
@@ -129,11 +154,13 @@ export const EditorPane = memo(function EditorPane({
           onClick={onSwitch}><Columns2 size={17} aria-hidden="true" /></button>}
         {trailing && <div className="editor-pane-trailing">{trailing}</div>}
       </div>}
+      {path && <EditorBreadcrumb workspaceId={workspaceId} path={path} revision={listRevision}
+        onOpen={path => open({ path })} onReveal={onRevealInTree} />}
       <div className="editor-document" id={`${domId}-document`} role={showTabs ? 'tabpanel' : undefined}
         aria-labelledby={showTabs ? `${domId}-tab-${group.tabs.findIndex(item => item.path === path)}` : undefined}>
         <FilePreview key={path} editRef={editRef} guardExit={guardExit} onDirtyChange={changeDirty} workspaceId={workspaceId} path={path} mode={mode} initialPage={tab?.page} pageRequest={pageRequest}
           revision={revision} onReload={reload} onPageChange={changePage} onOpenDocument={open} onFocus={focus}
-          onBrowse={onBrowse} onCapture={onCapture} onQuote={onQuote} onOpenBeside={beside} onCloseSplit={split ? onCloseSplit : undefined} />
+          launch={launch} onCapture={onCapture} onQuote={onQuote} onOpenBeside={beside} onCloseSplit={split ? onCloseSplit : undefined} />
       </div>
     </ReaderToolbarProvider>
   </section>;

@@ -22,24 +22,21 @@
   box-shadow: var(--focus-ring), var(--composer-shadow);
 }
 
-.composer-entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-}
-
-.composer-entry > .voice-button,
-.composer-entry > .send-button:first-of-type {
-  margin-inline-start: auto;
-}
+.composer-entry { display: grid; gap: 4px; }
+.composer:has(.composer-context, .composer-attachments) .composer-entry { border-top: 1px solid var(--pane-divider); }
+.composer-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.composer-tools, .composer-controls { display: flex; align-items: center; gap: 2px; }
+.composer-tools { flex: 1 1 130px; min-width: 0; }
+.composer-tools .model-selector-trigger { min-width: var(--composer-action-size); max-width: none; }
+.composer-controls { margin-inline-start: auto; }
+.composer .voice-button[data-ready='true'] { background: var(--soft); color: var(--accent); }
+.composer .voice-button:hover { background: var(--hover); }
 
 .composer-entry[hidden] { display: none; }
 
 .composer-field {
   display: grid;
   min-width: 0;
-  flex: 1 0 100%;
   align-self: center;
   max-height: 7.5em;
   overflow: hidden;
@@ -139,6 +136,16 @@
   border-radius: 50%;
   background: var(--danger);
 }
+
+.voice-waveform { display: flex; align-items: center; gap: 2px; flex: none; height: 14px; color: var(--accent); }
+.voice-waveform i { width: 2px; height: 9px; background: currentColor; border-radius: 2px; }
+.voice-waveform i:nth-child(odd) { height: 5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dictation .recording-dot { animation: dictation-pulse 1s ease-in-out infinite alternate; }
+  .voice-waveform i { animation: dictation-pulse .45s ease-in-out infinite alternate; }
+  .voice-waveform i:nth-child(even) { animation-delay: -.25s; }
+}
+@keyframes dictation-pulse { to { transform: scaleY(.45); } }
 
 .voice-time {
   color: var(--muted);

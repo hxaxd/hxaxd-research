@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { workspaceConversationEventSchema, type WorkspaceConversationEvent } from '@/app/conversations/schema';
 import { includesEditorPath, type EditorLayout } from '@/app/files/editor-layout';
 import { fileChangeSchema, readerRequestSchema, type ReaderRequest } from '@/app/files/schema';
 import type { Workspace } from '@/app/workspaces/schema';
 import { requestJson } from '@/shared/http/request-json';
 
-export function useWorkspaceFiles({ workspaceId, editors, onWorkspaceChange, onReaderRequest }: {
+export function useWorkspaceFiles({ workspaceId, editors, onWorkspaceChange, onReaderRequest, onConversationEvent }: {
   workspaceId: string;
   editors: EditorLayout;
   onWorkspaceChange: (workspace: Workspace) => void;
   onReaderRequest: (request: ReaderRequest) => void;
+  onConversationEvent: (event: WorkspaceConversationEvent) => void;
 }) {
   const t = useTranslations();
   const [fileLists, setFileLists] = useState({ revision: 0, all: 0, directories: new Map<string, number>() });
@@ -46,6 +48,7 @@ export function useWorkspaceFiles({ workspaceId, editors, onWorkspaceChange, onR
     for (const path of openPaths) if (paths.some(target => !target || includesEditorPath(target, path))) reloadFile(path);
   });
   const displayDocument = useEffectEvent(onReaderRequest);
+  const updateConversation = useEffectEvent(onConversationEvent);
 
   useEffect(() => {
     const stream = new EventSource(`/api/workspaces/${workspaceId}/files/events`);
@@ -53,6 +56,13 @@ export function useWorkspaceFiles({ workspaceId, editors, onWorkspaceChange, onR
     stream.addEventListener('reader', (event) => {
       try {
         displayDocument(readerRequestSchema.parse(JSON.parse(event.data)));
+      } catch (error) {
+        setFileError((error as Error).message);
+      }
+    });
+    stream.addEventListener('conversation', (event) => {
+      try {
+        updateConversation(workspaceConversationEventSchema.parse(JSON.parse(event.data)));
       } catch (error) {
         setFileError((error as Error).message);
       }

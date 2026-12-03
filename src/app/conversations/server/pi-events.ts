@@ -13,6 +13,22 @@ function questionOf(details: unknown) {
   return result.success ? result.data : undefined;
 }
 
+function branchesOf(details: unknown): ChatMessage['branches'] {
+  const tasks = (details as { tasks?: unknown } | undefined)?.tasks;
+  if (!Array.isArray(tasks)) return undefined;
+  return tasks.flatMap((task): NonNullable<ChatMessage['branches']> => {
+    if (!task || typeof task.label !== 'string') return [];
+    switch (task.status) {
+      case 'pending': return [{ label: task.label, status: 'queued' }];
+      case 'running': return [{ label: task.label, status: 'running' }];
+      case 'completed': return [{ label: task.label, status: 'done' }];
+      case 'aborted':
+      case 'failed': return [{ label: task.label, status: 'error' }];
+      default: return [];
+    }
+  });
+}
+
 function textOf(
   content: Extract<PiMessage, { role: 'user' | 'assistant' | 'toolResult' }>['content'],
 ): string {
@@ -48,6 +64,7 @@ export function mapPiMessage(id: string, value: PiMessage, imageBase: string, ar
       ...argsOf(args?.get(value.toolCallId)),
       isError: value.isError,
       question: questionOf(value.details),
+      branches: value.toolName === 'subagent' ? branchesOf(value.details) : undefined,
     };
   return null;
 }
@@ -86,13 +103,15 @@ export function mapPiEvent(
   if (event.type === 'tool_execution_end')
     return messages.map((message) =>
       message.id === `tool:${event.toolCallId}`
-        ? { ...message, pending: false, text: textOf(event.result.content), isError: event.isError, question: questionOf(event.result.details) }
+        ? { ...message, pending: false, text: textOf(event.result.content), isError: event.isError, question: questionOf(event.result.details),
+          branches: message.toolName === 'subagent' ? branchesOf(event.result.details) ?? message.branches : undefined }
         : message,
     );
   if (event.type === 'tool_execution_update') {
     const partialText = event.partialResult?.content ? textOf(event.partialResult.content) : '';
     return messages.map(message => message.id === `tool:${event.toolCallId}`
-      ? { ...message, ...(partialText ? { text: partialText } : {}), question: questionOf(event.partialResult?.details) }
+      ? { ...message, ...(partialText ? { text: partialText } : {}), question: questionOf(event.partialResult?.details),
+        branches: message.toolName === 'subagent' ? branchesOf(event.partialResult?.details) ?? message.branches : undefined }
       : message);
   }
   return messages;

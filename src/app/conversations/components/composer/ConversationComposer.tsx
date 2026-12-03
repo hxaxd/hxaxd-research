@@ -66,14 +66,14 @@ export function ConversationComposer({
   const t = useTranslations();
   const { text, clips, quotes, attachments } = useConversationDraft(drafts, conversationId);
   const area = useRef<HTMLDivElement>(null);
-  const files = useComposerAttachments({ area, workspaceId, conversationId, drafts, onFilesChanged });
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const files = useComposerAttachments({ area, textarea, workspaceId, conversationId, drafts, onFilesChanged });
   const onQuotesChange = useCallback((quotes: ConversationQuote[]) =>
     drafts.update(conversationId, draft => ({ ...draft, quotes })), [drafts, conversationId]);
   const sendShortcut = useSendShortcut();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [voiceNotice, setVoiceNotice] = useState('');
-  const textarea = useRef<HTMLTextAreaElement>(null);
   const { settings, error: speechError } = useSpeechSettings();
   const active = activeSpeech(settings, t);
   const voice = useVoiceInput({ text, onTextChange: changeText, textarea });
@@ -190,34 +190,38 @@ export function ConversationComposer({
               aria-autocomplete="list" {...slash.textareaAria} value={text} maxLength={100000}
               onChange={event => changeText(event.target.value)} onKeyDown={handleKeyDown} onPaste={files.onPaste} />
           </div>
-          {!dictating && <>
-            <AttachmentPicker disabled={files.busy} onFiles={files.addFiles} />
-            {modelControl}
-            <ContextUsageIndicator usage={contextUsage} compacting={compacting}
-              disabled={!canCompact || submitting} onCompact={() => compact('')} />
-          </>}
-          {!dictating && <button type="button" className="icon-button voice-button"
-            aria-label={voiceLabel} title={voiceLabel} disabled={voiceSettingsLoading} onClick={startVoice}>
-            {voiceSettingsLoading ? <LoaderCircle size={18} className="tool-spinner" aria-hidden="true" /> : <Mic size={19} aria-hidden="true" />}
-          </button>}
-          {running && <button type="button" className="send-button stop" aria-label={t('conversations.stopAnswer')}
-            title={t('conversations.stopAnswer')} disabled={submitting}
-            onClick={() => void runAction(() => requestJson(`${url}/stop`, {
-              method: 'POST', body: JSON.stringify({ id: run.id }),
-            }))}>
-            <Square size={14} fill="currentColor" aria-hidden="true" />
-          </button>}
-          {!dictating && hasContent && <button type="button" className="send-button" aria-label={sendLabel} title={sendLabel}
-            disabled={submitting || !canSend} onClick={send}>
-            {!compactMatch && (running || queue.length) ? <ListEnd size={19} aria-hidden="true" /> : <ArrowUp size={19} aria-hidden="true" />}
-          </button>}
+          <div className="composer-toolbar">
+            {!dictating && <div className="composer-tools">
+              <AttachmentPicker disabled={files.busy} onFiles={files.addFiles} />
+              {modelControl}
+              <ContextUsageIndicator usage={contextUsage} compacting={compacting}
+                disabled={!canCompact || submitting} onCompact={() => compact('')} />
+            </div>}
+            <div className="composer-controls">
+              {!dictating && <button type="button" className="icon-button voice-button" data-ready={!!active}
+                aria-label={voiceLabel} title={voiceLabel} disabled={voiceSettingsLoading} onClick={startVoice}>
+                {voiceSettingsLoading ? <LoaderCircle size={18} className="tool-spinner" aria-hidden="true" /> : <Mic size={19} aria-hidden="true" />}
+              </button>}
+              {running && <button type="button" className="send-button stop" aria-label={t('conversations.stopAnswer')}
+                title={t('conversations.stopAnswer')} disabled={submitting}
+                onClick={() => void runAction(() => requestJson(`${url}/stop`, {
+                  method: 'POST', body: JSON.stringify({ id: run.id }),
+                }))}>
+                <Square size={14} fill="currentColor" aria-hidden="true" />
+              </button>}
+              {!dictating && hasContent && <button type="button" className="send-button" aria-label={sendLabel} title={sendLabel}
+                disabled={submitting || !canSend} onClick={send}>
+                {!compactMatch && (running || queue.length) ? <ListEnd size={19} aria-hidden="true" /> : <ArrowUp size={19} aria-hidden="true" />}
+              </button>}
+            </div>
+          </div>
         </div>
         {dictating && <div className="dictation">
           <button type="button" className="icon-button voice-cancel" aria-label={t('speech.cancel')}
             title={t('speech.cancel')} onClick={voice.cancel}><X size={18} aria-hidden="true" /></button>
           <div className="dictation-status" role="status">
             {voice.state === 'recording' && !voice.connecting
-              ? <span className="recording-dot" aria-hidden="true" />
+              ? <><span className="recording-dot" aria-hidden="true" /><span className="voice-waveform" aria-hidden="true"><i /><i /><i /><i /></span></>
               : <LoaderCircle size={15} className="tool-spinner" aria-hidden="true" />}
             <span>{voice.pending || t(voice.state === 'permission' ? 'speech.permissionPending' : voice.state === 'finishing'
               ? 'speech.processing' : voice.connecting ? 'speech.connecting' : 'speech.recording')}</span>

@@ -1,0 +1,32 @@
+.editor-breadcrumb {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  height: 26px;
+  padding-inline: 7px 4px;
+  border-bottom: 1px solid var(--pane-divider);
+  color: var(--muted);
+  font-size: var(--type-caption);
+}
+.editor-breadcrumb-trail { flex: 1; display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.editor-breadcrumb-segment { display: flex; align-items: center; flex: none; }
+.editor-breadcrumb-trigger {
+  align-self: stretch;
+  overflow: hidden;
+  max-width: min(22ch, 45cqi);
+  padding-inline: 5px;
+  border-radius: var(--radius-item);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-breadcrumb-trigger:focus-visible { outline-offset: -2px; }
+.editor-breadcrumb-trigger:is(:hover, [data-state='open']) { background: var(--hover); color: var(--ink); }
+.editor-breadcrumb .editor-breadcrumb-reveal { min-width: 26px; width: 26px; height: 100%; flex: none; }
+.editor-breadcrumb-menu { max-height: var(--radix-dropdown-menu-content-available-height); }
+.editor-breadcrumb-menu .menu-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.editor-breadcrumb-check { margin-inline-start: auto; }
+
+@media (pointer: coarse) {
+  .editor-breadcrumb { height: 45px; }
+  .editor-breadcrumb-trigger, .editor-breadcrumb .editor-breadcrumb-reveal { min-width: 44px; min-height: 44px; }
+}

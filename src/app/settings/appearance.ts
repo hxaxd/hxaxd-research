@@ -1,51 +1,11 @@
-export type ColorMode = 'light' | 'dark';
+import { colorModes, palettes, palettesByMode, type ColorMode, type Palette } from './palettes';
+
 export type ThemeSettings = { palette: string; custom: boolean; css: string };
 type AppearancePreferences = {
   mode: 'system' | ColorMode;
   readingFont: 'sans' | 'serif';
   fontSize: number;
   interfaceScale: number;
-};
-
-type Palette = {
-  id: string; mode: ColorMode; name: string;
-  base: string; navText: string; navAccent: string;
-  panel: string; canvas: string; surface: string; text: string; muted: string;
-  line: string; strong: string; accent: string; danger: string; dangerSurface: string;
-};
-
-// The first palette for each mode is its default.
-export const palettes: Palette[] = [
-  { id: 'paper', mode: 'light', name: 'settings.paper',
-    base: '#f3f4f6', navText: '#18181b', navAccent: '#1e48b8',
-    panel: '#ffffff', canvas: '#eaedf1', surface: '#e5e7eb', text: '#111827', muted: '#4b5563',
-    line: '#e5e7eb', strong: '#9ca3af', accent: '#2557d6', danger: '#b91c1c', dangerSurface: '#fef2f2' },
-  { id: 'celadon', mode: 'light', name: 'settings.celadon',
-    base: '#eef4f2', navText: '#162726', navAccent: '#15534d',
-    panel: '#fcfefd', canvas: '#e3ece9', surface: '#dfe9e6', text: '#162726', muted: '#445d5b',
-    line: '#d8e4e0', strong: '#8aa6a0', accent: '#1b635b', danger: '#b42336', dangerSurface: '#fdf2f3' },
-  { id: 'parchment', mode: 'light', name: 'settings.parchment',
-    base: '#f3efe8', navText: '#1f1c18', navAccent: '#833f1f',
-    panel: '#fdfbf7', canvas: '#e9e3d9', surface: '#e6dfd4', text: '#1f1c18', muted: '#5b5349',
-    line: '#e4ddd2', strong: '#a69b8d', accent: '#9a4b26', danger: '#b42d25', dangerSurface: '#fdf2ef' },
-  { id: 'graphite', mode: 'dark', name: 'settings.graphite',
-    base: '#121316', navText: '#e6e8ee', navAccent: '#82aeff',
-    panel: '#191b1f', canvas: '#0d0e11', surface: '#24272e', text: '#eceef2', muted: '#9ca3af',
-    line: '#272a32', strong: '#525866', accent: '#7aa7ff', danger: '#ff8b94', dangerSurface: '#361f24' },
-  { id: 'ink', mode: 'dark', name: 'settings.ink',
-    base: '#16202a', navText: '#e6f0f7', navAccent: '#7dd3fc',
-    panel: '#1d2a36', canvas: '#101820', surface: '#283847', text: '#eaf2f8', muted: '#9cb3c5',
-    line: '#2a3b4c', strong: '#526f87', accent: '#7dd3fc', danger: '#fca5a5', dangerSurface: '#35222c' },
-  { id: 'lamplight', mode: 'dark', name: 'settings.lamplight',
-    base: '#171513', navText: '#eee8e1', navAccent: '#e8b47b',
-    panel: '#201d1a', canvas: '#110f0e', surface: '#2c2723', text: '#f0ebe4', muted: '#b2a699',
-    line: '#312b26', strong: '#665b51', accent: '#e8b47b', danger: '#ff948a', dangerSurface: '#38201e' },
-];
-
-const modes = ['light', 'dark'] as const;
-const palettesByMode = {
-  light: palettes.filter(palette => palette.mode === 'light'),
-  dark: palettes.filter(palette => palette.mode === 'dark'),
 };
 
 export function paletteTokens(palette: Palette) {
@@ -58,7 +18,7 @@ export function paletteTokens(palette: Palette) {
     '--sidebar': palette.base,
     '--nav-ink': palette.navText,
     '--nav-accent': palette.navAccent,
-    '--nav-muted': 'color-mix(in srgb, var(--nav-ink) 78%, var(--sidebar))',
+    '--nav-muted': 'color-mix(in srgb, var(--nav-ink) 92%, var(--sidebar))',
     '--nav-line': 'color-mix(in srgb, var(--nav-ink) 10%, var(--sidebar))',
     '--nav-hover': 'color-mix(in srgb, var(--nav-ink) 5%, var(--sidebar))',
     '--nav-selected': 'color-mix(in srgb, var(--nav-accent) 12%, var(--sidebar))',
@@ -102,7 +62,7 @@ function paletteRule(selector: string, palette: Palette) {
 
 export const paletteStyles = `@layer research-theme {${[
   paletteRule(':root', palettesByMode.light[0]),
-  ...modes.map(mode => paletteRule(`:root[data-theme='${mode}']`, palettesByMode[mode][0])),
+  ...colorModes.map(mode => paletteRule(`:root[data-theme='${mode}']`, palettesByMode[mode][0])),
   ...palettes.map(palette => paletteRule(`:root[data-theme='${palette.mode}'][data-palette='${palette.id}']`, palette)),
 ].join('\n')}}`;
 

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type RefObject } from 'react';
+import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 
 import { imageClipMimeTypeSchema, maxFileAttachments, maxImageClipBytes, maxImageClips, type ImportResult } from '@/app/files/schema';
+import { materialDocument, workspaceDrag } from '@/app/files/workspace-drag';
 import { requestJson } from '@/shared/http/request-json';
 
+import { attachWorkspaceFile } from './attach-workspace-file';
 import type { ConversationDrafts } from './use-conversation-drafts';
 
 function readImage(file: File) {
@@ -15,8 +18,9 @@ function readImage(file: File) {
   });
 }
 
-export function useComposerAttachments({ area, workspaceId, conversationId, drafts, onFilesChanged }: {
+export function useComposerAttachments({ area, textarea, workspaceId, conversationId, drafts, onFilesChanged }: {
   area: RefObject<HTMLDivElement | null>;
+  textarea: RefObject<HTMLTextAreaElement | null>;
   workspaceId: string;
   conversationId: string;
   drafts: ConversationDrafts;
@@ -65,8 +69,8 @@ export function useComposerAttachments({ area, workspaceId, conversationId, draf
               method: 'POST', body: form, signal: controller.signal,
             });
             controller.signal.throwIfAborted();
-            drafts.update(conversationId, draft => ({ ...draft, attachments: [...new Set([...draft.attachments, path])] }));
             onFilesChanged([path]);
+            if (!attachWorkspaceFile(drafts, conversationId, path)) throw new Error(t('attachmentCount', { value0: maxFileAttachments }));
           }
         } catch (error) {
           if (!controller.signal.aborted) errors.add(error instanceof Error ? error.message : t('attachmentRead'));
@@ -83,8 +87,9 @@ export function useComposerAttachments({ area, workspaceId, conversationId, draf
   }, [workspaceId, conversationId, drafts, onFilesChanged, t]);
 
   useEffect(() => {
-    const panel = area.current?.closest<HTMLElement>('.conversation-panel');
-    if (!panel) return;
+    const composer = area.current;
+    const panel = composer?.closest<HTMLElement>('.conversation-panel');
+    if (!panel || !composer) return;
     let depth = 0;
     const enter = (event: DragEvent) => {
       if (!event.dataTransfer?.types.includes('Files')) return;
@@ -94,28 +99,54 @@ export function useComposerAttachments({ area, workspaceId, conversationId, draf
       if (depth > 0 && --depth === 0) setDragging(false);
     };
     const reset = () => {
-      if (depth === 0) return;
       depth = 0;
       setDragging(false);
     };
+    function existingPath(event: DragEvent, dropping = false) {
+      if (!event.dataTransfer || !(event.target instanceof Node) || !composer!.contains(event.target)) return null;
+      const drag = workspaceDrag(event.dataTransfer, dropping);
+      return drag?.type === 'material' ? materialDocument(drag.item) : null;
+    }
+    const over = (event: DragEvent) => {
+      if (existingPath(event)) {
+        event.preventDefault();
+        event.dataTransfer!.dropEffect = 'copy';
+        setDragging(true);
+      } else if (depth === 0) setDragging(false);
+    };
+    const leaveComposer = (event: DragEvent) => {
+      if (depth === 0 && (!(event.relatedTarget instanceof Node) || !composer.contains(event.relatedTarget))) setDragging(false);
+    };
     const drop = (event: DragEvent) => {
-      if (!event.dataTransfer?.types.includes('Files')) return;
-      event.preventDefault();
-      void addFiles(Array.from(event.dataTransfer.files));
+      const path = existingPath(event, true);
+      if (path) {
+        event.preventDefault();
+        if (!attachWorkspaceFile(drafts, conversationId, path)) toast.error(t('attachmentCount', { value0: maxFileAttachments }));
+        composer.scrollIntoView({ block: 'nearest' });
+        textarea.current?.focus({ preventScroll: true });
+      } else if (event.dataTransfer?.types.includes('Files')) {
+        event.preventDefault();
+        void addFiles(Array.from(event.dataTransfer.files));
+      }
+      setDragging(false);
     };
     panel.addEventListener('dragenter', enter);
     panel.addEventListener('dragleave', leave);
     panel.addEventListener('drop', drop);
+    panel.addEventListener('dragover', over);
+    composer.addEventListener('dragleave', leaveComposer);
     window.addEventListener('drop', reset);
     window.addEventListener('dragend', reset);
     return () => {
       panel.removeEventListener('dragenter', enter);
       panel.removeEventListener('dragleave', leave);
       panel.removeEventListener('drop', drop);
+      panel.removeEventListener('dragover', over);
+      composer.removeEventListener('dragleave', leaveComposer);
       window.removeEventListener('drop', reset);
       window.removeEventListener('dragend', reset);
     };
-  }, [addFiles, area]);
+  }, [addFiles, area, textarea, drafts, conversationId, t]);
 
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
     const clipboard = event.clipboardData;

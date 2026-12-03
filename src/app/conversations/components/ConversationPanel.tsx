@@ -14,6 +14,7 @@ import type { AssistantQuote, Conversation, SendMessage } from '../schema';
 import type { SkillCommand } from '../skill-command';
 import { ConversationComposer } from './composer/ConversationComposer';
 import { ConversationMessages } from './ConversationMessages';
+import { TaskProgressBar } from './TaskStatusBar';
 import { useConversationStream } from './use-conversation-stream';
 import type { ConversationDrafts } from './composer/use-conversation-drafts';
 import type { useMessageDelivery, Delivery } from './use-message-delivery';
@@ -120,6 +121,7 @@ function ActiveConversation({
           {error}
         </p>
       )}
+      <TaskProgressBar snapshot={snapshot} compacting={compacting} activity={conversation.activity} />
       <div className="conversation-history">
         <ConversationMessages snapshot={snapshot} outgoing={outgoing} workspaceId={workspaceId}
           onStopDelivery={stopDelivery}

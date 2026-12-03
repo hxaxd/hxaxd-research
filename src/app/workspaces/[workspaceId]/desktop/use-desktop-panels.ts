@@ -47,10 +47,14 @@ function subscribe(listener: () => void) {
   };
 }
 
-function save(side: Side, panel: Panel) {
+function savePanels(changes: Partial<Record<Side, Panel>>) {
   const current = parseLayout(localStorage.getItem(key));
-  localStorage.setItem(key, JSON.stringify({ ...current, [side]: panel }));
+  localStorage.setItem(key, JSON.stringify({ ...current, ...changes }));
   window.dispatchEvent(new Event('research-layout'));
+}
+
+function save(side: Side, panel: Panel) {
+  savePanels({ [side]: panel });
 }
 
 function columns(materials: number, conversation: number) {
@@ -68,8 +72,10 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
   );
   const fitsPreferred = available >= preferred.materials + minimum.reader + preferred.conversation;
   const [lastSide, setLastSide] = useState<Side>('conversation');
+  const [zen, setZen] = useState(false);
+  const beforeZen = useRef<Record<Side, boolean> | null>(null);
   const singleSide = available < minimum.materials + minimum.conversation + minimum.reader;
-  const panels = useMemo(() => {
+  const normalPanels = useMemo(() => {
     const preferences = parseLayout(saved);
     const materials = preferences.materials ?? { open: fitsPreferred, width: preferred.materials };
     const conversation = preferences.conversation ?? { open: true, width: preferred.conversation };
@@ -78,17 +84,38 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
       ? { materials, conversation: { ...conversation, open: false } }
       : { materials: { ...materials, open: false }, conversation };
   }, [saved, fitsPreferred, singleSide, lastSide]);
+  const panels = enabled && zen ? {
+    materials: { ...normalPanels.materials, open: false },
+    conversation: { ...normalPanels.conversation, open: false },
+  } : normalPanels;
+  const toggleZen = () => {
+    if (!enabled) return;
+    const prior = beforeZen.current;
+    if (prior) {
+      beforeZen.current = null;
+      setZen(false);
+      savePanels({
+        materials: { ...normalPanels.materials, open: prior.materials },
+        conversation: { ...normalPanels.conversation, open: prior.conversation },
+      });
+    } else if (panels.materials.open || panels.conversation.open) {
+      beforeZen.current = { materials: panels.materials.open, conversation: panels.conversation.open };
+      setZen(true);
+    }
+  };
   const [dragging, setDragging] = useState(false);
   const [closing, setClosing] = useState<Side | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const frame = useRef(0);
   const lastFrame = useRef(0);
   const frozenReader = useRef<HTMLElement | null>(null);
+  const resetAnimation = useRef<Animation | null>(null);
   useLayoutEffect(() => {
     if (!enabled) return;
     const shell = ref.current!.parentElement!;
     return () => {
       cancelAnimationFrame(frame.current);
+      resetAnimation.current?.cancel();
       frame.current = 0;
       dragRef.current = null;
       frozenReader.current?.style.removeProperty('width');
@@ -155,10 +182,13 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
     );
   }
   const setOpen = useCallback((side: Side, open: boolean) => {
-    if (panels[side].open === open) return;
+    if (zen && open) {
+      beforeZen.current = null;
+      setZen(false);
+    } else if (normalPanels[side].open === open) return;
     if (open) setLastSide(side);
-    save(side, { ...panels[side], open });
-  }, [panels]);
+    save(side, { ...normalPanels[side], open });
+  }, [normalPanels, zen]);
   function finish(event: PointerEvent<HTMLDivElement>, cancelled = false) {
     const current = dragRef.current;
     if (current?.pointerId !== event.pointerId) return;
@@ -193,6 +223,7 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         const element = ref.current!;
+        resetAnimation.current?.cancel();
         const rect = element.getBoundingClientRect();
         beginLayoutChange();
         const next = { side, pointerId: event.pointerId, width: widths[side], closing: false, left: rect.left, right: rect.right,
@@ -241,7 +272,15 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
         });
       },
       onDoubleClick() {
-        save(side, { open: true, width: preferred[side] });
+        if (!visible || dragRef.current) return;
+        const element = ref.current!;
+        resetAnimation.current?.cancel();
+        // Use the layout's actual clamped destination rather than animating past the available room.
+        const from = element.style.gridTemplateColumns;
+        save(side, { ...panels[side], width: preferred[side] });
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          resetAnimation.current = element.animate([{ gridTemplateColumns: from }, {}], { duration: 150, easing: 'ease-out' });
+        }
       },
     };
   }
@@ -254,5 +293,5 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
     '--materials-content-width': `${materials}px`,
     '--conversation-content-width': `${conversation}px`,
   }) as CSSProperties, [materials, conversation]);
-  return { panels, setOpen, separator, closing, dragging, columns: layoutColumns, style };
+  return { panels, setOpen, separator, closing, dragging, columns: layoutColumns, style, zen, toggleZen };
 }

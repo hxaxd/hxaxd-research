@@ -5,33 +5,39 @@ import '../workbench.css';
 import '@/app/conversations/conversations.css';
 
 import { clsx } from 'clsx';
+import { MessageSquare } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { FloatingVoiceAssistant } from '@/app/conversations/components/composer/FloatingVoiceAssistant';
 import { ConversationPanel } from '@/app/conversations/components/ConversationPanel';
 import { CreateConversationDialog } from '@/app/conversations/components/CreateConversationDialog';
+import { TaskListView } from '@/app/conversations/components/TaskListView';
+import { TaskActiveStrip } from '@/app/conversations/components/TaskStatusBar';
+import { summarizeTasks, taskStatus, TaskStatusDot } from '@/app/conversations/components/TaskStatusDot';
 import { useMessageDelivery } from '@/app/conversations/components/use-message-delivery';
 import type { Conversation } from '@/app/conversations/schema';
 import type { SkillCommand } from '@/app/conversations/skill-command';
-import { FileBrowser } from '@/app/files/components/browser/FileBrowser';
+import type { RevealRequest } from '@/app/files/components/browser/use-tree-row';
+import type { PlaceEditorTab } from '@/app/files/components/editor/use-editor-drop';
+import { FileBrowser, type FileBrowserAction } from '@/app/files/components/browser/FileBrowser';
 import { EditorDivider, splitColumns } from '@/app/files/components/editor/EditorDivider';
 import { EditorPane } from '@/app/files/components/editor/EditorPane';
 import { FilePreviewHeader } from '@/app/files/components/editor/FilePreview';
-import { activeTab, includesEditorPath, otherGroup, type EditorGroupId } from '@/app/files/editor-layout';
-import { sameReading, type ReadingContext } from '@/app/files/schema';
-import { documentReading } from '@/app/files/workspace-link';
+import { activeTab, otherGroup } from '@/app/files/editor-layout';
+import { sameReading } from '@/app/files/schema';
 import { CommandPalette } from '@/app/workspaces/CommandPalette';
 import type { Workspace } from '@/app/workspaces/schema';
+import { ShortcutHelpDialog } from '@/app/workspaces/ShortcutHelpDialog';
 import { WorkspaceSwitcher } from '@/app/workspaces/WorkspaceSwitcher';
 import { EntitySwitcher } from '@/shared/ui/EntitySwitcher';
 
 import { useWorkbenchViewport, type Viewport } from '../WorkbenchViewport';
-import { ConversationActions, ConversationHeader, MaterialsHeader, PanelToggle } from './desktop/PanelHeaders';
+import { ConversationActions, ConversationHeader, MaterialsHeader, PanelToggle, TaskHeaderControls } from './desktop/PanelHeaders';
 import { useDesktopPanels } from './desktop/use-desktop-panels';
 import Loading from './loading';
 import { MobileHeader } from './mobile/MobileHeader';
-import { useEditorGuard } from './use-editor-guard';
+import { useEditorActions } from './use-editor-actions';
 import { useEditorLayout } from './use-editor-layout';
 import { useReaderViewport } from './use-reader-viewport';
 import { useWorkspaceConversations } from './use-workspace-conversations';
@@ -64,7 +70,7 @@ function WorkbenchContent({
   const { skillCommands, refreshSkills } = useWorkspaceSkillCommands(workspaceId, initialSkillCommands);
 
   const editor = useEditorLayout(workspaceId, initialLocation.reading, initialLocation.pane);
-  const { editors, pageRequests, open, close, closeOthers, closeRight, closeAll, closeActive, collapse, focus, navigate: navigateEditor, restore } = editor;
+  const { editors, pageRequests, navigate: navigateEditor, restore } = editor;
   const reading = activeTab(editors);
   const file = reading?.path ?? null;
   const comparison = activeTab(editors, otherGroup(editors.activeGroup));
@@ -74,7 +80,9 @@ function WorkbenchContent({
   const firstReader = stacked ? editors.activeGroup : 'primary';
   const lastReader = sideBySide ? 'secondary' : firstReader;
   const [papersOnly, setPapersOnly] = useState(false);
+  const [fileAction, setFileAction] = useState<FileBrowserAction | null>(null);
   const [creatingConversation, setCreatingConversation] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
   const [readerTools, setReaderTools] = useState<HTMLElement | null>(null);
   const workbenchRef = useRef<HTMLElement>(null);
   const [pane, setPane] = useState(initialLocation.pane);
@@ -91,74 +99,35 @@ function WorkbenchContent({
     if (compact) navigate(side);
     else setOpen(side, true);
   }, [compact, navigate, setOpen]);
+  const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null);
+  const revealInTree = (path: string) => {
+    reveal('materials');
+    setRevealRequest(previous => ({ path, id: (previous?.id ?? 0) + 1 }));
+  };
   const { conversations, conversationId, currentConversation, selectConversation, activateConversation,
-    addConversation, renameConversation, deleteConversation, referenceConversation, drafts, attachQuote, attachImage } = useWorkspaceConversations({
-    workspaceId, initialConversations, initialConversationId: initialLocation.conversation, workbenchRef, reveal,
+    addConversation, renameConversation, deleteConversation, stopConversation, onConversationEvent, unreadIds,
+    referenceConversation, drafts, attachQuote, attachImage, attachFile } = useWorkspaceConversations({
+    workspaceId, initialConversations, initialConversationId: initialLocation.conversation, workbenchRef, reveal, conversationVisible: conversationOpen,
   });
+  const otherTasks = conversations.filter(task => task.id !== conversationId);
+  const workspaceStatus = summarizeTasks(conversations, unreadIds);
+  const otherStatus = summarizeTasks(otherTasks, unreadIds);
   const delivery = useMessageDelivery();
-  const revealEditor = useCallback((group: EditorGroupId) => {
-    focus(group);
-    navigate('reader');
-  }, [focus, navigate]);
-  const { guard, allowLeave, editRefs, dialog: unsavedDialog } = useEditorGuard(revealEditor);
-  const openDocument = useCallback((target: ReadingContext, group: EditorGroupId | 'active' | 'beside' = 'active') => {
-    const destination = group === 'active' ? editors.activeGroup : group === 'beside' ? otherGroup(editors.activeGroup) : group;
-    guard(editors[destination].activePath === target.path ? [] : [destination], () => {
-      const next = documentReading(target);
-      // Plain file and tab opens preserve any mode/position already stored in that group.
-      if (target.mode === undefined) delete next.mode;
-      open(next, destination, 'reader', true);
-      setPane('reader');
-    });
-  }, [editors, guard, open]);
-  const openBeside = useCallback((target: ReadingContext) => openDocument(target, 'beside'), [openDocument]);
-  const openFileBeside = useCallback((path: string) => openDocument({ path }, 'secondary'), [openDocument]);
-  const openFile = useCallback((path: string) => openDocument({ path }), [openDocument]);
-  const guardTabClose = useCallback((id: EditorGroupId, removes: (path: string) => boolean, action: () => void) => {
-    const path = editors[id].activePath;
-    const groups: EditorGroupId[] = path && removes(path) ? [id] : [];
-    if (id === 'primary' && editors.primary.tabs.every(tab => removes(tab.path))) groups.push('secondary');
-    guard(groups, action);
-  }, [editors, guard]);
-  const closeTab = useCallback((id: EditorGroupId, path: string) => {
-    guardTabClose(id, tab => tab === path, () => close(id, path));
-  }, [close, guardTabClose]);
-  const closeOtherTabs = useCallback((id: EditorGroupId, path: string) => {
-    guardTabClose(id, tab => tab !== path, () => closeOthers(id, path));
-  }, [closeOthers, guardTabClose]);
-  const closeTabsToRight = useCallback((id: EditorGroupId, path: string) => {
-    const tabs = editors[id].tabs;
-    const index = tabs.findIndex(tab => tab.path === path);
-    if (index < 0) return;
-    guardTabClose(id, tab => tabs.findIndex(item => item.path === tab) > index, () => closeRight(id, path));
-  }, [editors, closeRight, guardTabClose]);
-  const closeAllTabs = useCallback((id: EditorGroupId) => {
-    guardTabClose(id, () => true, () => closeAll(id));
-  }, [closeAll, guardTabClose]);
-  const clearReading = useCallback(() => {
-    if (!file) return;
-    guardTabClose(editors.activeGroup, tab => tab === file, () => {
-      closeActive();
-      setPane('conversation');
-    });
-  }, [closeActive, editors.activeGroup, file, guardTabClose]);
-  const collapseSplit = useCallback(() => {
-    guard(editors.activeGroup === 'primary' ? ['secondary'] : ['primary', 'secondary'], collapse);
-  }, [collapse, editors.activeGroup, guard]);
-  const allowMutation = useCallback((target: string, kind: 'move' | 'delete') => {
-    const groups = (['primary', 'secondary'] as const).filter(id => {
-      const path = editors[id].activePath;
-      return path && includesEditorPath(target, path);
-    });
-    if (kind === 'delete' && !groups.includes('secondary') && editors.primary.tabs.every(tab => includesEditorPath(target, tab.path)))
-      groups.push('secondary');
-    return allowLeave(groups);
-  }, [allowLeave, editors]);
-  const { commandsOpen, openCommands, closeCommands } = useWorkbenchWindow({
-    workspaceId, editors, pane, conversationId, conversations, restore, setPane, activateConversation, allowLeave,
-  });
+  const { guard, allowLeave, editRefs, unsavedDialog, openDocument, openBeside, openFileBeside, openFile, openTab, reopenTab,
+    closeTab, closeOtherTabs, closeTabsToRight, closeAllTabs, clearReading, collapseSplit, allowMutation } = useEditorActions(editor, navigate, setPane);
+  const placeTab: PlaceEditorTab = (from, path, to, index, splitRight) => {
+    if (from === to) { if (index !== undefined) editor.reorder(from, path, index); return; }
+    const source = editors[from];
+    const tab = source.tabs.find(item => item.path === path);
+    if (!tab) return;
+    // A lone tab cannot leave its group empty and still form a split; open it beside instead.
+    if (splitRight && source.tabs.length === 1) { openDocument(tab, to); return; }
+    guard([...(source.activePath === path ? [from] : []),
+      ...(editors[to].activePath !== path || (from === 'primary' && source.tabs.length === 1) ? [to] : [])],
+    () => editor.moveTab(from, path, to, index));
+  };
   const { fileLists, fileRevisions, fileError, refreshFiles, reloadFile } = useWorkspaceFiles({
-    workspaceId, editors, onWorkspaceChange: setWorkspace, onReaderRequest: request => {
+    workspaceId, editors, onWorkspaceChange: setWorkspace, onConversationEvent, onReaderRequest: request => {
       if (request.conversationId === conversationId) openDocument(request, request.pane);
     },
   });
@@ -167,17 +136,46 @@ function WorkbenchContent({
     reveal('materials');
     requestAnimationFrame(() => workbenchRef.current?.querySelector<HTMLInputElement>('.file-search input')?.focus());
   }, [reveal]);
-  const toggleMaterials = useCallback(() => setOpen('materials', !materialsOpen), [setOpen, materialsOpen]);
-  const toggleConversation = useCallback(() => setOpen('conversation', !conversationOpen), [setOpen, conversationOpen]);
+  const toggleMaterials = useCallback(() => {
+    if (compact) navigate(materialsOpen ? 'reader' : 'materials');
+    else setOpen('materials', !materialsOpen);
+  }, [compact, navigate, setOpen, materialsOpen]);
+  const toggleConversation = useCallback(() => {
+    if (compact) navigate(conversationOpen ? 'reader' : 'conversation');
+    else setOpen('conversation', !conversationOpen);
+  }, [compact, navigate, setOpen, conversationOpen]);
   const createConversation = useCallback(() => setCreatingConversation(true), []);
+  const focusComposer = () => {
+    reveal('conversation');
+    setTasksOpen(false);
+    requestAnimationFrame(() => workbenchRef.current?.querySelector<HTMLElement>('.composer textarea, .chat-empty button')?.focus({ preventScroll: true }));
+  };
+  const switchSplit = () => {
+    if (split) { editor.swapFocus(); navigate('reader'); }
+    else if (reading) openBeside(reading);
+  };
+  const { commandsOpen, openCommands, closeCommands, shortcutsOpen, openShortcuts, closeShortcuts } = useWorkbenchWindow({
+    workspaceId, editors, pane, conversationId, conversations, restore, setPane, activateConversation, allowLeave,
+    shortcuts: {
+      toggleMaterials, toggleConversation, focusComposer, focusMaterials: browseFiles,
+      toggleTasks: () => { reveal('conversation'); setTasksOpen(open => !open); },
+      split: reading ? switchSplit : undefined, closeSplit: split ? collapseSplit : undefined,
+      zen: compact ? undefined : layout.toggleZen,
+      closeTab: file ? () => closeTab(editors.activeGroup, file) : undefined,
+      reopenTab: editor.hasClosedTabs ? reopenTab : undefined,
+    },
+    onNumberedTab: index => { const tab = editors[editors.activeGroup].tabs[index]; if (tab) openTab(tab.path, editors.activeGroup); },
+  });
   const workspaceSwitcher = useMemo(() => <WorkspaceSwitcher workspace={workspace} workspaces={workspaces} onRenamed={setWorkspace} />,
     [workspace, workspaces]);
-  const conversationSwitcher = useMemo(() => (
+  const openTask = (id: string) => { selectConversation(id); setTasksOpen(false); };
+  const taskHeader = <TaskHeaderControls {...otherStatus} open={tasksOpen} onToggle={() => setTasksOpen(!tasksOpen)} onCreate={createConversation}>
     <EntitySwitcher key={conversationId} className="conversation-name" value={conversationId ?? ''}
-      label={t('conversations.switch')} nameLabel={t('conversations.name')} items={conversations} onSelect={selectConversation}
-      createLabel={t('conversations.create')} onCreate={createConversation} onSave={renameConversation}
+      label={t('conversations.switch')} nameLabel={t('conversations.name')} items={conversations} onSelect={openTask}
+      itemStatus={id => { const task = conversations.find(item => item.id === id)!; const status = taskStatus(task, unreadIds); return status !== 'idle' && <TaskStatusDot status={status} />; }}
+      createLabel={t('conversations.create')} onCreate={createConversation} onSave={name => renameConversation(conversationId!, name)}
       onDelete={deleteConversation} deleteActionLabel={t('conversations.delete')} deleteLabel={name => t('conversations.deleteNamed', { name })} />
-  ), [conversationId, conversations, selectConversation, t, createConversation, renameConversation, deleteConversation]);
+  </TaskHeaderControls>;
   const readerHeader = <FilePreviewHeader workspaceId={workspaceId} path={file} mode={reading?.mode ?? 'preview'}
     onModeChange={mode => { if (file) editor.setMode(editors.activeGroup, file, mode); }}
     onReload={() => { if (file) reloadFile(file); }} toolbarRef={setReaderTools}
@@ -187,17 +185,21 @@ function WorkbenchContent({
     <div className={clsx('app-shell workspace-shell', compact ? 'mobile-workbench' : 'desktop-workbench')}
       style={compact ? undefined : layout.style} data-materials-open={materialsOpen} data-conversation-open={conversationOpen}
       data-compact-pane={compact ? pane : undefined}>
-      {compact && <MobileHeader pane={pane} navigate={navigate} workspace={workspaceSwitcher} reader={readerHeader} conversation={conversationSwitcher} />}
+      {compact && <MobileHeader pane={pane} navigate={navigate} workspace={workspaceSwitcher} reader={readerHeader} conversation={taskHeader} {...workspaceStatus} />}
       {unsavedDialog}
       {commandsOpen && <CommandPalette onDismiss={closeCommands} workspaceId={workspaceId} workspaces={workspaces}
-        revision={fileLists.revision} onOpenFile={openFile} compact={compact} actions={{
-          toggleMaterials: compact ? () => navigate('materials') : toggleMaterials,
-          toggleConversation: compact ? () => navigate('conversation') : toggleConversation,
-          newConversation: createConversation,
+        revision={fileLists.revision} recentFiles={editor.recentFiles} editors={editors} conversations={conversations} unreadIds={unreadIds}
+        onOpenFile={openFile} onOpenTab={openTab} onOpenTask={id => { openTask(id); reveal('conversation'); }} actions={{
+          toggleMaterials, toggleConversation, focusComposer, newConversation: createConversation,
+          openTasks: () => { reveal('conversation'); setTasksOpen(true); },
+          split: switchSplit, closeSplit: collapseSplit, reopenTab, zen: layout.toggleZen,
+          fileAction: kind => { reveal('materials'); setFileAction({ kind }); }, shortcuts: openShortcuts,
+          compact, splitOpen: split, focusedReading: !!reading, hasClosedTabs: editor.hasClosedTabs, zenActive: layout.zen,
         }} />}
+      {shortcutsOpen && <ShortcutHelpDialog onDismiss={closeShortcuts} />}
       {creatingConversation && <CreateConversationDialog workspaceId={workspaceId} onCreated={conversation => {
         addConversation(conversation);
-        selectConversation(conversation.id);
+        openTask(conversation.id);
         reveal('conversation');
       }} open onOpenChange={setCreatingConversation} />}
       <main ref={workbenchRef} style={compact ? undefined : layout.columns.main}
@@ -211,7 +213,9 @@ function WorkbenchContent({
             <FileBrowser workspaceId={workspaceId} papersOnly={papersOnly} revisions={fileLists} activePath={file}
               onPapersOnlyChange={setPapersOnly} onOpenCommands={openCommands}
               onOpenFile={openFile} onOpenBeside={openFileBeside} compact={compact} onChanged={refreshFiles}
-              onRenamed={editor.renamePath} onRemoved={editor.removePath} allowMutation={allowMutation} />
+              onRenamed={editor.renamePath} onRemoved={editor.removePath} allowMutation={allowMutation}
+              action={fileAction} onAction={setFileAction} onAttach={path => { setTasksOpen(false); void attachFile(path); }}
+              revealRequest={revealRequest} visible={materialsOpen} />
           </div>
         </aside>
         {!compact && <div className="split-handle materials-handle" {...layout.separator('materials')} />}
@@ -225,20 +229,24 @@ function WorkbenchContent({
                 focused={editors.activeGroup === id} hidden={stacked && editors.activeGroup !== id} compact={compact}
                 split={split} stacked={stacked} mobileTools={compact ? readerTools : null}
                 leading={!compact && !materialsOpen && id === firstReader && <PanelToggle side="materials" open={false} onToggle={toggleMaterials} />}
-                trailing={!compact && !conversationOpen && id === lastReader && <ConversationActions open={false} onToggle={toggleConversation} />}
+                trailing={!compact && !conversationOpen && id === lastReader && <ConversationActions open={false} onToggle={toggleConversation} {...workspaceStatus} />}
                 revision={path ? fileRevisions[path] ?? 0 : 0} pageRequest={pageRequests[id] ?? null}
                 onFocus={editor.focus} onSwitch={editor.swapFocus} onOpen={openDocument} onOpenBeside={openBeside}
                 onClose={closeTab} onCloseOthers={closeOtherTabs} onCloseRight={closeTabsToRight} onCloseAll={closeAllTabs}
                 onCloseSplit={collapseSplit} onMode={editor.setMode} onPage={editor.setPage}
                 editRef={editRefs[id]} guard={guard}
-                onReload={reloadFile} onBrowse={browseFiles} onCapture={attachImage} onQuote={attachQuote} />;
+                onPlaceTab={placeTab} onRevealInTree={revealInTree} onReopenClosed={reopenTab}
+                hasClosedTabs={editor.hasClosedTabs} onToggleFocus={compact ? undefined : layout.toggleZen} listRevision={fileLists.revision}
+                launch={{ recentFiles: editor.recentFiles, onBrowse: browseFiles, onCommands: openCommands,
+                  onImport: () => { reveal('materials'); setFileAction({ kind: 'import' }); } }}
+                onReload={reloadFile} onCapture={attachImage} onQuote={attachQuote} />;
             })}
             {sideBySide && <EditorDivider ratio={editors.splitRatio} onResize={editor.setRatio} />}
           </div>
           {(compact ? pane === 'reader' : !conversationOpen) && !!model && <FloatingVoiceAssistant
             workspaceId={workspaceId} model={model} thinkingLevel={thinking} reading={reading} secondaryReading={secondaryReading}
             delivery={delivery} referenceConversation={referenceConversation} onReveal={id => {
-              if (id) selectConversation(id);
+              if (id) openTask(id);
               reveal('conversation');
             }} />}
         </section>
@@ -246,19 +254,25 @@ function WorkbenchContent({
         <section className={clsx('conversation-panel', layout.closing === 'conversation' && 'collapse-pending')} id="conversation-panel"
           data-collapse-label={t('workspaces.collapseConversation')} aria-label={t('conversations.title')} data-open={conversationOpen}>
           <div className="panel-content" inert={!conversationOpen}>
-            {!compact && conversationOpen && <ConversationHeader onToggle={toggleConversation}>{conversationSwitcher}</ConversationHeader>}
-            {modelError && <p className="error-message" role="alert">{modelError}</p>}
-            {modelIssues.map(issue => <p className="error-message" role="alert" key={issue.provider}>{issue.provider}：{issue.message}</p>)}
-            {currentConversation
-              ? <ConversationPanel workspaceId={workspaceId} conversation={currentConversation} delivery={delivery}
-                thinking={thinking} onThinkingChange={selectThinking} drafts={drafts} skillCommands={skillCommands} onRunFinished={refreshSkills}
-                models={models} model={model} onModelChange={selectModel} reading={reading} secondaryReading={secondaryReading}
-                onClearReading={clearReading} onQuote={attachQuote} onOpenDocument={openDocument}
-                onOpenBeside={compact ? undefined : openBeside} onCreateConversation={createConversation} onFilesChanged={refreshFiles} />
-              : <div className="chat-empty">
-                <p>{t('conversations.none')}</p>
-                <button type="button" className="button secondary" onClick={createConversation}>{t('conversations.create')}</button>
-              </div>}
+            {!compact && conversationOpen && <ConversationHeader onToggle={toggleConversation}>{taskHeader}</ConversationHeader>}
+            {tasksOpen ? <TaskListView tasks={conversations} activeId={conversationId} unread={unreadIds}
+              onOpen={openTask} onCreate={createConversation} onClose={() => setTasksOpen(false)} onStop={stopConversation}
+              onRename={renameConversation} onDelete={deleteConversation} />
+              : conversationOpen && <TaskActiveStrip tasks={otherTasks} unread={unreadIds} onOpen={openTask} />}
+            <div className="conversation-workflow" hidden={tasksOpen}>
+              {modelError && <p className="error-message" role="alert">{modelError}</p>}
+              {modelIssues.map(issue => <p className="error-message" role="alert" key={issue.provider}>{issue.provider}：{issue.message}</p>)}
+              {currentConversation
+                ? <ConversationPanel workspaceId={workspaceId} conversation={currentConversation} delivery={delivery}
+                  thinking={thinking} onThinkingChange={selectThinking} drafts={drafts} skillCommands={skillCommands} onRunFinished={refreshSkills}
+                  models={models} model={model} onModelChange={selectModel} reading={reading} secondaryReading={secondaryReading}
+                  onClearReading={clearReading} onQuote={attachQuote} onOpenDocument={openDocument}
+                  onOpenBeside={compact ? undefined : openBeside} onCreateConversation={createConversation} onFilesChanged={refreshFiles} />
+                : <div className="chat-empty">
+                  <MessageSquare size={23} aria-hidden="true" /><p>{t('conversations.none')}</p>
+                  <button type="button" className="button secondary" onClick={createConversation}>{t('conversations.create')}</button>
+                </div>}
+            </div>
           </div>
         </section>
       </main>

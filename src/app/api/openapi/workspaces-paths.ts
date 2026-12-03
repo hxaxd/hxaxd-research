@@ -143,7 +143,7 @@ export function registerWorkspaceEventsPath(registry: OpenAPIRegistry) {
     request: { params },
     responses: {
       200: {
-        description: 'SSE data: changed relative paths; named reader events contain ReaderRequest',
+        description: 'SSE data: changed relative paths; named reader events contain ReaderRequest; named conversation events contain the initial activity list, activity transitions, or removals',
         content: { 'text/event-stream': { schema: z.string() } },
       },
     },

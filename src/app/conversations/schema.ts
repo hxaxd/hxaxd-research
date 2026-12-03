@@ -5,7 +5,25 @@ import { thinkingLevelSchema } from '@/app/models/schema';
 import { createNamedSchema, idSchema } from '@/shared/schema';
 
 export const createConversationSchema = createNamedSchema;
+const conversationActivityStateSchema = z.enum(['idle', 'running', 'waiting', 'compacting', 'completed', 'failed']);
+const conversationActivitySchema = z.object({
+  state: conversationActivityStateSchema,
+  detail: z.string().optional(),
+  startedAt: z.string().nullable().optional(),
+  finishedAt: z.string().nullable().optional(),
+  queueCount: z.number().int().nonnegative().optional(),
+});
+export type ConversationActivity = z.infer<typeof conversationActivitySchema>;
+const activityUpdateSchema = z.object({ conversationId: idSchema, activity: conversationActivitySchema });
+export const workspaceConversationEventSchema = z.union([
+  z.object({ activities: z.array(activityUpdateSchema) }),
+  activityUpdateSchema,
+  z.object({ conversationId: idSchema, removed: z.literal(true) }),
+]);
+export type WorkspaceConversationEvent = z.infer<typeof workspaceConversationEventSchema>;
+
 export const conversationSchema = createConversationSchema.extend({
+  activity: conversationActivitySchema.optional(),
   workspaceId: idSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -85,6 +103,7 @@ const chatMessageSchema = z.object({
   pending: z.boolean().optional(),
   isError: z.boolean().optional(),
   question: questionSchema.optional(),
+  branches: z.array(z.object({ label: z.string(), status: z.enum(['queued', 'running', 'done', 'error']) })).optional(),
 });
 export const conversationSnapshotSchema = z.object({
   revision: z.number(),

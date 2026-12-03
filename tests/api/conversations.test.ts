@@ -3,7 +3,7 @@ import { mkdir, readFile, rm, symlink, unlink, utimes, writeFile } from 'node:fs
 import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
-import type { ConversationSnapshot, SendMessage } from '@/app/conversations/schema';
+import type { Conversation, ConversationSnapshot, SendMessage } from '@/app/conversations/schema';
 import type { TextQuote } from '@/app/files/schema';
 import type { SkillsSettingsData } from '@/app/settings/skills';
 import { startModelServer } from '../support/model-server';
@@ -30,6 +30,11 @@ function message(text: string, extra: Partial<SendMessage> = {}) {
   return api('/messages', json('POST', { id: randomUUID(), text, model: 'test/test-model', reading: null, ...extra }));
 }
 function conversationEvents() { return subscribe(server.origin + '/api' + resource + '/events'); }
+async function activity() {
+  const response = await server.api(workspace.resource + '/conversations');
+  expect(response.status).toBe(200);
+  return ((await response.json()) as Conversation[]).find(item => item.id === conversationId)?.activity;
+}
 
 beforeAll(async () => {
   server = await startWorkbenchServer();
@@ -84,6 +89,35 @@ test('file editing persists, duplicate sends do not repeat work, and conversatio
   expect((await server.api(missing + '/messages', json('POST', { id: randomUUID(), text: 'hello', model: 'test/test-model' }))).status).toBe(404);
 });
 
+test('workspace activity streams running, waiting, answer, completion and removal without streaming text deltas', async () => {
+  const url = server.origin + '/api' + workspace.resource + '/files/events';
+  const events = await subscribe(url, 'conversation');
+  try {
+    expect(await activity()).toEqual({ state: 'idle' });
+    expect(await events.read()).toEqual({ activities: [] });
+    expect((await message('[ASK]')).status).toBe(202);
+    expect(await events.read()).toMatchObject({ conversationId, activity: { state: 'running', detail: '', startedAt: expect.any(String) } });
+    let event;
+    do { event = await events.read(); } while (event.activity?.state === 'running' && event.activity.detail);
+    const waiting = { state: 'waiting', detail: '由谁完成翻译？', queueCount: 0 };
+    expect(event).toMatchObject({ conversationId, activity: waiting });
+    expect(await activity()).toMatchObject(waiting);
+    const reconnect = await subscribe(url, 'conversation');
+    try { expect(await reconnect.read()).toMatchObject({ activities: [{ conversationId, activity: waiting }] }); }
+    finally { reconnect.close(); }
+    await expect.poll(async () => (await snapshot()).messages.some(item => item.question)).toBe(true);
+    const question = (await snapshot()).messages.find(item => item.question)!.question!;
+    expect((await api('/answers', json('POST', { id: question.id, answer: '当前助手' }))).status).toBe(200);
+    expect(await events.read()).toMatchObject({ conversationId, activity: { state: 'running' } });
+    event = await events.read();
+    if (event.activity?.state === 'running' && event.activity.detail === '') event = await events.read();
+    expect(event).toMatchObject({ conversationId, activity: { state: 'completed', finishedAt: expect.any(String) } });
+    expect(await activity()).toEqual(event.activity);
+    expect((await api('', { method: 'DELETE' })).status).toBe(200);
+    expect(await events.read()).toEqual({ conversationId, removed: true });
+  } finally { events.close(); }
+});
+
 test('an idle conversation can be deleted and no longer appears in its workspace', async () => {
   const deleted = await api('', { method: 'DELETE' });
   expect(deleted.status).toBe(200);
@@ -130,6 +164,7 @@ test('manual compaction streams activity, uses the supplied instructions and per
     ]);
     expect(ready).toMatchObject({ event: { snapshot: { compacting: true } } });
     await expect.poll(() => model.compactionPrompts.some(prompt => prompt.includes('Additional focus: Preserve the trial results'))).toBe(true);
+    expect(await activity()).toEqual({ state: 'compacting', startedAt: expect.any(String) });
     expect((await compact()).status).toBe(409);
     model.releaseCompaction();
     const response = await pending;
@@ -242,6 +277,8 @@ test('a single default-read subagent inherits active resources but not the paren
     expect((await message('[SUBAGENT:SINGLE]', { model: 'test/gpt-6-luna', thinkingLevel: 'high' })).status).toBe(202);
     const finished = await waitForRun();
     expect(finished.messages.at(-1)?.text).toContain('Verified source text');
+    expect(finished.messages.find(item => item.toolName === 'subagent')?.branches)
+      .toEqual([{ label: '任务 1', status: 'done' }]);
     const stored = await savedMessages();
     expect(stored.filter(item => item.role === 'user')).toHaveLength(2);
     const tools = stored.filter(item => item.role === 'toolResult');
@@ -317,6 +354,7 @@ test('disconnecting the event stream keeps generation alive; competing sends fai
   expect(run).toMatchObject({ status: 'accepted', finishedAt: null });
   const events = await conversationEvents();
   const event = await events.read();
+  expect(await activity()).toMatchObject({ state: 'running', startedAt: run.startedAt });
   expect(event.type).toBe('snapshot');
   expect(event.snapshot.run.id).toBe(run.id);
   events.close();
@@ -442,6 +480,7 @@ test('a rejected model request is reported as a failure', async () => {
   await message('[FAIL]');
   const failed = await waitForRun('failed');
   expect(failed.error).toContain('Test authentication failure');
+  expect(await activity()).toEqual({ state: 'failed', finishedAt: failed.run?.finishedAt });
 });
 
 test('a skill command sends the installed skill and keeps the command readable in conversation history', async () => {

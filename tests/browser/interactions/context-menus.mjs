@@ -117,7 +117,7 @@ export async function checkMaterialsContextMenus(browser, server) {
     const file = button(tree, 'first.txt');
     const folder = button(tree, 'materials');
     await rightClick(file);
-    for (const label of ['打开', '在右侧并排打开', '重命名 / 移动', '删除']) await item(page, label).waitFor();
+    for (const label of ['打开', '在右侧并排打开', '重命名', '移动到…', '删除']) await item(page, label).waitFor();
     assert.equal(await item(page, '刷新材料列表').count(), 0);
     await item(page, '复制相对路径').click();
     await page.getByText('已复制相对路径', { exact: true }).waitFor();

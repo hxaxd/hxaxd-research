@@ -3,17 +3,27 @@
 import './FileBrowser.css';
 
 import { FilePlus, FolderPlus, RefreshCw, Search, Upload, X } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 
+import { requestJson } from '@/shared/http/request-json';
 import { ContextMenu, ContextMenuItem } from '@/shared/ui/ContextMenu';
 
 import { FileActionDialogs, type FileAction } from './FileActionDialogs';
 import { FileBrowserToolbar } from './FileBrowserToolbar';
-import { FileRow, FileTree, FileTreeFolder, useFileList, type FileListRevisions } from './FileTree';
+import { useFileList } from '../../use-file-list';
+import { FileRow, FileTree, FileTreeFolder, type FileListRevisions } from './FileTree';
+import { useTreeDrop, type MoveMaterial } from './use-tree-drop';
+import { navigateTree, type RevealRequest } from './use-tree-row';
 
-export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, revisions, activePath, onOpenFile, onOpenBeside, compact, onChanged, onRenamed, onRemoved, allowMutation, onPapersOnlyChange, onOpenCommands }: {
+export type FileBrowserAction = FileAction | { kind: 'import' };
+
+export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, revisions, activePath, onOpenFile, onOpenBeside, compact, onChanged, onRenamed, onRemoved, allowMutation, onPapersOnlyChange, onOpenCommands, action, onAction, onAttach, revealRequest, visible }: {
   workspaceId: string;
+  visible: boolean;
+  revealRequest: RevealRequest | null;
+  onAttach: (path: string) => void;
   papersOnly: boolean;
   onPapersOnlyChange: (value: boolean) => void;
   onOpenCommands: () => void;
@@ -26,26 +36,55 @@ export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, 
   onRenamed: (from: string, to: string) => void;
   onRemoved: (path: string) => void;
   allowMutation: (path: string, kind: 'move' | 'delete') => boolean | Promise<boolean>;
+  action: FileBrowserAction | null;
+  onAction: (action: FileBrowserAction | null) => void;
 }) {
   const t = useTranslations();
-  const [action, setAction] = useState<FileAction | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 200);
     return () => clearTimeout(timer);
   }, [query]);
+  useEffect(() => {
+    if (!revealRequest) return;
+    setQuery('');
+    setSearch('');
+    onPapersOnlyChange(false);
+  }, [revealRequest, onPapersOnlyChange]);
+  const claimed = useRef(0);
+  const claimReveal = useCallback((id: number) => {
+    if (!visible || claimed.current === id) return false;
+    claimed.current = id;
+    return true;
+  }, [visible]);
+  const move: MoveMaterial = async (path, to, kind) => {
+    try {
+      if (!await allowMutation(path, 'move')) return false;
+      const result = await requestJson<{ path: string; to: string }>(`/api/workspaces/${workspaceId}/file`, {
+        method: 'PATCH', body: JSON.stringify({ path, to }),
+      });
+      onRenamed(result.path, result.to);
+      onChanged([result.path, result.to]);
+      toast.success(t(kind === 'rename' ? 'files.renamed' : 'files.moved'));
+      return true;
+    } catch (error) {
+      toast.error((error as Error).message);
+      return false;
+    }
+  };
+  const rootDrop = useTreeDrop('', move);
   const flat = papersOnly || !!search;
   const params: Record<string, string> = papersOnly ? { view: 'papers' } : {};
   if (search) params.q = search;
   const searching = query.trim() !== search;
   const { files, error } = useFileList(workspaceId, params, revisions.revision, flat && !searching);
-  const tree = { workspaceId, revisions, activePath, onOpenFile, onOpenBeside, compact, onChanged, onAction: setAction };
+  const tree = { workspaceId, revisions, activePath, onOpenFile, onOpenBeside, compact, onChanged, onAction,
+    move, onAttach, revealRequest: flat || searching ? null : revealRequest, claimReveal };
   return <>
     <FileBrowserToolbar workspaceId={workspaceId} papersOnly={papersOnly} onPapersOnlyChange={onPapersOnlyChange}
-      onChanged={() => onChanged()} onOpenCommands={onOpenCommands} onAction={setAction}
-      importOpen={importOpen} onImportOpenChange={setImportOpen} onImported={result => {
+      onChanged={() => onChanged()} onOpenCommands={onOpenCommands} onAction={onAction}
+      importOpen={action?.kind === 'import'} onImportOpenChange={open => onAction(open ? { kind: 'import' } : null)} onImported={result => {
         onChanged([result.path]);
         if (result.main) onOpenFile(result.main);
       }} />
@@ -58,7 +97,7 @@ export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, 
         {query && <button type="button" className="icon-button" aria-label={t('files.clearSearch')} title={t('files.clearSearch')}
           onClick={() => setQuery('')}><X size={13} aria-hidden="true" /></button>}
       </label>
-      <ContextMenu trigger={<div className="file-browser-tree">
+      <ContextMenu trigger={<div className="file-browser-tree" data-drop-root={rootDrop.target || undefined} onKeyDown={navigateTree} {...rootDrop.handlers}>
       {!flat && !searching && <FileTree {...tree} directory="" />}
       {(flat || searching) && <>
         {error && <p role="alert" className="error-message">{error}</p>}
@@ -67,18 +106,18 @@ export const FileBrowser = memo(function FileBrowser({ workspaceId, papersOnly, 
         <div className="file-tree file-tree-root">
           {files?.map(file => file.kind === 'directory'
             ? <FileTreeFolder key={file.path} file={file} showPath {...tree} />
-            : <FileRow key={file.path} workspaceId={workspaceId} file={file} showPath activePath={activePath} onOpenFile={onOpenFile} onOpenBeside={compact ? undefined : onOpenBeside} onAction={setAction} />)}
+            : <FileRow key={file.path} file={file} showPath {...tree} />)}
         </div>
       </>}
       </div>}>
-        <ContextMenuItem onSelect={() => setAction({ kind: 'file' })}><FilePlus size={15} aria-hidden="true" />{t('files.createFile')}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => setAction({ kind: 'directory' })}><FolderPlus size={15} aria-hidden="true" />{t('files.createFolder')}</ContextMenuItem>
-        <ContextMenuItem onSelect={() => setImportOpen(true)}><Upload size={15} aria-hidden="true" />{t('files.importMaterials')}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => onAction({ kind: 'file' })}><FilePlus size={15} aria-hidden="true" />{t('files.createFile')}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => onAction({ kind: 'directory' })}><FolderPlus size={15} aria-hidden="true" />{t('files.createFolder')}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => onAction({ kind: 'import' })}><Upload size={15} aria-hidden="true" />{t('files.importMaterials')}</ContextMenuItem>
         <ContextMenuItem onSelect={() => onChanged()}><RefreshCw size={15} aria-hidden="true" />{t('files.refreshList')}</ContextMenuItem>
         <ContextMenuItem onSelect={onOpenCommands}><Search size={15} aria-hidden="true" />{t('commands.openPalette')}</ContextMenuItem>
       </ContextMenu>
     </section>
-    {action && <FileActionDialogs workspaceId={workspaceId} action={action} onClose={() => setAction(null)}
+    {action && action.kind !== 'import' && <FileActionDialogs workspaceId={workspaceId} action={action} onClose={() => onAction(null)}
       onOpenFile={onOpenFile} onChanged={paths => {
         if ((action.kind === 'file' || action.kind === 'directory') && !action.parent) onPapersOnlyChange(false);
         onChanged(paths);

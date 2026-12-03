@@ -4,9 +4,14 @@ import type { Conversation } from '@/app/conversations/schema';
 import { activeTab, type EditorGroupId, type EditorLayout } from '@/app/files/editor-layout';
 import type { ReadingContext } from '@/app/files/schema';
 
+import { openSettings } from '@/app/settings/components/open-settings';
+
+import { matchShortcut, type ShortcutId } from '../workbench-shortcuts';
 import { readWorkbenchLocation, rememberWorkspace, resolveConversationId, writeWorkbenchLocation, type Pane } from './workbench-location';
 
-export function useWorkbenchWindow({ workspaceId, editors, pane, conversationId, conversations, restore, setPane, activateConversation, allowLeave }: {
+type WorkbenchShortcut = Exclude<ShortcutId, 'openPalette' | 'pickTheme' | 'settings' | 'shortcuts' | 'numberedTab'>;
+
+export function useWorkbenchWindow({ workspaceId, editors, pane, conversationId, conversations, restore, setPane, activateConversation, allowLeave, shortcuts, onNumberedTab }: {
   workspaceId: string;
   editors: EditorLayout;
   pane: Pane;
@@ -16,17 +21,31 @@ export function useWorkbenchWindow({ workspaceId, editors, pane, conversationId,
   setPane: (pane: Pane) => void;
   activateConversation: (id: string | null) => void;
   allowLeave: (groups: EditorGroupId[]) => boolean | Promise<boolean>;
+  shortcuts: Partial<Record<WorkbenchShortcut, () => void>>;
+  onNumberedTab: (index: number) => void;
 }) {
   const [commandsOpen, setCommandsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.repeat) return;
+    const match = matchShortcut(event);
+    if (!match || document.querySelector(':is([role="dialog"]:not(.command-palette), [role="alertdialog"]):not([data-state="closed"]), dialog[open]')) return;
+    if (match.id === 'pickTheme') return; // The second chord is local to the command palette.
+    if (event.altKey && event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+    const action = match.id === 'numberedTab' ? () => onNumberedTab(match.index)
+      : match.id === 'openPalette' ? () => setCommandsOpen(open => !open)
+      : match.id === 'shortcuts' ? () => setShortcutsOpen(true)
+      : match.id === 'settings' ? () => openSettings('general', commandsOpen ? null : document.activeElement as HTMLElement | null)
+      : shortcuts[match.id];
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (match.id !== 'openPalette') setCommandsOpen(false);
+    action();
+  });
   useEffect(() => {
-    const handleShortcut = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey)) return;
-      if (document.querySelector('[role="dialog"]:not(.command-palette)')) return;
-      event.preventDefault();
-      setCommandsOpen(open => !open);
-    };
-    window.addEventListener('keydown', handleShortcut);
-    return () => window.removeEventListener('keydown', handleShortcut);
+    window.addEventListener('keydown', handleShortcut, true);
+    return () => window.removeEventListener('keydown', handleShortcut, true);
   }, []);
   useEffect(() => {
     const preventFileNavigation = (event: DragEvent) => {
@@ -62,5 +81,7 @@ export function useWorkbenchWindow({ workspaceId, editors, pane, conversationId,
   }, [workspaceId]);
   const openCommands = useCallback(() => setCommandsOpen(true), []);
   const closeCommands = useCallback(() => setCommandsOpen(false), []);
-  return { commandsOpen, openCommands, closeCommands };
+  const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  return { commandsOpen, openCommands, closeCommands, shortcutsOpen, openShortcuts, closeShortcuts };
 }

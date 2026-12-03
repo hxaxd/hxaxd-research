@@ -1,0 +1,19 @@
+.task-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+.task-status-dot[data-status='waiting'] { background: var(--status-waiting); border-color: var(--status-waiting); }
+.task-status-dot[data-status='waiting']:not(.task-status-corner) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-waiting) 18%, transparent); }
+.task-status-dot:is([data-status='running'], [data-status='compacting'], [data-status='unread']) { background: var(--accent); border-color: var(--accent); }
+.task-status-dot[data-status='completed'] { background: var(--muted); }
+.task-status-dot[data-status='failed'] { background: var(--danger); border-color: var(--danger); }
+.task-status-anchor { position: relative; }
+.task-status-corner { position: absolute; inset: 2px 2px auto auto; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .task-status-dot:is([data-status='running'], [data-status='compacting']) { animation: task-pulse 1.5s ease-in-out infinite alternate; }
+}
+@keyframes task-pulse { to { transform: scale(.72); } }

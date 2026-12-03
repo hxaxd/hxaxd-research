@@ -13,14 +13,11 @@ import {
   Sun,
   Upload,
 } from 'lucide-react';
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState } from 'react';
 
-import {
-  palettes,
-  paletteTokens,
-  type ColorMode,
-  type ThemeSettings,
-} from '../appearance';
+import { paletteTokens, type ThemeSettings } from '../appearance';
+import { palettesByMode, type ColorMode, type Palette } from '../palettes';
+import { ThemeSwatch } from './ThemeSwatch';
 import { useAppearance } from './use-appearance';
 
 function CssEditor({
@@ -39,7 +36,7 @@ function CssEditor({
   const label = mode === 'light' ? t('settings.lightCss') : t('settings.darkCss');
 
   function exportCss() {
-    const palette = palettes.find((palette) => palette.id === theme.palette)!;
+    const palette = palettesByMode[mode].find(palette => palette.id === theme.palette) ?? palettesByMode[mode][0];
     const tokens = Object.entries(paletteTokens(palette))
       .map(([key, value]) => `  ${key}: ${value};`)
       .join('\n');
@@ -139,7 +136,7 @@ function PaletteOption({
   selected,
   onSelect,
 }: {
-  palette: (typeof palettes)[number];
+  palette: Palette;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -154,10 +151,8 @@ function PaletteOption({
         onChange={onSelect}
       />
       <span className="palette-chip">
-        <span className="palette-swatch" aria-hidden="true" style={paletteTokens(palette) as CSSProperties}>
-          <i /><i /><i />
-        </span>
-        <span className="palette-name">{t(palette.name)}</span>
+        <ThemeSwatch palette={palette} />
+        <span className="palette-name">{t(`themes.${palette.id}`)}</span>
       </span>
     </label>
   );
@@ -173,12 +168,11 @@ function ThemeOptions({
   onChange: (changes: Partial<ThemeSettings>) => void;
 }) {
   const t = useTranslations();
-  const options = palettes.filter((palette) => palette.mode === mode);
   return (
     <fieldset className="appearance-section theme-options">
       <legend>{mode === 'light' ? t('settings.lightMode') : t('settings.darkMode')}</legend>
       <div className="palette-options">
-        {options.map((palette) => (
+        {palettesByMode[mode].map((palette) => (
           <PaletteOption
             key={palette.id}
             palette={palette}

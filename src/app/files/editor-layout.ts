@@ -38,6 +38,29 @@ export function openEditorTab(layout: EditorLayout, group: EditorGroupId, tab: E
   } });
 }
 
+// The destination index is in the final strip, after removing the moving tab.
+export function reorderEditorTab(layout: EditorLayout, group: EditorGroupId, fromPath: string, toIndex: number): EditorLayout {
+  const state = layout[group];
+  const from = state.tabs.findIndex(tab => tab.path === fromPath);
+  const index = Math.max(0, Math.min(toIndex, state.tabs.length - 1));
+  if (from < 0 || from === index) return layout;
+  const tabs = [...state.tabs];
+  tabs.splice(index, 0, ...tabs.splice(from, 1));
+  return { ...layout, [group]: { ...state, tabs } };
+}
+
+export function moveEditorTab(layout: EditorLayout, fromGroup: EditorGroupId, path: string, toGroup: EditorGroupId, toIndex?: number): EditorLayout {
+  const tab = layout[fromGroup].tabs.find(item => item.path === path);
+  if (!tab) return layout;
+  if (fromGroup === toGroup) return toIndex === undefined ? layout : reorderEditorTab(layout, fromGroup, path, toIndex);
+  const destination = layout[toGroup].tabs;
+  const existing = destination.findIndex(item => item.path === path);
+  const tabs = destination.filter(item => item.path !== path);
+  tabs.splice(Math.max(0, Math.min(toIndex ?? (existing < 0 ? tabs.length : existing), tabs.length)), 0, tab);
+  // Populate the destination before closing so a lone primary tab can be promoted without losing its state.
+  return closeEditorTab({ ...layout, activeGroup: toGroup, [toGroup]: { tabs, activePath: path } }, fromGroup, path);
+}
+
 export function focusEditorGroup(layout: EditorLayout, group: EditorGroupId): EditorLayout {
   return layout.activeGroup === group || !layout[group].tabs.length ? layout : { ...layout, activeGroup: group };
 }

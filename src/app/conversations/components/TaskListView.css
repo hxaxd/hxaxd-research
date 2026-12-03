@@ -1,0 +1,33 @@
+.task-list-view { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.task-list-heading { display: flex; align-items: center; gap: 6px; padding: 8px var(--conversation-gutter); border-bottom: 1px solid var(--pane-divider); }
+.task-list-heading h2 { flex: 1; font-size: var(--type-section); font-weight: 620; white-space: nowrap; }
+.task-list-heading h2 span { color: var(--muted); font-size: var(--type-caption); font-variant-numeric: tabular-nums; }
+.task-list-heading .button { display: inline-flex; align-items: center; gap: 5px; padding-inline: 8px; min-height: max(38px, var(--touch-size)); white-space: nowrap; }
+.task-list-scroll { overflow: auto; padding: 6px var(--conversation-gutter) 16px; }
+.task-list-scroll h3 { margin: 12px 0 5px; color: var(--muted); font-size: var(--type-caption); font-weight: 620; }
+.task-list-row { display: flex; align-items: center; gap: 2px; min-width: 0; border-bottom: 1px solid var(--pane-divider); }
+.task-list-row[data-highlighted='true'] {
+  margin-bottom: 4px;
+  border: 1px solid var(--pane-divider);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--accent) 4%, var(--conversation-surface));
+}
+.task-row-open { flex: 1; display: flex; align-items: center; gap: 7px; min-width: 0; min-height: max(36px, var(--touch-size)); padding: 4px 7px; border-radius: var(--radius-item); text-align: start; }
+.task-row-open:hover, .task-row-open[aria-current] { background: var(--hover); }
+.task-row-text { display: grid; flex: 1; min-width: 0; }
+.task-row-name, .task-row-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-row-name { font-size: var(--type-label); font-weight: 560; }
+.task-row-detail, .task-row-open time, .task-list-empty { font-size: var(--type-caption); color: var(--muted); }
+.task-row-open time { flex: none; font-variant-numeric: tabular-nums; }
+.task-row-current { flex: none; color: var(--accent); }
+.task-row-actions { display: flex; flex: none; align-items: center; }
+.task-row-actions .icon-button { width: var(--touch-size); min-width: var(--touch-size); height: var(--touch-size); }
+.task-row-stop { color: var(--danger); }
+@media (hover: hover) and (pointer: fine) {
+  .task-row-quick { opacity: 0; transition: opacity var(--duration-fast) ease; }
+  .task-list-row:is(:hover, :focus-within) .task-row-quick { opacity: 1; }
+}
+@media (max-width: 420px) and (pointer: coarse) {
+  .task-row-open { flex-wrap: wrap; column-gap: 5px; }
+  .task-row-open time { order: 1; width: 100%; padding-inline-start: 12px; }
+}

@@ -14,8 +14,30 @@
 }
 
 .editor-pane[hidden] { display: none; }
-.editor-pane { container-type: inline-size; }
+.editor-pane { position: relative; container-type: inline-size; }
+.editor-drop-zone {
+  position: absolute;
+  inset: 1px;
+  z-index: 5;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border: 1px dashed var(--accent);
+}
+.editor-drop-zone[data-zone='split-right'] { inset-inline-start: 50%; }
+:root[data-workspace-drag='editor'] .editor-pane iframe { pointer-events: none; }
+.editor-tab[data-drop-edge]::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.editor-tab[data-drop-edge='before']::after { inset-inline-start: 0; }
+.editor-tab[data-drop-edge='after']::after { inset-inline-end: 0; }
+.editor-tab .editor-tab-touch-menu { display: none; }
 .editor-document { flex: 1; }
+.editor-document:has(> .reader-launchpad) { overflow: auto; }
 .editor-pane-header {
   display: flex;
   flex: none;
@@ -114,5 +136,7 @@
   .desktop-workbench .editor-pane-header :is(.preview-modes button, .text-editor-tools button, .text-edit-button),
   .editor-tab .editor-tab-close, .editor-group-switch { min-width: 44px; min-height: 44px; }
   .editor-tab [role='tab'] { min-width: 44px; }
+  .editor-tab { max-width: min(220px, max(132px, 100%)); }
+  .editor-tab .editor-tab-touch-menu { display: inline-grid; flex: none; min-width: 44px; min-height: 44px; }
   .editor-divider::before { inset-inline: -12px; }
 }

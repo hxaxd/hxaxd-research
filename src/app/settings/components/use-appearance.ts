@@ -9,9 +9,9 @@ import {
   readBrowserAppearance,
   themeStoragePrefix,
   type Appearance,
-  type ColorMode,
   type ThemeSettings,
 } from '../appearance';
+import type { ColorMode } from '../palettes';
 
 function subscribe(listener: () => void) {
   const media = matchMedia(colorSchemeQuery);
@@ -27,6 +27,19 @@ function subscribe(listener: () => void) {
 
 export function useAppearanceSync() {
   useEffect(() => subscribe(() => applyAppearance(readBrowserAppearance())), []);
+}
+
+function subscribeToAppliedMode(listener: () => void) {
+  const observer = new MutationObserver(listener);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+
+// Document viewers follow the rendered theme, including unsaved palette previews.
+export function useAppliedColorMode(): ColorMode {
+  return useSyncExternalStore(subscribeToAppliedMode,
+    () => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+    () => defaultAppearance.resolvedMode);
 }
 
 function snapshot() {

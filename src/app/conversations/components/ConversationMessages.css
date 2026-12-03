@@ -46,7 +46,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  gap: 20px;
+  gap: 14px;
 }
 
 .chat-message {
@@ -55,23 +55,16 @@
 }
 
 .conversation-message-list > .chat-message.user {
-  align-self: flex-end;
-  width: fit-content;
-  max-width: min(88%, 720px);
-  margin-inline: auto 0;
+  align-self: stretch;
+  width: 100%;
+  margin-inline: 0;
   border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--pane-divider));
-  border-radius: var(--radius-surface) var(--radius-surface) 4px var(--radius-surface);
-  padding: 10px 14px;
+  border-radius: 10px;
+  padding: 9px 12px;
   background: var(--user-message);
 }
 
-.run-status {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--type-caption);
-  color: var(--accent);
-}
+.chat-message.user .markdown > :last-child { margin-bottom: 0; }
 
 .run-notice {
   padding-top: 10px;
@@ -81,10 +74,10 @@
 }
 
 .conversation-message-list > .chat-message,
-.conversation-message-list > .tool-message {
+.conversation-message-list > .workflow-tool-block {
   width: 100%;
   max-width: 720px;
-  margin-inline: auto;
+  margin-inline: 0;
 }
 
 .conversation-messages,
@@ -124,6 +117,34 @@
   margin-inline-start: auto;
 }
 
+.message-actions { display: flex; align-items: center; gap: 2px; margin-top: 3px; color: var(--muted); }
+.message-actions .icon-button {
+  width: var(--touch-size);
+  min-width: var(--touch-size);
+  height: var(--touch-size);
+  min-height: var(--touch-size);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .conversation-message-list > .chat-message.user {
+    position: relative;
+    padding-inline-end: 38px; /* Keep content clear of the 26px copy button. */
+  }
+
+  .chat-message.user > .message-actions {
+    position: absolute;
+    top: 5px;
+    inset-inline-end: 6px;
+    margin-top: 0;
+    background: var(--user-message);
+    border-radius: var(--radius-item);
+  }
+
+  .message-actions .icon-button { width: 26px; min-width: 26px; height: 26px; min-height: 26px; }
+  .message-actions { opacity: 0; transition: opacity var(--duration-fast) ease; }
+  .chat-message:is(:hover, :focus-within) .message-actions, .message-actions[data-audio='true'] { opacity: 1; }
+}
+
 .message-playback {
   display: flex;
   align-items: center;
@@ -147,5 +168,5 @@
 }
 
 .desktop-workbench .chat-message .markdown {
-  line-height: 1.75;
+  line-height: 1.68;
 }

@@ -96,8 +96,8 @@ Pi 把缺失的 `models.json` 视为没有自定义模型。检查修改结果�
 | 界面字体大小 | 12..22 px，步长 1，默认 14；常规设置中调整 | `research-font-size` |
 | 界面缩放 | 75..150%，步长 5，默认 100%；常规设置中调整 | `research-ui-scale` |
 | 外观模式 | `system`、`light`、`dark`；默认 `system` | `research-theme` |
-| 浅色预设 | `paper`（雾银）、`celadon`（雾青）、`parchment`（暖砂）；默认 `paper`，未知值回退默认 | `research-light-palette` |
-| 暗色预设 | `graphite`（夜紫）、`ink`（深海蓝）、`lamplight`（琥珀灰）；默认 `graphite`，未知值回退默认 | `research-palette` |
+| 浅色预设 | `github-light`、`catppuccin-latte`、`one-light`、`tokyo-night-day`、`solarized-light`、`rose-pine-dawn`、`gruvbox-light`、`everforest-light`、`ayu-light`、`nord-light`；默认 `github-light` | `research-light-palette` |
+| 暗色预设 | `one-dark-pro`、`tokyo-night`、`catppuccin-mocha`、`github-dark`、`dracula`、`nord`、`gruvbox-dark`、`rose-pine`、`everforest-dark`、`solarized-dark`；默认 `one-dark-pro` | `research-palette` |
 | 浅/暗色自定义 CSS 开关 | 字符串 `true`、`false`；默认关闭，两种模式独立 | `research-light-custom-active`、`research-custom-active` |
 | 浅/暗色自定义 CSS 内容 | CSS 字符串；默认空，两种模式独立 | `research-light-custom-css`、`research-custom-css` |
 | 当前文字模型 | 已配置的 `供应商ID/模型ID`；未选择或模型失效时使用列表首项 | `research-model` |

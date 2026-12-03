@@ -6,7 +6,7 @@ import { Play, Square } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { useAppearance } from '@/app/settings/components/use-appearance';
+import { useAppliedColorMode } from '@/app/settings/components/use-appearance';
 import type { ReadingContext } from '../../schema';
 import { resolveWorkspaceLink } from '../../workspace-link';
 import { ReaderToolbar } from './ReaderToolbar';
@@ -18,7 +18,7 @@ export function HtmlPreview({ url, workspaceId, onOpenDocument, onFocus }: {
   onFocus: () => void;
 }) {
   const t = useTranslations();
-  const { resolvedMode } = useAppearance();
+  const resolvedMode = useAppliedColorMode();
   const frame = useRef<HTMLIFrameElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [interactive, setInteractive] = useState<string | null>(null);

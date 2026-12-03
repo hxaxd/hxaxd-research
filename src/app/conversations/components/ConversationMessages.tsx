@@ -3,7 +3,7 @@
 import '../conversations.css';
 import './ConversationMessages.css';
 
-import { Minimize2, Plus } from 'lucide-react';
+import { MessageSquare, Minimize2, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ import { resolveWorkspaceLink } from '@/app/files/workspace-link';
 
 import type { AssistantQuote, ChatMessage, ConversationSnapshot, SendMessage } from '../schema';
 import type { Delivery } from './use-message-delivery';
+import { DeliverableCards, deliverablePaths } from './DeliverableCards';
 import { ToolExecutionGroup } from './ToolExecutionGroup';
 import { MessageArticle } from './MessageArticle';
 import { QuestionMessage } from './QuestionMessage';
@@ -72,6 +73,7 @@ export const ConversationMessages = memo(function ConversationMessages({
       images: input.clips?.map(({ data, mimeType }) => ({ url: `data:${mimeType ?? 'image/png'};base64,${data}` })),
     });
   }
+  const seenArtifacts = new Set<string>();
   const status = snapshot?.run?.status;
   const runId = snapshot?.run?.id;
   const hasRunDelivery = runId !== undefined && deliveries.has(runId);
@@ -138,10 +140,14 @@ export const ConversationMessages = memo(function ConversationMessages({
     >
       <div ref={content} className="conversation-message-list">
       {!blocks.length && (
-        <p className="chat-empty">{t('conversations.empty')}</p>
+        <div className="chat-empty"><MessageSquare size={23} aria-hidden="true" />{t('conversations.empty')}</div>
       )}
       {blocks.map((message) => {
-        if (Array.isArray(message)) return <ToolExecutionGroup key={message[0].id} messages={message} />;
+        if (Array.isArray(message)) return <div className="workflow-tool-block" key={message[0].id}>
+          <ToolExecutionGroup messages={message} />
+          <DeliverableCards paths={deliverablePaths(message, seenArtifacts)} onOpenDocument={onOpenDocument} onOpenBeside={onOpenBeside} />
+        </div>;
+        if (message.role === 'user') seenArtifacts.clear();
         if (message.role === 'compaction') return <details key={message.id} className="conversation-compaction">
           <summary>{t('conversations.compacted')}</summary>
           <div className="markdown" tabIndex={-1} data-reply-id={message.id}><Markdown components={components}>{message.text}</Markdown></div>
@@ -157,15 +163,6 @@ export const ConversationMessages = memo(function ConversationMessages({
           delivery={delivery} deliveryError={deliveryError} onStopDelivery={onStopDelivery}
           onRetryDelivery={onRetryDelivery} onDismissDelivery={dismissDelivery} />;
         })}
-      {running && !hasRunDelivery && (
-        <div className="run-status" role="status">
-          <span className="status-dot running" />
-          {snapshot?.run?.retrying ? t('conversations.modelConnectionRetry')
-            : messages.some(message => message.question && message.question.answer === undefined)
-              ? t('conversations.waitingAnswer')
-              : status === 'accepted' ? t('conversations.preparing') : t('conversations.responding')}
-        </div>
-      )}
       {showRunNotice && status === 'cancelled' && (
         <p className="run-notice">{t('conversations.cancelled')}</p>
       )}

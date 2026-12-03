@@ -33,7 +33,7 @@ export function registerConversationJsonPaths(registry: OpenAPIRegistry) {
     {
       method: 'get',
       path: `${prefix}/conversations`,
-      response: z.array(conversationSchema),
+      response: z.array(conversationSchema.required({ activity: true })),
     },
     {
       method: 'post',

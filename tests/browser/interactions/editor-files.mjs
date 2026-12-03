@@ -144,8 +144,8 @@ export async function checkTextEditingAndFileManagement(browser, server) {
       await row(name).getByRole('button', { name: '文件操作', exact: true }).click();
     };
     await menu('draft.md');
-    await page.getByRole('menuitem', { name: '重命名 / 移动' }).click();
-    const rename = page.getByRole('dialog', { name: '重命名 / 移动' });
+    await page.getByRole('menuitem', { name: '移动到…' }).click();
+    const rename = page.getByRole('dialog', { name: '移动到…' });
     await rename.getByRole('textbox', { name: '相对路径' }).fill('renamed.md');
     await rename.getByRole('button', { name: '保存', exact: true }).click();
     await primary.getByRole('tab', { name: 'renamed.md', exact: true, selected: true }).waitFor();
@@ -182,7 +182,7 @@ export async function checkTextEditingAndFileManagement(browser, server) {
     const secondary = page.locator('.editor-pane[data-group="secondary"]');
     await secondary.getByRole('tab', { name: 'nested.txt', selected: true }).waitFor();
     await folderMenu('folder');
-    await page.getByRole('menuitem', { name: '重命名 / 移动' }).click();
+    await page.getByRole('menuitem', { name: '移动到…' }).click();
     await rename.getByRole('textbox', { name: '相对路径' }).fill('moved');
     await rename.getByRole('button', { name: '保存', exact: true }).click();
     for (const group of [primary, secondary]) {

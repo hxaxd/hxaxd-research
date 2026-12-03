@@ -1,5 +1,5 @@
-import { Copy, Quote, Volume2, X } from 'lucide-react';
-import { memo } from 'react';
+import { Check, Copy, Quote, Volume2, X } from 'lucide-react';
+import { memo, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 
@@ -46,6 +46,12 @@ export const MessageArticle = memo(function MessageArticle({
   onDismissDelivery: (id: string) => void;
 }) {
   const t = useTranslations();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1200);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const canCloseAudio = audio?.status === 'loading' || audio?.status === 'ready' || (audio?.status === 'failed' && !audio.retryText);
   const audioAction = t(canCloseAudio ? 'speech.closePlayback' : audio?.status === 'failed' ? 'speech.retryPlayback' : 'speech.readAloud');
   const replyId = message.role === 'assistant' && !message.id.startsWith('live:') ? message.id : undefined;
@@ -55,6 +61,14 @@ export const MessageArticle = memo(function MessageArticle({
     else void onReadAloud(replyId, audio?.status === 'failed' && audio.retryText ? audio.retryText : message.text);
   };
   const AudioIcon = canCloseAudio ? X : Volume2;
+  const CopyIcon = copied ? Check : Copy;
+  const quote = () => {
+    if (replyId) void onQuote({ messageId: replyId, text: message.text }).catch(error => toast.error((error as Error).message));
+  };
+  async function copy() {
+    try { await navigator.clipboard.writeText(message.text); setCopied(true); }
+    catch { toast.error(t('common.copyFailed')); }
+  }
   return <ContextMenu allowNativeSelection onCloseAutoFocus={event => event.preventDefault()} trigger={<article className={`chat-message ${message.role}`}
     aria-label={message.role === 'user' ? t('conversations.you') : t('conversations.assistant')}>
     {!!message.images?.length && <div className="message-images">{message.images.map((image, index) => (
@@ -79,18 +93,24 @@ export const MessageArticle = memo(function MessageArticle({
     <div className="markdown" tabIndex={message.role === 'assistant' ? -1 : undefined} data-reply-id={replyId}>
       <Markdown components={components} streaming={streaming}>{message.text || '…'}</Markdown>
     </div>
-    {canRead && replyId && !streaming && (
-      <div className="message-playback">
-        <button type="button" className="icon-button" aria-label={audioAction} title={audioAction}
-          onClick={play}>
-          <AudioIcon size={16} aria-hidden="true" />
+    <div className="message-actions" data-audio={!!audio}>
+      <button type="button" className="icon-button" disabled={!message.text} aria-label={t(copied ? 'common.copied' : 'conversations.copyShort')}
+        title={t(copied ? 'common.copied' : 'conversations.copyShort')} onClick={() => void copy()}><CopyIcon size={15} aria-hidden="true" /></button>
+      {replyId && !streaming && <>
+        <button type="button" className="icon-button" aria-label={t('conversations.quoteReply')} title={t('conversations.quoteReply')} onClick={quote}>
+          <Quote size={15} aria-hidden="true" />
         </button>
+        {canRead && <button type="button" className="icon-button" aria-label={audioAction} title={audioAction} onClick={play}>
+          <AudioIcon size={16} aria-hidden="true" />
+        </button>}
+      </>}
+    </div>
+    {audio && <div className="message-playback">
         {audio?.status === 'ready' && <audio controls autoPlay src={audio.url} aria-label={t('speech.readAloud')}
           onError={() => onPlaybackError(message.id)} />}
         {audio?.status === 'failed' && <span role="alert" className="error-message">{audio.message}</span>}
         {audio?.status === 'loading' && <span role="status">{t('speech.synthesizing')}</span>}
-      </div>
-    )}
+      </div>}
     {delivery && <div className="message-delivery">
       <span role={delivery.status === 'failed' ? 'alert' : 'status'}>
         {t(deliveryLabels[delivery.status])}{deliveryError ? ` · ${deliveryError}` : ''}
@@ -115,8 +135,7 @@ export const MessageArticle = memo(function MessageArticle({
       <Copy size={15} aria-hidden="true" />{t('conversations.copyMessage')}
     </ContextMenuItem>
     {replyId && !streaming && <>
-      <ContextMenuItem onSelect={() => void onQuote({ messageId: replyId, text: message.text })
-        .catch(error => toast.error((error as Error).message))}>
+      <ContextMenuItem onSelect={quote}>
         <Quote size={15} aria-hidden="true" />{t('conversations.quoteReply')}
       </ContextMenuItem>
       {canRead && <ContextMenuItem onSelect={play}><AudioIcon size={15} aria-hidden="true" />{audioAction}</ContextMenuItem>}

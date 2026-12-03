@@ -1,7 +1,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { useAppearance } from '@/app/settings/components/use-appearance';
+import { useAppliedColorMode } from '@/app/settings/components/use-appearance';
 import { downloadDarkPdf } from './download-dark-pdf';
 
 function subscribeColors(listener: () => void) {
@@ -14,7 +14,7 @@ function subscribeColors(listener: () => void) {
 }
 
 export function usePdfAppearance(name: string, getDocument: () => PDFDocumentProxy | null | undefined) {
-  const { resolvedMode } = useAppearance();
+  const resolvedMode = useAppliedColorMode();
   const colors = useSyncExternalStore(subscribeColors, () => localStorage.getItem('research-pdf-colors'), () => null);
   const [exportError, setExportError] = useState(false);
   const [exporting, setExporting] = useState(false);

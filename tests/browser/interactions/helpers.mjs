@@ -4,13 +4,13 @@ import path from 'node:path';
 export { listenOnLoopback } from '../../support/loopback.mjs';
 export { json } from '../../support/workbench-server.mjs';
 
-export async function emptyWorkspace(browser, server, width, prepare) {
+export async function emptyWorkspace(browser, server, width, prepare, options) {
   const workspace = await server.createWorkspace();
   await Promise.all([
     writeFile(path.join(workspace.directory, 'first.txt'), 'First excerpt.'),
     writeFile(path.join(workspace.directory, 'second.txt'), 'Second excerpt.'),
   ]);
-  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width, height: 850 } });
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width, height: 850 }, ...options });
   page.setDefaultTimeout(10_000);
   try {
     await page.context().addCookies([{ name: 'research-locale', value: 'zh-CN', url: server.origin }]);

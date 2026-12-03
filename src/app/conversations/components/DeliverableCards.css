@@ -1,0 +1,9 @@
+.artifact-cards { display: grid; gap: 4px; margin-top: 5px; }
+.artifact-card { display: flex; align-items: center; gap: 2px; min-width: 0; border: 1px solid var(--pane-divider); border-radius: var(--radius-control); background: var(--control); }
+.artifact-open { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: var(--touch-size); padding: 4px 8px; text-align: start; border-radius: var(--radius-item); }
+.artifact-open:hover { background: var(--hover); }
+.artifact-open > svg { flex: none; color: var(--accent); }
+.artifact-label { display: grid; min-width: 0; }
+.artifact-name, .artifact-directory { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-name { font-size: var(--type-label); font-weight: 560; }
+.artifact-directory { font-size: var(--type-caption); color: var(--muted); }

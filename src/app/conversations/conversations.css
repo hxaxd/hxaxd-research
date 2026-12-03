@@ -1,17 +1,8 @@
+.conversation-workflow:not([hidden]) { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.chat-empty > svg { display: block; margin: 0 auto 8px; }
+
 .chat-empty > .button {
   margin-top: 10px;
-}
-
-.status-dot {
-  width: 5px;
-  height: 5px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--muted);
-}
-
-.status-dot.running {
-  background: var(--accent);
 }
 
 .chat-empty {
@@ -22,10 +13,6 @@
   color: var(--muted);
   font-size: var(--type-label);
   line-height: 1.9;
-}
-
-.status-dot.running {
-  animation: pulse 1.5s ease-in-out infinite;
 }
 
 @container (max-width: 350px) {

@@ -10,7 +10,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.context-usage[data-high='true'] { color: var(--danger); }
+.context-usage { min-width: var(--composer-action-size); justify-content: center; flex: none; }
+.context-ring { flex: none; fill: none; stroke-width: 1.65; }
+.context-ring-track { stroke: var(--control-line); }
+.context-ring-fill { stroke: var(--accent); }
+.context-usage[data-level='waiting'] .context-ring-fill { stroke: var(--status-waiting); }
+.context-usage[data-level='danger'] .context-ring-fill { stroke: var(--danger); }
 
 @media (hover: hover) and (pointer: fine) {
   .context-usage:hover { background: var(--hover); }

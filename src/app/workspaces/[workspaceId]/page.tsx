@@ -50,7 +50,7 @@ export default async function WorkspacePage({
       initialWorkspace={workspace}
       workspaces={workspaces}
       workspaceIssues={issues}
-      initialConversations={conversations}
+      initialConversations={conversations.map(item => ({ ...item, activity: app.sessions.activityFor(workspaceId, item.id) }))}
       initialSkillCommands={listSkillCommands(app.config, workspaceId)}
       initialLocation={location}
     />

@@ -41,6 +41,14 @@ export class PiSessionRegistry {
     return this.subscriptions.subscribe(workspaceId, id, runtime, listener);
   }
 
+  activityFor(workspaceId: string, id: string) { return this.subscriptions.activityFor(workspaceId, id); }
+
+  workspaceActivities(workspaceId: string) { return this.subscriptions.workspaceActivities(workspaceId); }
+
+  subscribeWorkspace(workspaceId: string, listener: Parameters<ConversationSubscriptions['subscribeWorkspace']>[1]) {
+    return this.subscriptions.subscribeWorkspace(workspaceId, listener);
+  }
+
   async send(workspaceId: string, id: string, input: PendingSubmission['input']) {
     const root = this.config.workspaceDir;
     const manager = openConversation(root, workspaceId, id);
@@ -110,18 +118,20 @@ export class PiSessionRegistry {
       const finish = (answer: string | null) => {
         signal.removeEventListener('abort', cancel);
         record.questions.delete(question.id);
+        this.subscriptions.emit(record);
         resolve(answer);
       };
       const cancel = () => finish(null);
-      record.questions.set(question.id, finish);
+      record.questions.set(question.id, { question, finish });
       signal.addEventListener('abort', cancel, { once: true });
+      this.subscriptions.emit(record);
     });
   }
 
   async answer(workspaceId: string, id: string, questionId: string, answer: string | null) {
     openConversation(this.config.workspaceDir, workspaceId, id);
     const record = this.subscriptions.get(`${workspaceId}/${id}`);
-    const finish = record?.questions.get(questionId);
+    const finish = record?.questions.get(questionId)?.finish;
     if (!finish) throw new ApiError(409, 'question_closed', t('errors.questionClosed'));
     if (answer === null) await this.stop(workspaceId, id, record!.snapshot.run!.id);
     else finish(answer);
@@ -215,16 +225,27 @@ export class PiSessionRegistry {
       record.removing = true;
       record.queue.length = 0;
       record.controller?.abort();
-      for (const finish of record.questions.values()) finish(null);
+      for (const { finish } of record.questions.values()) finish(null);
       const agent = record.session?.agent;
       agent?.abortCompaction();
       await Promise.allSettled([agent?.abort(), record.execution]);
       record.session?.agent.dispose();
       record.listeners.clear();
     }
-    this.subscriptions.remove(key);
+    let deleted;
+    try {
+      deleted = deleteConversation(this.config.workspaceDir, workspaceId, id);
+    } catch (error) {
+      if (record) {
+        record.removing = false;
+        this.subscriptions.emit(record);
+        this.subscriptions.release(key, record);
+      }
+      throw error;
+    }
+    this.subscriptions.remove(workspaceId, id);
     this.receipts.deleteConversation(key);
-    return deleteConversation(this.config.workspaceDir, workspaceId, id);
+    return deleted;
   }
 
   rename(workspaceId: string, id: string, name: string) {

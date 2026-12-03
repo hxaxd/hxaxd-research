@@ -1,9 +1,32 @@
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 
-export async function checkColors(browser, url) {
+import { json } from './interactions/helpers.mjs';
+
+export async function checkColors(browser, server) {
+  const workspace = await server.createWorkspace();
+  await writeFile(path.join(workspace.directory, 'notes.txt'), 'Check editor contrast');
+  const id = crypto.randomUUID();
+  const conversations = workspace.resource + '/conversations';
+  const created = await server.api(conversations, json('POST', { id, name: '主题验收' }));
+  assert.equal(created.status, 201, await created.text());
+  const execution = await server.api(`${conversations}/${id}/messages`, json('POST', {
+    id: crypto.randomUUID(), text: 'Check color contrast', model: 'test/test-model',
+  }));
+  assert.equal(execution.status, 202, await execution.text());
   const page = await browser.newPage({ viewport: { width: 1366, height: 850 }, reducedMotion: 'reduce' });
-  await page.context().addCookies([{ name: 'research-locale', value: 'zh-CN', url: new URL(url).origin }]);
-  await page.goto(url);
+  try {
+    await page.context().addCookies([{ name: 'research-locale', value: 'zh-CN', url: server.origin }]);
+    await page.goto(`${server.origin}${workspace.resource}?conversation=${id}`);
+    await checkWorkbenchColors(page);
+  } finally {
+    await page.context().close();
+  }
+}
+
+async function checkWorkbenchColors(page) {
+  await page.locator('.composer .context-usage').waitFor();
   await page.getByRole('button', { name: 'notes.txt', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.getByRole('textbox', { name: '文本内容' }).fill('Check editor contrast');
@@ -18,14 +41,18 @@ export async function checkColors(browser, url) {
       .backgroundImage.includes(`/icons/brand-${mode}.svg`), mode);
     const choices = settings.locator(`input[name="${mode}-palette"]`);
     const palettes = await choices.all();
-    assert.ok(palettes.length > 0, 'The selected appearance mode offers palette choices');
+    assert.equal(palettes.length, 10, `${mode} mode must offer ten palettes`);
     for (const choice of palettes) {
       const id = await choice.inputValue();
       await choice.check();
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const results = await page.evaluate(id => {
         const element = selector => document.querySelector(selector);
-        const style = (selector, pseudo) => getComputedStyle(element(selector), pseudo);
+        const style = (selector, pseudo) => {
+          const target = element(selector);
+          if (!target) throw new Error(`Missing contrast sample: ${selector}`);
+          return getComputedStyle(target, pseudo);
+        };
         const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
         function luminance(color) {
           canvas.clearRect(0, 0, 1, 1);
@@ -56,17 +83,29 @@ export async function checkColors(browser, url) {
           return { text, ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) };
         });
         const usage = element('.composer .context-usage');
-        const original = usage.dataset.high;
-        usage.dataset.high = 'true';
-        const warning = luminance(getComputedStyle(usage).color);
+        const original = usage.dataset.level;
         const composer = luminance(style('.composer').backgroundColor);
-        contrasts.push({ text: 'context usage warning', ratio: (Math.max(warning, composer) + .05) / (Math.min(warning, composer) + .05) });
-        usage.dataset.high = original;
+        for (const level of ['waiting', 'danger']) {
+          usage.dataset.level = level;
+          const ring = luminance(style('.context-ring-fill').stroke);
+          contrasts.push({ text: `context ring ${level}`, ratio: (Math.max(ring, composer) + .05) / (Math.min(ring, composer) + .05) });
+        }
+        usage.dataset.level = original;
         const theme = getComputedStyle(document.documentElement);
-        const danger = luminance(theme.getPropertyValue('--danger'));
-        for (const token of ['--danger-soft', '--paper']) {
-          const surface = luminance(theme.getPropertyValue(token));
-          contrasts.push({ text: `--danger on ${token}`, ratio: (Math.max(danger, surface) + .05) / (Math.min(danger, surface) + .05) });
+        const token = name => theme.getPropertyValue(name).trim();
+        const tokenChecks = [
+          ['--status-waiting', ['--paper', '--conversation-surface']],
+          ['--danger', ['--danger-soft', '--paper']],
+          ['--muted', ['--paper', '.composer', '.file-search']],
+          ['--accent', ['--paper', '--soft']],
+          ['--on-accent', ['--accent']],
+        ];
+        for (const [foreground, surfaces] of tokenChecks) {
+          const a = luminance(token(foreground));
+          for (const surface of surfaces) {
+            const b = luminance(surface.startsWith('--') ? token(surface) : style(surface).backgroundColor);
+            contrasts.push({ text: `${foreground} on ${surface}`, ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) });
+          }
         }
         const swatch = `.palette-option input[value="${id}"] + span .palette-swatch`;
         const previewMatches = ['.materials-panel', '.reader-panel', '.conversation-panel'].every((surface, i) =>
@@ -80,5 +119,4 @@ export async function checkColors(browser, url) {
       console.log(id, 'minimum measured contrast', Math.min(...results.contrasts.map(value => value.ratio)).toFixed(2));
     }
   }
-  await page.context().close();
 }
