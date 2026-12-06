@@ -3,8 +3,10 @@ import { useCallback, useSyncExternalStore } from 'react';
 import type { ImageClip } from '@/app/files/schema';
 import type { ConversationQuote } from '../../schema';
 
-type Draft = { text: string; clips: ImageClip[]; quotes: ConversationQuote[]; attachments: string[] };
-const emptyDraft: Draft = { text: '', clips: [], quotes: [], attachments: [] };
+import type { PastedText } from './pasted-text';
+
+type Draft = { text: string; clips: ImageClip[]; quotes: ConversationQuote[]; attachments: string[]; pastes: PastedText[] };
+const emptyDraft: Draft = { text: '', clips: [], quotes: [], attachments: [], pastes: [] };
 
 export function createConversationDrafts() {
   const drafts = new Map<string, Draft>();

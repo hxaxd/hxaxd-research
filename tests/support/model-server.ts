@@ -157,8 +157,9 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     } else {
       frame({ role: 'assistant', content: '测试回答' }, 'stop');
     }
+    const promptTokens = prompt.includes('[HIGH-CONTEXT]') ? 20_000 : 1234;
     response.write(`data: ${JSON.stringify({ id: 'test-completion', object: 'chat.completion.chunk', created: 0,
-      model: 'test-model', choices: [], usage: { prompt_tokens: 1234, completion_tokens: 26, total_tokens: 1260 } })}\n\n`);
+      model: 'test-model', choices: [], usage: { prompt_tokens: promptTokens, completion_tokens: 26, total_tokens: promptTokens + 26 } })}\n\n`);
     response.end('data: [DONE]\n\n');
   });
   const origin = await listenOnLoopback(server);

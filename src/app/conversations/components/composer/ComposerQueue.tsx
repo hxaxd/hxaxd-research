@@ -1,17 +1,18 @@
 import './ComposerQueue.css';
 
-import { X } from 'lucide-react';
+import { Pencil, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { QueuedMessage } from '../../schema';
 import { requestJson } from '@/shared/http/request-json';
 
-export function ComposerQueue({ url, queue, running, disabled, runAction }: {
+export function ComposerQueue({ url, queue, running, disabled, runAction, onEdit }: {
   url: string;
   queue: QueuedMessage[];
   running: boolean;
   disabled: boolean;
   runAction: (action: () => Promise<unknown>) => Promise<void>;
+  onEdit: (text: string) => void;
 }) {
   const t = useTranslations();
   if (!queue.length) return null;
@@ -25,14 +26,22 @@ export function ComposerQueue({ url, queue, running, disabled, runAction }: {
       </button>}
     </div>
     <ol>
-      {queue.map((item, index) => <li key={item.id}>
-        <span title={item.text}>{item.text}</span>
-        <button className="icon-button" type="button" disabled={disabled}
-          aria-label={t('conversations.removeQueued', { value0: index + 1 })}
-          onClick={() => void runAction(() => requestJson(`${url}/queue?id=${item.id}`, { method: 'DELETE' }))}>
-          <X size={16} aria-hidden="true" />
-        </button>
-      </li>)}
+      {queue.map((item, index) => {
+        const edit = t('conversations.editQueued', { value0: index + 1 });
+        const remove = t('conversations.removeQueued', { value0: index + 1 });
+        const removeItem = () => requestJson(`${url}/queue?id=${item.id}`, { method: 'DELETE' });
+        return <li key={item.id}>
+          <span title={item.text}>{item.text}</span>
+          <button className="icon-button" type="button" disabled={disabled} aria-label={edit} title={edit}
+            onClick={() => void runAction(async () => { await removeItem(); onEdit(item.text); })}>
+            <Pencil size={15} aria-hidden="true" />
+          </button>
+          <button className="icon-button" type="button" disabled={disabled} aria-label={remove} title={remove}
+            onClick={() => void runAction(removeItem)}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </li>;
+      })}
     </ol>
   </section>;
 }

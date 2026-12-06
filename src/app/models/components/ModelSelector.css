@@ -2,12 +2,12 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: var(--composer-action-size);
   max-width: calc(100% - 3 * var(--composer-action-size) - 8px);
   padding-inline: 8px;
   height: var(--composer-action-size);
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   color: var(--muted);
 }
 
@@ -23,10 +23,9 @@
 .model-connection {
   position: absolute;
   top: calc(50% - 8px);
-  left: 20px;
-  width: 5px;
-  height: 5px;
-  flex: none;
+  left: 21px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: var(--muted);
 }
@@ -53,37 +52,7 @@
   display: flex;
   flex-direction: column;
   overflow: auto;
-  padding: 8px;
-}
-
-.model-search {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 9px;
-  color: var(--muted);
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--inset);
-  margin-bottom: 6px;
-}
-
-.model-search:focus-within {
-  border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-}
-
-.model-search input {
-  min-width: 0;
-  width: 100%;
-  height: 34px;
-  background: transparent;
-  border: 0;
-  border-radius: 6px;
-  outline: none;
-  color: var(--ink);
-  font-size: var(--type-label);
+  padding: 6px;
 }
 
 .model-options {
@@ -99,9 +68,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 11px;
+  padding: 6px 9px;
   width: 100%;
-  min-height: 48px;
+  min-height: 38px;
   border-radius: var(--radius-item);
   text-align: left;
 }
@@ -175,7 +144,7 @@
 .model-thinking label > span {
   display: grid;
   place-items: center;
-  min-height: 36px;
+  min-height: 28px;
   padding-inline: 7px;
   border-radius: var(--radius-item);
   color: var(--muted);
@@ -198,8 +167,8 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 8px 11px;
+  min-height: 32px;
+  padding: 5px 9px;
   border-radius: var(--radius-item);
   color: var(--muted);
   text-align: left;
@@ -220,9 +189,10 @@
 }
 
 @media (pointer: coarse) {
-  .model-search input,
+  .model-option,
   .model-thinking label > span,
   .model-settings-link {
     min-height: 44px;
   }
+  .model-thinking label { flex-basis: 44px; }
 }

@@ -18,6 +18,8 @@ import { openSettings } from '@/app/settings/components/open-settings';
 import { ThemeSwatch } from '@/app/settings/components/ThemeSwatch';
 import { useAppearance } from '@/app/settings/components/use-appearance';
 import { colorModes, palettes, type Palette } from '@/app/settings/palettes';
+import enPreferences from '@/shared/i18n/messages/en.preferences.json';
+import zhPreferences from '@/shared/i18n/messages/zh-CN.preferences.json';
 
 import { usePaletteActions, type PaletteActions } from './command-palette-actions';
 import type { Workspace } from './schema';
@@ -27,6 +29,7 @@ const groups = ['primary', 'secondary'] as const;
 const titleOf = (path: string) => path.split('/').at(-1) ?? path;
 const searchable = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const themeValue = (palette: Palette) => `theme:${palette.id}`;
+const themeNames: Readonly<Record<string, string>>[] = [enPreferences.themes, zhPreferences.themes];
 
 type Props = {
   workspaceId: string;
@@ -65,7 +68,9 @@ export function CommandPalette({ workspaceId, workspaces, revision, recentFiles,
   const matches = (...values: string[]) => !needle || values.some(text => searchable(text).includes(needle));
   const params: Record<string, string> = search ? { q: search } : { view: 'papers' };
   const { files, error } = useFileList(workspaceId, params, revision, !themePicker && search === query.trim());
-  const themes = themePicker || needle ? palettes.filter(palette => matches(t(`themes.${palette.id}`), palette.id)) : [];
+  const themes = themePicker || needle
+    ? palettes.filter(({ id }) => matches(id, ...themeNames.map(names => names[id] ?? '')))
+    : [];
   const preview = themes.find(palette => themeValue(palette) === value);
   useLayoutEffect(() => {
     if (preview) {
@@ -106,7 +111,7 @@ export function CommandPalette({ workspaceId, workspaces, revision, recentFiles,
 
   return <Dialog.Root open onOpenChange={open => { if (!open) onDismiss(); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="dialog-overlay" />
+      <Dialog.Overlay className="dialog-overlay command-palette-overlay" />
       <Dialog.Content className="command-palette" aria-describedby={undefined}
         onOpenAutoFocus={() => { previousFocus.current = document.activeElement as HTMLElement | null; }}
         onCloseAutoFocus={event => {

@@ -1,0 +1,24 @@
+.composer-actions-menu {
+  width: min(320px, var(--radix-popover-content-available-width));
+  max-height: var(--radix-popover-content-available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.composer-actions-view {
+  --reduced-animation-duration: var(--duration-fade);
+  animation: fade-in 140ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .composer-actions-view { animation-name: menu-view-in; }
+}
+.composer-actions-section { border-top: 1px solid var(--control-line); margin-top: 4px; padding-top: 4px; }
+.composer-actions-menu .menu-item { width: 100%; text-align: start; }
+.composer-actions-menu .menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .composer-actions-menu .menu-item:enabled:hover { background: var(--hover); }
+}
+.composer-actions-menu .menu-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-actions-menu svg { flex: none; }
+.composer-actions-chevron { margin-inline-start: auto; }
+.composer-actions-search { padding-inline-start: 0; }
+.composer-actions-status { color: var(--muted); padding: 8px; }

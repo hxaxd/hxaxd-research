@@ -1,15 +1,70 @@
-.composer-attachments { margin: 4px 4px 2px; }
+.composer-attachments {
+  max-height: min(140px, max(56px, calc(var(--viewport-height) * 0.26)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 4px 2px;
+}
 .composer-files { display: flex; flex-wrap: wrap; gap: 4px; }
-.composer-file {
+.composer-file, .composer-paste {
   display: flex;
   align-items: center;
   max-width: 100%;
   min-width: 0;
   border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
+  border-radius: 999px;
+  background: var(--control);
 }
 .composer-file .file-attachment-chip { background: transparent; }
+.composer-file .file-attachment-chip,
+.composer-paste-trigger {
+  min-height: var(--composer-chip-size);
+  border-radius: 999px;
+}
+.composer :is(.composer-file, .composer-paste, .composer-clip) > .icon-button {
+  width: var(--composer-chip-action-size);
+  min-width: var(--composer-chip-action-size);
+  height: var(--composer-chip-action-size);
+  min-height: var(--composer-chip-action-size);
+}
+:is(.composer-file, .composer-paste, .composer-clip) {
+  --reduced-animation-duration: var(--duration-fade);
+  animation: fade-in 150ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .composer-file .file-attachment-chip:hover,
+  .composer-paste-trigger:hover { background: var(--hover); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.composer-file, .composer-paste, .composer-clip) { animation-name: chip-in; }
+}
+.composer-upload, .composer-paste-trigger {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 8px;
+  gap: 6px;
+  color: var(--ink);
+  font-size: var(--type-label);
+}
+.composer-upload span, .composer-paste-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-paste-popover { width: min(440px, var(--radix-popover-content-available-width)); }
+.composer-paste-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; }
+.composer-paste-heading span { margin-inline: 6px auto; color: var(--muted); }
+.composer-paste-heading .menu-item { width: auto; }
+.composer-paste-heading .menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.composer-paste-popover pre {
+  max-height: min(40vh, calc(var(--radix-popover-content-available-height) - 64px));
+  overflow: auto;
+  padding: 8px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
 .composer-attachments .composer-clips { padding: 4px 0; gap: 6px; }
 .composer-attachments .image-attachment { width: 116px; }
 .composer-attachments .image-attachment img { height: 56px; }
 .composer-attachments .composer-clip > .icon-button { inset-inline-end: 2px; }
+@media (pointer: coarse) {
+  .composer-attachments :is(.file-attachment-chip, .composer-paste-trigger, .image-attachment) { min-width: 44px; }
+}

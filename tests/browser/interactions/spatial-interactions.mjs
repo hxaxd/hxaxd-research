@@ -10,7 +10,7 @@ const tab = (group, name) => group.getByRole('tab', { name, exact: true });
 const selected = (group, name) => group.getByRole('tab', { name, exact: true, selected: true });
 const stepInto = name => `浏览 ${name}`;
 
-async function drag(page, source, target, { x = 0.5, y = 0.5, during } = {}) {
+export async function drag(page, source, target, { x = 0.5, y = 0.5, during } = {}) {
   await source.scrollIntoViewIfNeeded();
   await target.waitFor();
   const from = await source.boundingBox();

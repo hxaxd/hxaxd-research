@@ -103,7 +103,9 @@ export async function checkTaskWorkbench(browser, server) {
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '测试回答');
     await actions.getByRole('button', { name: '引用此回复' }).click();
     await page.locator('.references-trigger').waitFor();
-    await page.locator('.context-usage .context-ring').waitFor();
+    await page.getByRole('button', { name: '添加与操作' }).click();
+    await page.locator('.composer-actions-menu .context-ring').waitFor();
+    await page.keyboard.press('Escape');
     const aligned = await page.locator('.chat-message.user').last().evaluate(el => {
       const list = el.parentElement.getBoundingClientRect();
       const card = el.getBoundingClientRect();

@@ -25,6 +25,8 @@ export const ConversationPanel = memo(function ConversationPanel(props: Conversa
 
 type ConversationProps = {
   workspaceId: string;
+  fileRevision: number;
+  recentFiles: string[];
   conversation: Conversation;
   delivery: ReturnType<typeof useMessageDelivery>;
   drafts: ConversationDrafts;
@@ -46,7 +48,7 @@ type ConversationProps = {
 };
 
 function ActiveConversation({
-  workspaceId,
+  workspaceId, fileRevision, recentFiles,
   conversation,
   delivery,
   skillCommands,
@@ -93,6 +95,7 @@ function ActiveConversation({
   const compacting = compactPending || (snapshot?.compacting ?? false);
   const compactBusy = running || compacting || delivering || !!snapshot?.queue.length;
   const canCompact = Boolean(model && !compactBusy && snapshot?.messages.length);
+  const isEmpty = Boolean(snapshot && !snapshot.messages.length && !outgoing?.length && !snapshot.queue.length && !running && !compacting);
 
   async function compact(instructions: string, onStart?: () => void) {
     if (!model || compactBusy) {
@@ -122,6 +125,7 @@ function ActiveConversation({
         </p>
       )}
       <TaskProgressBar snapshot={snapshot} compacting={compacting} activity={conversation.activity} />
+      <div className="conversation-stage" data-empty={isEmpty || undefined}>
       <div className="conversation-history">
         <ConversationMessages snapshot={snapshot} outgoing={outgoing} workspaceId={workspaceId}
           onStopDelivery={stopDelivery}
@@ -131,7 +135,8 @@ function ActiveConversation({
           onCreateConversation={onCreateConversation} canCompact={canCompact} onCompact={() => void compact('')} />
       </div>
       <ConversationComposer
-        url={url} workspaceId={workspaceId} onFilesChanged={onFilesChanged} onOpenDocument={onOpenDocument}
+        url={url} workspaceId={workspaceId} fileRevision={fileRevision} recentFiles={recentFiles}
+        onFilesChanged={onFilesChanged} onOpenDocument={onOpenDocument}
         contextUsage={snapshot?.contextUsage} compacting={compacting} canCompact={canCompact}
         onCompact={compact} compactError={compactError} onClearCompactError={() => setCompactError('')}
         skillCommands={skillCommands}
@@ -148,9 +153,10 @@ function ActiveConversation({
         onSend={input => delivery.send(url, input)}
         supportsImages={selectedModel?.input.includes('image') ?? false}
         modelControl={<ModelSelector models={models} model={model} onModelChange={onModelChange} thinking={thinking}
-          connected={connected} disabled={running || compacting}
+          connected={connected} disabled={compacting}
           onThinkingChange={onThinkingChange} />}
       />
+      </div>
     </>
   );
 }

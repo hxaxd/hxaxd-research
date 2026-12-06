@@ -25,6 +25,15 @@ export async function checkLayout(browser, url) {
         if (tab === '技能') await dialog.getByRole('switch', { name: 'skill-installer（内置）' }).waitFor();
         const overflow = await dialog.locator('.settings-page:visible').evaluate(el => el.scrollWidth - el.clientWidth);
         assert.ok(overflow <= 1, tab + ' overflows at ' + width + 'px');
+        if (tab === '外观') {
+          const lastTheme = dialog.getByText('京都墨砚', { exact: true });
+          await lastTheme.scrollIntoViewIfNeeded();
+          assert.ok(await lastTheme.evaluate(el => {
+            const theme = el.getBoundingClientRect();
+            const body = el.closest('.settings-page').getBoundingClientRect();
+            return theme.left >= body.left && theme.right <= body.right;
+          }), 'The last theme is clipped at ' + width + 'px');
+        }
       }
     }
     const scale = page.getByRole('slider', { name: '界面缩放' });

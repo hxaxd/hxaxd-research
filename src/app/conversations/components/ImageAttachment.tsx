@@ -23,7 +23,9 @@ export function ImageAttachment({ src, label }: { src: string; label: string }) 
         <Dialog.Content className="dialog-content image-lightbox" aria-describedby={undefined}>
           <div className="dialog-heading">
             <Dialog.Title>{label}</Dialog.Title>
-            <Dialog.Close className="icon-button" aria-label={t('conversations.closeImage')}><X size={18} /></Dialog.Close>
+            <Dialog.Close className="icon-button" aria-label={t('conversations.closeImage')} title={t('conversations.closeImage')}>
+              <X size={18} aria-hidden="true" />
+            </Dialog.Close>
           </div>
           <img src={src} alt={label} />
         </Dialog.Content>

@@ -70,6 +70,16 @@
   outline-offset: 3px;
 }
 
+.palette-group + .palette-group {
+  margin-top: 16px;
+}
+
+.palette-group-title {
+  margin: 0 0 8px;
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+
 .palette-options {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr));
@@ -116,6 +126,7 @@
 
 .palette-chip .palette-swatch {
   height: clamp(54px, 9cqi, 74px);
+  border-radius: var(--radius-item) var(--radius-item) 0 0;
   border-bottom: 1px solid var(--pane-divider);
 }
 

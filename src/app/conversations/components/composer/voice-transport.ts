@@ -56,27 +56,71 @@ function recordMedia(stream: MediaStream, t: Translate): VoiceRecording {
   };
 }
 
-export async function startVoiceRecording(active: ActiveSpeech, signal: AbortSignal, t: Translate, { onRelease, onRecording, onAudio, onLimit }: {
+function watchLevel(context: AudioContext, stream: MediaStream, onLevel: (level: number) => void) {
+  let source: MediaStreamAudioSourceNode | undefined;
+  let analyser: AnalyserNode | undefined;
+  let frame = 0;
+  function stop() {
+    cancelAnimationFrame(frame);
+    source?.disconnect();
+    analyser?.disconnect();
+    onLevel(0);
+  }
+  try {
+    analyser = context.createAnalyser();
+    analyser.fftSize = 64;
+    analyser.smoothingTimeConstant = 0.72;
+    source = context.createMediaStreamSource(stream);
+    source.connect(analyser); // No connection to the speakers.
+    const samples = new Float32Array(analyser.fftSize);
+    const input = analyser;
+    const sample = () => {
+      try {
+        input.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (const value of samples) energy += value * value;
+        const audible = Math.max(0, Math.sqrt(energy / samples.length) - 0.012);
+        const gated = audible * audible / (audible + 0.015);
+        onLevel(Math.min(1, Math.sqrt(gated * 5)));
+        frame = requestAnimationFrame(sample);
+      } catch { stop(); }
+    };
+    frame = requestAnimationFrame(sample);
+  } catch { stop(); }
+  return stop;
+}
+
+export async function startVoiceRecording(active: ActiveSpeech, signal: AbortSignal, t: Translate, { onRelease, onRecording, onAudio, onLimit, onLevel }: {
   onRelease: (release: () => void) => void;
   onRecording: (recording: VoiceRecording) => void;
   onAudio: (audio: ArrayBuffer) => void;
   onLimit: () => void;
+  onLevel?: (level: number) => void;
 }) {
   const wav = active.protocol === 'file' && active.audioFormat === 'wav';
+  const pcm = active.protocol === 'realtime' || wav;
   let context: AudioContext | undefined;
   const maxBytes = wav ? active.maxSeconds * pcmSampleRate * pcmBytesPerSample : 0;
-  if (active.protocol === 'realtime' || wav) {
+  const closeContext = () => {
+    if (context && context.state !== 'closed') void context.close().catch(() => {});
+  };
+  onRelease(closeContext);
+  // Create the context while the initiating tap still grants user activation.
+  if (pcm) {
     if (typeof AudioWorkletNode === 'undefined') throw new Error(t('errors.recordingUnsupported'));
-    // Create the audio context while the initiating tap still grants user activation.
-    const audioContext = new AudioContext();
-    context = audioContext;
-    onRelease(() => { void audioContext.close(); });
+    context = new AudioContext();
+  } else if (onLevel) {
+    try {
+      context = new AudioContext();
+      void context.resume().catch(() => {});
+    } catch { /* The meter is optional on the MediaRecorder path. */ }
   }
   const stream = await openMicrophone(t);
   const stopTracks = () => stream.getTracks().forEach(track => track.stop());
   if (signal.aborted) { stopTracks(); return; }
-  onRelease(() => { stopTracks(); if (context) void context.close(); });
-  if (!context) { onRecording(recordMedia(stream, t)); return; }
+  const stopLevel = context && onLevel ? watchLevel(context, stream, onLevel) : undefined;
+  onRelease(() => { stopLevel?.(); stopTracks(); closeContext(); });
+  if (!pcm || !context) { onRecording(recordMedia(stream, t)); return; }
 
   const chunks: ArrayBuffer[] = [];
   let recordedBytes = 0;

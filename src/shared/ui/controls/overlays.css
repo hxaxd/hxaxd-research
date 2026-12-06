@@ -19,14 +19,15 @@
   background: var(--floating-surface);
   box-shadow: var(--floating-shadow);
   transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-context-menu-content-transform-origin, var(--radix-select-content-transform-origin, center))));
-  animation: surface-in var(--duration-fast) var(--ease-out);
+  --reduced-animation-duration: var(--duration-fade);
+  animation: fade-in 160ms var(--ease-out);
 }
 
 @supports (backdrop-filter: blur(1px)) {
   @media (prefers-reduced-transparency: no-preference) {
     .menu-surface {
-      background: color-mix(in srgb, var(--floating-surface) 95%, transparent);
-      backdrop-filter: blur(6px);
+      background: color-mix(in srgb, var(--floating-surface) 90%, transparent);
+      backdrop-filter: blur(14px) saturate(155%);
     }
   }
 }
@@ -42,10 +43,10 @@
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 36px;
-  padding: 7px 10px;
-  font-size: var(--type-label);
+  gap: 8px;
+  min-height: 31px;
+  padding: 5px 9px;
+  font-size: var(--type-caption);
   border-radius: var(--radius-item);
   cursor: pointer;
   outline: none;
@@ -71,28 +72,59 @@
   background: var(--danger-soft);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .menu-item-danger:not([data-disabled]):hover { background: var(--danger-soft); }
 }
 
 .menu-surface[data-state='closed'] {
-  animation: surface-out var(--duration-press) var(--ease-out) both;
+  animation: fade-out var(--duration-fast) var(--ease-out) both;
   pointer-events: none;
 }
 
-.dialog-overlay[data-state='closed'],
-.dialog-content[data-state='closed'] {
-  animation: fade-out var(--duration-press) ease both;
-  pointer-events: none;
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .menu-surface { animation-name: surface-in; }
+  .menu-surface[data-side='bottom'] { animation-name: surface-in-down; }
+  .menu-surface[data-state='closed'] { animation-name: surface-out; }
 }
 
-.dialog-content :where(input:not([type='range'], [type='file'], [type='radio'], [type='checkbox']), textarea):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.menu-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--control-line);
+  color: var(--muted);
 }
+
+.menu-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--control-line));
+  background: var(--control);
+  border-radius: var(--radius-item) var(--radius-item) 0 0;
+}
+
+.menu-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0;
+  outline: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--type-label);
+}
+
+.menu-search input::placeholder { color: var(--muted); }
 
 @media (pointer: coarse) {
   .menu-item {
     min-height: 44px;
+    font-size: var(--type-label);
+  }
+  .menu-search input {
+    min-height: 44px;
+    font-size: max(1rem, calc(16px / var(--ui-scale, 1)));
   }
 }

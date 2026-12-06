@@ -3,7 +3,7 @@
 import '../conversations.css';
 import './ConversationMessages.css';
 
-import { MessageSquare, Minimize2, Plus } from 'lucide-react';
+import { ChevronDown, MessageSquare, Minimize2, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -140,7 +140,7 @@ export const ConversationMessages = memo(function ConversationMessages({
     >
       <div ref={content} className="conversation-message-list">
       {!blocks.length && (
-        <div className="chat-empty"><MessageSquare size={23} aria-hidden="true" />{t('conversations.empty')}</div>
+        <div className="chat-empty"><MessageSquare size={23} aria-hidden="true" /><span>{t('conversations.empty')}</span></div>
       )}
       {blocks.map((message) => {
         if (Array.isArray(message)) return <div className="workflow-tool-block" key={message[0].id}>
@@ -149,7 +149,10 @@ export const ConversationMessages = memo(function ConversationMessages({
         </div>;
         if (message.role === 'user') seenArtifacts.clear();
         if (message.role === 'compaction') return <details key={message.id} className="conversation-compaction">
-          <summary>{t('conversations.compacted')}</summary>
+          <summary><span className="conversation-compaction-pill">
+            <Minimize2 size={14} aria-hidden="true" />{t('conversations.compacted')}
+            <ChevronDown className="conversation-compaction-chevron" size={14} aria-hidden="true" />
+          </span></summary>
           <div className="markdown" tabIndex={-1} data-reply-id={message.id}><Markdown components={components}>{message.text}</Markdown></div>
         </details>;
         if (message.question) return <QuestionMessage key={message.id} question={message.question} url={url} />;

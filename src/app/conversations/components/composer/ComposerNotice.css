@@ -1,0 +1,20 @@
+.composer-notice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-block: 0 5px;
+  padding: 1px 4px 1px 8px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-control);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--type-caption);
+}
+.composer-notice > span { flex: 1; min-width: 0; max-height: 4.5em; overflow: auto; overflow-wrap: anywhere; }
+.composer-notice button { flex: none; color: inherit; }
+.composer-notice .icon-button {
+  min-width: var(--composer-chip-action-size);
+  min-height: var(--composer-chip-action-size);
+  height: var(--composer-chip-action-size);
+}
+.composer-notice .text-action { min-height: var(--composer-chip-size); text-decoration: underline; }

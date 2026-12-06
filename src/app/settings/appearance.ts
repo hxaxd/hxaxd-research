@@ -1,4 +1,4 @@
-import { colorModes, palettes, palettesByMode, type ColorMode, type Palette } from './palettes';
+import { colorModes, palettes, palettesByMode, type ColorMode, type Palette, type PaletteRadii } from './palettes';
 
 export type ThemeSettings = { palette: string; custom: boolean; css: string };
 type AppearancePreferences = {
@@ -8,8 +8,20 @@ type AppearancePreferences = {
   interfaceScale: number;
 };
 
+const paletteRadii = {
+  sharp: ['3px', '4px', '6px', '8px', '8px'],
+  editorial: ['5px', '6px', '9px', '12px', '14px'],
+  soft: ['7px', '9px', '12px', '16px', '20px'],
+} as const satisfies Record<PaletteRadii, readonly [string, string, string, string, string]>;
+
 export function paletteTokens(palette: Palette) {
+  const [item, control, surface, dialog, composer] = paletteRadii[palette.radii ?? 'soft'];
   return {
+    '--radius-item': item,
+    '--radius-control': control,
+    '--radius-surface': surface,
+    '--radius-dialog': dialog,
+    '--radius-composer': composer,
     '--ink': palette.text,
     '--muted': palette.muted,
     '--line': palette.line,

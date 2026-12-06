@@ -91,13 +91,15 @@ Pi 把缺失的 `models.json` 视为没有自定义模型。检查修改结果�
 
 这些是设备偏好，通过界面调整并保存在当前浏览器，不是平台 JSONC 的字段。以下键名仅用于定位实际保存位置。
 
+外观提供 40 套主题，浅色与暗色各有 10 套经典编辑器和 10 套设计风尚主题。设计风尚覆盖印刷网格、报刊、工业与高定配色，圆角分为锐利、报刊和柔和三种；命令面板可按中英文名称搜索，并同时预览配色与圆角。
+
 | 配置 | 全部取值与默认值 | 保存位置 |
 | --- | --- | --- |
 | 界面字体大小 | 12..22 px，步长 1，默认 14；常规设置中调整 | `research-font-size` |
 | 界面缩放 | 75..150%，步长 5，默认 100%；常规设置中调整 | `research-ui-scale` |
 | 外观模式 | `system`、`light`、`dark`；默认 `system` | `research-theme` |
-| 浅色预设 | `github-light`、`catppuccin-latte`、`one-light`、`tokyo-night-day`、`solarized-light`、`rose-pine-dawn`、`gruvbox-light`、`everforest-light`、`ayu-light`、`nord-light`；默认 `github-light` | `research-light-palette` |
-| 暗色预设 | `one-dark-pro`、`tokyo-night`、`catppuccin-mocha`、`github-dark`、`dracula`、`nord`、`gruvbox-dark`、`rose-pine`、`everforest-dark`、`solarized-dark`；默认 `one-dark-pro` | `research-palette` |
+| 浅色预设 | `github-light`、`catppuccin-latte`、`one-light`、`tokyo-night-day`、`solarized-light`、`rose-pine-dawn`、`gruvbox-light`、`everforest-light`、`ayu-light`、`nord-light`；设计风尚：`swiss-grid`、`vox-editorial`、`hermes-kraft`、`bauhaus-light`、`braun-rams`、`ft-salmon`、`monocle-light`、`kinfolk-linen`、`kyoto-washi`、`tiffany-atelier`；默认 `github-light` | `research-light-palette` |
+| 暗色预设 | `one-dark-pro`、`tokyo-night`、`catppuccin-mocha`、`github-dark`、`dracula`、`nord`、`gruvbox-dark`、`rose-pine`、`everforest-dark`、`solarized-dark`；设计风尚：`swiss-noir`、`vox-dark`、`hermes-noir`、`ysl-couture`、`leica-dark`、`braun-dark`、`bottega-verde`、`cartier-bordeaux`、`bauhaus-night`、`kyoto-sumi`；默认 `one-dark-pro` | `research-palette` |
 | 浅/暗色自定义 CSS 开关 | 字符串 `true`、`false`；默认关闭，两种模式独立 | `research-light-custom-active`、`research-custom-active` |
 | 浅/暗色自定义 CSS 内容 | CSS 字符串；默认空，两种模式独立 | `research-light-custom-css`、`research-custom-css` |
 | 当前文字模型 | 已配置的 `供应商ID/模型ID`；未选择或模型失效时使用列表首项 | `research-model` |

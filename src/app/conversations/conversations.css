@@ -1,4 +1,11 @@
 .conversation-workflow:not([hidden]) { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.conversation-stage { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.conversation-stage[data-empty='true'] .composer-area { width: 100%; max-width: 720px; margin-inline: auto; }
+.conversation-stage[data-empty='true']::after { content: ''; flex: .85 1 0; pointer-events: none; }
+@media (max-height: 500px) {
+  .conversation-stage[data-empty='true']::after { flex: 0 0 0; }
+}
+
 .chat-empty > svg { display: block; margin: 0 auto 8px; }
 
 .chat-empty > .button {

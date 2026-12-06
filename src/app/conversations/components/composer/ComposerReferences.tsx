@@ -1,7 +1,7 @@
 import './ComposerReferences.css';
 
 import * as Popover from '@radix-ui/react-popover';
-import { BookOpen, Columns2, Paperclip, X } from 'lucide-react';
+import { BookOpen, Columns2, Quote, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { ReadingContext } from '@/app/files/schema';
@@ -27,7 +27,7 @@ export function ComposerReferences({ reading, secondaryReading, onOpenReading, o
             <span>{reading.path.split('/').pop()}</span>
             {reading.page && <small>{t('files.pageNumber', {value0: reading.page})}</small>}
           </button>
-          <button type="button" className="icon-button" onClick={onClearReading} aria-label={t('files.closeCurrent')}><X size={14} /></button>
+          <button type="button" className="icon-button" onClick={onClearReading} aria-label={t('files.closeCurrent')} title={t('files.closeCurrent')}><X size={14} aria-hidden="true" /></button>
         </div>
       )}
       {secondaryReading && <div className="reading-context comparison-context" title={secondaryReading.path} aria-label={t('files.comparison')}>
@@ -35,8 +35,9 @@ export function ComposerReferences({ reading, secondaryReading, onOpenReading, o
           {secondaryReading.page && <small>{t('files.pageNumber', { value0: secondaryReading.page })}</small>}</span>
       </div>}
       {count > 0 && <Popover.Root>
-        <Popover.Trigger className="references-trigger" aria-label={t('conversations.pendingReferences', { count })}>
-          <Paperclip size={14} aria-hidden="true" /><span key={count} className="reference-count">{count}</span>
+        <Popover.Trigger className="references-trigger" aria-label={t('conversations.pendingReferences', { count })}
+          title={t('conversations.pendingReferences', { count })}>
+          <Quote size={14} aria-hidden="true" /><span key={count} className="reference-count">{count}</span>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content className="composer-references menu-surface" side="top" align="end"
@@ -47,8 +48,9 @@ export function ComposerReferences({ reading, secondaryReading, onOpenReading, o
                   {quote.path.split('/').pop()}{quote.page ? t('files.pageSuffix', {value0: quote.page}) : ''}{quote.mode === 'source' ? t('files.sourceSuffix') : ''}
                 </>}</small>
                   <blockquote>{quote.text}</blockquote></div>
-                <button className="icon-button" aria-label={t('conversations.removeQuote', {value0: index + 1})}
-                  onClick={() => onQuotesChange(quotes.filter((_, i) => i !== index))}><X size={17} /></button>
+                <button type="button" className="icon-button" aria-label={t('conversations.removeQuote', {value0: index + 1})}
+                  title={t('conversations.removeQuote', {value0: index + 1})}
+                  onClick={() => onQuotesChange(quotes.filter((_, i) => i !== index))}><X size={17} aria-hidden="true" /></button>
               </div>)}
             </div>
           </Popover.Content>

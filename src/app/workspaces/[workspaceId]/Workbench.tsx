@@ -264,6 +264,7 @@ function WorkbenchContent({
               {modelIssues.map(issue => <p className="error-message" role="alert" key={issue.provider}>{issue.provider}：{issue.message}</p>)}
               {currentConversation
                 ? <ConversationPanel workspaceId={workspaceId} conversation={currentConversation} delivery={delivery}
+                  fileRevision={fileLists.revision} recentFiles={editor.recentFiles}
                   thinking={thinking} onThinkingChange={selectThinking} drafts={drafts} skillCommands={skillCommands} onRunFinished={refreshSkills}
                   models={models} model={model} onModelChange={selectModel} reading={reading} secondaryReading={secondaryReading}
                   onClearReading={clearReading} onQuote={attachQuote} onOpenDocument={openDocument}

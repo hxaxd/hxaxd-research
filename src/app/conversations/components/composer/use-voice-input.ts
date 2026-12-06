@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import type { ActiveSpeech } from '@/app/models/active-speech';
 
@@ -10,10 +10,12 @@ import { applyVoiceEvent, pendingVoiceText, type VoiceItem, type VoiceServerEven
 import { createRealtimeVoice, startVoiceRecording, transcribeVoice, type VoiceRecording } from './voice-transport';
 
 export type VoiceState = 'idle' | 'permission' | 'recording' | 'finishing';
+export type VoiceStopMode = 'draft' | 'send';
 
 type Session = {
   connectionId: string;
   finishing: boolean;
+  mode?: VoiceStopMode;
   awaitingTranscript?: boolean;
   transcript: string[];
   controller: AbortController;
@@ -34,11 +36,12 @@ function dispose(session: Session) {
   session.realtime?.close();
 }
 
-export function useVoiceInput({ text, onTextChange, textarea, onComplete }: {
+export function useVoiceInput({ text, onTextChange, textarea, onComplete, measureLevel = false }: {
   text: string;
   onTextChange: (next: string) => void;
   textarea?: RefObject<HTMLTextAreaElement | null>;
-  onComplete?: (finalText: string) => void;
+  measureLevel?: boolean;
+  onComplete?: (transcript: string, fullText: string, mode: VoiceStopMode) => void;
 }) {
   const t = useTranslations();
   const [state, setState] = useState<VoiceState>('idle');
@@ -46,15 +49,16 @@ export function useVoiceInput({ text, onTextChange, textarea, onComplete }: {
   const [error, setError] = useState('');
   const [pending, setPending] = useState('');
   const [elapsed, setElapsed] = useState(0);
+  const levelRef = useRef(0);
   const textRef = useRef(text);
   const completion = useRef(onComplete);
-  useEffect(() => { completion.current = onComplete; }, [onComplete]);
+  useLayoutEffect(() => { completion.current = onComplete; }, [onComplete]);
   const anchorRef = useRef<TextRange>({ start: text.length, end: text.length });
   const insertedRef = useRef<TextRange[]>([]);
   const sessionRef = useRef<Session | null>(null);
   const itemsRef = useRef<Map<string, VoiceItem>>(new Map());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (textRef.current === text) return;
     const previous = textRef.current;
     textRef.current = text;
@@ -100,7 +104,7 @@ export function useVoiceInput({ text, onTextChange, textarea, onComplete }: {
     setPending('');
     setElapsed(0);
     const transcript = session.transcript.join(' ').trim();
-    if (complete && transcript) completion.current?.(transcript);
+    if (complete && (transcript || session.mode === 'send')) completion.current?.(transcript, textRef.current, session.mode ?? 'draft');
     return true;
   }
 
@@ -128,6 +132,7 @@ export function useVoiceInput({ text, onTextChange, textarea, onComplete }: {
     setError('');
     setPending('');
     setElapsed(0);
+    levelRef.current = 0;
     const node = textarea?.current;
     const end = textRef.current.length;
     anchorRef.current = node ? { start: node.selectionStart, end: node.selectionEnd } : { start: end, end };
@@ -155,6 +160,7 @@ export function useVoiceInput({ text, onTextChange, textarea, onComplete }: {
           const started = Date.now();
           session.clock = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 250);
         },
+        onLevel: measureLevel ? level => { levelRef.current = level; } : undefined,
         onAudio: audio => session.realtime!.append(audio),
         onLimit: () => { void stop(); },
       });
@@ -165,11 +171,12 @@ export function useVoiceInput({ text, onTextChange, textarea, onComplete }: {
     }
   }
 
-  async function stop() {
+  async function stop(mode: VoiceStopMode = 'draft') {
     const session = sessionRef.current;
     if (!session?.recording || session.finishing) return;
     const { signal } = session.controller;
     session.finishing = true;
+    session.mode = mode;
     setState('finishing');
     clearInterval(session.clock);
     try {
@@ -204,5 +211,5 @@ export function useVoiceInput({ text, onTextChange, textarea, onComplete }: {
     setError('');
   }
 
-  return { state, connecting, error, pending, elapsed, start, stop, cancel };
+  return { state, connecting, error, clearError: () => setError(''), pending, elapsed, levelRef, start, stop, cancel };
 }

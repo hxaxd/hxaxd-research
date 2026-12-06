@@ -2,7 +2,6 @@
 
 import './AppearanceSettings.css';
 
-
 import { useTranslations } from 'use-intl';
 
 import {
@@ -16,7 +15,7 @@ import {
 import { useRef, useState } from 'react';
 
 import { paletteTokens, type ThemeSettings } from '../appearance';
-import { palettesByMode, type ColorMode, type Palette } from '../palettes';
+import { colorModes, paletteGroups, palettesByMode, type ColorMode, type Palette } from '../palettes';
 import { ThemeSwatch } from './ThemeSwatch';
 import { useAppearance } from './use-appearance';
 
@@ -171,16 +170,21 @@ function ThemeOptions({
   return (
     <fieldset className="appearance-section theme-options">
       <legend>{mode === 'light' ? t('settings.lightMode') : t('settings.darkMode')}</legend>
-      <div className="palette-options">
-        {palettesByMode[mode].map((palette) => (
-          <PaletteOption
-            key={palette.id}
-            palette={palette}
-            selected={theme.palette === palette.id}
-            onSelect={() => onChange({ palette: palette.id })}
-          />
-        ))}
-      </div>
+      {paletteGroups.map(group => (
+        <div key={group} className="palette-group" role="group" aria-labelledby={`${mode}-${group}-themes`}>
+          <h3 id={`${mode}-${group}-themes`} className="palette-group-title">{t(`settings.${group}Themes`)}</h3>
+          <div className="palette-options">
+            {palettesByMode[mode].filter(palette => palette.group === group).map(palette => (
+              <PaletteOption
+                key={palette.id}
+                palette={palette}
+                selected={theme.palette === palette.id}
+                onSelect={() => onChange({ palette: palette.id })}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
       <label className="switch-control custom-css-toggle">
         <input type="checkbox" role="switch" checked={theme.custom}
           onChange={(event) => onChange({ custom: event.target.checked })} />
@@ -226,7 +230,7 @@ export function AppearanceSettings() {
           ))}
         </div>
       </fieldset>
-      {(['light', 'dark'] as const).map((mode) => (
+      {colorModes.map((mode) => (
         <ThemeOptions
           key={mode}
           mode={mode}

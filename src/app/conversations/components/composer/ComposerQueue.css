@@ -1,6 +1,6 @@
 .composer-queue {
-  margin-bottom: 8px;
-  padding: 4px 8px;
+  margin-bottom: 5px;
+  padding: 2px 6px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-control);
   background: var(--control);
@@ -11,20 +11,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
 }
 
 .composer-queue-heading {
-  min-height: 32px;
+  min-height: 24px;
+  padding-inline: 2px;
   color: var(--muted);
   font-size: var(--type-caption);
 }
 
 .composer-queue ol {
   margin: 0;
-  padding: 0;
-  max-height: 144px;
-  overflow: auto;
+  padding: 0 4px;
+  max-height: min(120px, max(48px, calc(var(--viewport-height) * 0.22)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
@@ -32,15 +34,16 @@
   border-top: 1px solid var(--control-line);
 }
 
+.composer-queue li .icon-button {
+  min-width: var(--composer-chip-action-size);
+  min-height: var(--composer-chip-action-size);
+  height: var(--composer-chip-action-size);
+}
+
 .composer-queue li span {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-@media (pointer: coarse) {
-  .composer-queue button {
-    min-width: 44px;
-    min-height: 44px;
-  }
 }

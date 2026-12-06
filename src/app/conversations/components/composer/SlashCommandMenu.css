@@ -1,41 +1,54 @@
 .composer-skills {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  inset-inline: 0;
+  z-index: var(--layer-menu);
   display: grid;
-  max-height: 210px;
+  max-height: min(210px, calc(var(--viewport-height) * .34));
   overflow-y: auto;
-  margin-bottom: 8px;
-  padding: 4px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-control);
-  background: var(--paper);
+  overscroll-behavior: contain;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), var(--floating-shadow);
+  transform-origin: center bottom;
+  animation-duration: 155ms;
 }
 
 .composer-skills button {
-  display: grid;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  min-height: 44px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  text-align: left;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: var(--radius-item);
+  font-size: var(--type-label);
+  text-align: start;
+  transition: opacity var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-out);
+}
+
+.composer-skills button[data-compact='true']:not(:last-child) { margin-bottom: 5px; }
+.composer-skills button[data-compact='true']:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset: auto 4px -3px;
+  height: 1px;
+  background: var(--pane-divider);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .composer-skills button:hover {
-    background: var(--soft);
-  }
+  .composer-skills button:hover { background: var(--hover); }
 }
 
-.composer-skills button[aria-selected='true'] {
-  background: var(--soft);
-}
+.composer-skills button[aria-selected='true'] { background: var(--soft); }
+.composer-skills button[aria-selected='true'] svg { color: var(--accent); }
+.composer-skills button:focus-visible { outline-offset: -2px; }
+.composer-skills span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slash-command-name { flex: 0 1 auto; max-width: 55%; font-weight: 600; }
+.slash-command-syntax { flex: 0 2 auto; max-width: 45%; }
+.slash-command-description { flex: 1 2 0; text-align: end; }
+.slash-command-syntax,
+.slash-command-description { color: var(--muted); font-size: var(--type-caption); }
 
-.composer-skills code,
-.composer-skills span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.composer-skills span {
-  color: var(--muted);
-  font-size: var(--type-caption);
+@media (pointer: coarse) {
+  .composer-skills button { min-height: 44px; }
 }

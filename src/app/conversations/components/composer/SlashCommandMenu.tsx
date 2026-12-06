@@ -1,5 +1,6 @@
 import './SlashCommandMenu.css';
 
+import { Minimize2, Sparkles } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -87,13 +88,18 @@ export function SlashCommandMenu({ commands, index, listId, choose }: {
   const t = useTranslations('conversations');
   if (!commands.length) return null;
 
-  return <div className="composer-skills" id={listId} role="listbox" aria-label={t('commands')}>
-    {commands.map((command, i) => (
-      <button key={command.name} type="button" role="option" id={`${listId}-${i}`}
-        aria-selected={i === index} onClick={() => choose(command)}>
-        <code>{command.name}</code>
-        <span>{command.description}</span>
-      </button>
-    ))}
+  return <div className="composer-skills menu-surface" id={listId} role="listbox" aria-label={t('commands')}>
+    {commands.map((command, i) => {
+      const compact = command.name === compactCommand;
+      const Icon = compact ? Minimize2 : Sparkles;
+      return <button key={command.name} type="button" role="option" tabIndex={-1} id={`${listId}-${i}`}
+        data-compact={compact} aria-label={command.name} aria-selected={i === index}
+        aria-describedby={`${listId}-${i}-description`} onClick={() => choose(command)}>
+        <Icon size={15} aria-hidden="true" />
+        <span className="slash-command-name">{compact ? command.name : command.name.slice(skillCommandPrefix.length)}</span>
+        {!compact && <span className="slash-command-syntax">{command.name}</span>}
+        <span className="slash-command-description" id={`${listId}-${i}-description`}>{command.description}</span>
+      </button>;
+    })}
   </div>;
 }

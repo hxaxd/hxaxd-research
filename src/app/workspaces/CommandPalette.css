@@ -10,7 +10,11 @@
   border-radius: var(--radius-dialog);
   background: var(--paper);
   box-shadow: var(--dialog-shadow);
-  transform-origin: top center;
+}
+
+.command-palette,
+.dialog-overlay.command-palette-overlay {
+  animation: none;
 }
 
 .command-search {
@@ -88,7 +92,6 @@
   width: 36px;
   height: 16px;
   border: 1px solid var(--control-line);
-  border-radius: 3px;
 }
 
 .command-list [cmdk-item] small {

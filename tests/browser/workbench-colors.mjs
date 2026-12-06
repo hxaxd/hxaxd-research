@@ -12,7 +12,7 @@ export async function checkColors(browser, server) {
   const created = await server.api(conversations, json('POST', { id, name: '主题验收' }));
   assert.equal(created.status, 201, await created.text());
   const execution = await server.api(`${conversations}/${id}/messages`, json('POST', {
-    id: crypto.randomUUID(), text: 'Check color contrast', model: 'test/test-model',
+    id: crypto.randomUUID(), text: '[HIGH-CONTEXT] Check color contrast', model: 'test/test-model',
   }));
   assert.equal(execution.status, 202, await execution.text());
   const page = await browser.newPage({ viewport: { width: 1366, height: 850 }, reducedMotion: 'reduce' });
@@ -41,7 +41,12 @@ async function checkWorkbenchColors(page) {
       .backgroundImage.includes(`/icons/brand-${mode}.svg`), mode);
     const choices = settings.locator(`input[name="${mode}-palette"]`);
     const palettes = await choices.all();
-    assert.equal(palettes.length, 10, `${mode} mode must offer ten palettes`);
+    assert.equal(palettes.length, 20, `${mode} mode must offer twenty palettes`);
+    assert.equal(await palettes[0].inputValue(), mode === 'light' ? 'github-light' : 'one-dark-pro');
+    const fieldset = settings.getByRole('group', { name: mode === 'light' ? '浅色模式' : '暗色模式', exact: true });
+    for (const name of ['经典编辑器', '设计风尚']) {
+      assert.equal(await fieldset.getByRole('group', { name }).getByRole('radio').count(), 10, `${mode} / ${name}`);
+    }
     for (const choice of palettes) {
       const id = await choice.inputValue();
       await choice.check();
@@ -71,15 +76,16 @@ async function checkWorkbenchColors(page) {
           ['.settings-nav button:not(.is-active)', '.settings-nav'],
           ['.conversation-name button', '.conversation-header'],
           ['.model-selector-trigger', '.composer'],
-          ['.composer .attachment-picker', '.composer'],
+          ['.composer .composer-actions-trigger', '.composer'],
+          ['.composer .voice-button', '.composer .voice-button', null, '::before'],
           ['.composer .context-usage', '.composer'],
           ['.text-editor textarea', '.text-editor'],
           ['.text-editor-tools .primary', '.text-editor-tools .primary'],
           ['.text-editor-tools .secondary', '.text-editor-tools .secondary'],
           [`.palette-option input[value="${id}"] + span .palette-name`, `.palette-option input[value="${id}"] + span`],
-        ].map(([text, surface, pseudo]) => {
+        ].map(([text, surface, pseudo, surfacePseudo]) => {
           const a = luminance(style(text, pseudo).color);
-          const b = luminance(style(surface).backgroundColor);
+          const b = luminance(style(surface, surfacePseudo).backgroundColor);
           return { text, ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05) };
         });
         const usage = element('.composer .context-usage');
@@ -99,6 +105,8 @@ async function checkWorkbenchColors(page) {
           ['--muted', ['--paper', '.composer', '.file-search']],
           ['--accent', ['--paper', '--soft']],
           ['--on-accent', ['--accent']],
+          ['--paper', ['--ink']],
+          ['--ink', ['--floating-surface', '--soft', '.composer']],
         ];
         for (const [foreground, surfaces] of tokenChecks) {
           const a = luminance(token(foreground));

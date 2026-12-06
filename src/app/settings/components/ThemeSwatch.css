@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: 23% minmax(0, 1fr) 30%;
   overflow: hidden;
+  border-radius: calc(var(--radius-item) * .6);
 }
 
 .palette-swatch i { position: relative; }

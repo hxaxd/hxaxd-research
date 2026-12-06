@@ -56,24 +56,26 @@ button {
 }
 
 button,
-a,
-input,
-select,
-textarea {
-  outline-offset: 3px;
-}
-
-button,
 a {
-  transition: background-color var(--duration-fast) ease,
-    color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease,
-    box-shadow var(--duration-fast) ease,
+  transition: opacity var(--duration-press) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
     transform var(--duration-press) var(--ease-out);
 }
 
+button:active:not(:disabled) { opacity: 0.82; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  button:active:not(:disabled) {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+}
+
 :root {
-  transition: background-color var(--duration-base) ease, color var(--duration-base) ease;
+  transition: background-color var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out);
 }
 
 button:disabled {
@@ -97,8 +99,11 @@ svg {
   flex-shrink: 0;
 }
 
+svg.lucide { stroke-width: 1.65; }
+
 :focus-visible {
   outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 ::selection {
@@ -122,6 +127,16 @@ svg {
   a,
   summary {
     touch-action: manipulation;
+  }
+
+  :where(button, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  :is(input:where(:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden'])), select, textarea) {
+    min-height: 44px;
+    font-size: max(1rem, calc(16px / var(--ui-scale, 1)));
   }
 }
 
@@ -147,25 +162,31 @@ svg {
 }
 
 @keyframes surface-in {
-  from {
-    opacity: 0;
-    scale: 0.985;
-  }
+  from { opacity: 0; transform: translateY(4px) scale(0.975); }
 }
 
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, calc(-50% + 5px)) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
+@keyframes surface-in-down {
+  from { opacity: 0; transform: translateY(-4px) scale(0.975); }
 }
 
 @keyframes surface-out {
-  to { opacity: 0; scale: .985; }
+  to { opacity: 0; transform: scale(0.98); }
+}
+
+@keyframes chip-in {
+  from { opacity: 0; transform: translateY(2px) scale(0.95); }
+}
+
+@keyframes action-pop {
+  from { opacity: 0; transform: scale(0.86); }
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)) scale(0.975); }
+}
+
+@keyframes menu-view-in {
+  from { opacity: 0; transform: translateY(2px); }
 }
 
 @keyframes fade-out {
@@ -176,10 +197,15 @@ svg {
   *,
   *::before,
   *::after {
-    animation-duration: 1ms !important;
+    --reduced-animation-duration: 1ms;
+    animation-duration: var(--reduced-animation-duration) !important;
     animation-iteration-count: 1 !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+
+  button {
+    transition: opacity var(--duration-fade) var(--ease-out) !important;
   }
 }
 

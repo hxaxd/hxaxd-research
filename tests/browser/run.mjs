@@ -10,6 +10,7 @@ import { startWorkbenchServer } from '../support/workbench-server.mjs';
 import { checkConversationScroll } from './conversation-scroll.mjs';
 import { checkColors } from './workbench-colors.mjs';
 import { checkConversationComposer, checkConversationStreamRecovery, checkSkillSettings } from './interactions/composer-conversations.mjs';
+import { checkComposerActions, checkComposerInputModes, checkComposerVoice } from './interactions/composer-ergonomics.mjs';
 import { checkConversationContextMenus, checkEditorTabContextMenus, checkMaterialsContextMenus, checkSwitcherContextMenus } from './interactions/context-menus.mjs';
 import { checkExpandedDirectoryEvent, checkReaderSurvivesDirectoryChanges, checkTextEditingAndFileManagement } from './interactions/editor-files.mjs';
 import { checkModelRefreshRaces } from './interactions/model-settings.mjs';
@@ -72,6 +73,10 @@ if (!layoutOnly) {
   test('skill settings and completed runs refresh slash commands without a reload', () => checkSkillSettings(browser, url));
   test('slash compaction, composer attachments and confirmed conversation deletion work end to end', () =>
     checkConversationComposer(browser, server, model));
+  test('composer voice returns focus, merges dictation and docks after the first message', () => checkComposerVoice(browser, server));
+  test('composer actions attach workspace materials, cancel one upload, fold pastes and show context usage', () => checkComposerActions(browser, server));
+  test('composer sends, switches models, edits its queue and stops by keyboard', () => checkComposerInputModes(browser, server, false));
+  test('composer sends, switches models, edits its queue and stops by touch', () => checkComposerInputModes(browser, server, true));
   test('the task workbench tracks live background runs, exposes steps and hands off deliverables', () => checkTaskWorkbench(browser, server));
   test('the compact task list is operable by touch', () => checkTouchTaskList(browser, url));
   test('the command palette searches tasks and previews, cancels, and commits themes', () => checkCommandThemes(browser, server));

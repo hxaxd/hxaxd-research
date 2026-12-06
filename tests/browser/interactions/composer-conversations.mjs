@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 
+import { checkCompactionPill } from './composer-ergonomics.mjs';
 import { json } from './helpers.mjs';
 
 export async function checkSkillSettings(browser, url) {
@@ -91,10 +92,11 @@ export async function checkConversationComposer(browser, server, model) {
     await page.goto(server.origin + workspace.resource + '?conversation=' + active);
     const composer = page.locator('.composer');
     const draft = composer.locator('textarea');
-    const usage = composer.getByRole('button', { name: '上下文用量' });
-    await usage.getByText(/\d+%/).waitFor();
-    await usage.click();
-    await page.getByRole('dialog', { name: '上下文用量' }).getByText(/1,260 \/ 32,000/).waitFor();
+    const actions = composer.getByRole('button', { name: '添加与操作' });
+    const menu = page.getByRole('dialog', { name: '添加与操作' });
+    await actions.click();
+    await menu.getByText(/\d+%/).waitFor();
+    await menu.getByText(/1,260 \/ 32,000/).waitFor();
     await page.keyboard.press('Escape');
     await draft.fill('/');
     const commands = page.getByRole('listbox', { name: '斜杠命令' });
@@ -104,21 +106,30 @@ export async function checkConversationComposer(browser, server, model) {
     await commands.getByRole('option', { name: /\/compact/, selected: true }).waitFor();
     await draft.press('Tab');
     assert.equal(await draft.inputValue(), '/compact ');
-    await draft.fill('/compact 保留实验结论');
+    await draft.fill('/compact 保留实验结论 [HOLD-COMPACTION]');
     const compacted = page.waitForResponse(response => response.url().endsWith('/compact') && response.request().method() === 'POST');
     await draft.press('Enter');
+    const compacting = composer.locator('.context-usage[data-compacting=true]').getByText('压缩中');
+    await compacting.waitFor();
+    assert.equal(await compacting.locator('..').evaluate(el => getComputedStyle(el, '::before').animationName), 'compact-shimmer');
+    const deadline = Date.now() + 5000;
+    while (!model.compactionPrompts.at(-1)?.includes('[HOLD-COMPACTION]')) {
+      assert.ok(Date.now() < deadline, 'The model did not receive the compaction request');
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    model.releaseCompaction();
     assert.equal((await compacted).status(), 200);
-    const separator = page.locator('details.conversation-compaction');
-    await separator.getByText('已压缩较早上下文').waitFor();
-    assert.equal(await separator.evaluate(el => el.open), false);
-    await separator.locator('summary').click();
-    await separator.getByText('Earlier findings', { exact: true }).waitFor();
-    await usage.getByText('—', { exact: true }).waitFor();
+    await compacting.waitFor({ state: 'hidden' });
+    await checkCompactionPill(page);
+    await actions.click();
+    await menu.locator('.context-percent').getByText('—', { exact: true }).waitFor();
+    await page.keyboard.press('Escape');
     assert.equal(await draft.inputValue(), '');
     assert.ok(model.compactionPrompts.at(-1).includes('保留实验结论'));
 
+    await actions.click();
     const chooser = page.waitForEvent('filechooser');
-    await composer.getByRole('button', { name: '添加附件' }).click();
+    await menu.getByRole('button', { name: '上传文件或图片' }).click();
     await (await chooser).setFiles({ name: 'figure.gif', mimeType: 'image/gif',
       buffer: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') });
     await composer.getByRole('img', { name: 'figure.gif', exact: true }).waitFor();
@@ -176,7 +187,7 @@ export async function checkConversationComposer(browser, server, model) {
     assert.equal(await draft.inputValue(), '');
     await deleteNamed('保留对话', null);
     await draft.waitFor({ state: 'hidden' });
-  } finally { await page.close(); }
+  } finally { model.releaseCompaction(); await page.close(); }
 }
 
 export async function checkConversationStreamRecovery(browser, url) {

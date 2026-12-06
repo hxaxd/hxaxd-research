@@ -9,10 +9,7 @@
 
 .composer-context {
   gap: 4px;
-  margin-inline: 4px;
-  margin-bottom: 2px;
-  padding-block-end: 4px;
-  border-bottom: 1px solid var(--pane-divider);
+  margin: 0 2px 4px;
 }
 
 .reading-context,
@@ -20,20 +17,36 @@
   flex: 1;
 }
 
+.reading-context,
+.references-trigger {
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+  background: var(--control);
+  --reduced-animation-duration: var(--duration-fade);
+  animation: fade-in 150ms var(--ease-out);
+}
+
+.composer .reading-context > .icon-button {
+  width: var(--composer-chip-action-size);
+  min-width: var(--composer-chip-action-size);
+  height: var(--composer-chip-action-size);
+  min-height: var(--composer-chip-action-size);
+}
+
 .reading-open,
 .references-trigger {
   gap: 6px;
-  min-height: var(--composer-action-size);
-  font-size: .857143rem;
+  min-height: var(--composer-chip-size);
+  font-size: var(--type-caption);
   color: var(--muted);
   text-align: start;
 }
 
 .reading-open {
   padding-inline: 6px;
-  border-radius: var(--radius-item);
+  border-radius: 999px;
 }
-.comparison-context .reading-open { background: var(--soft); }
+.reading-context.comparison-context { background: var(--soft); }
 .reading-open svg { color: var(--accent); }
 .reading-open small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .reading-open svg, .reading-open small { flex: none; }
@@ -44,17 +57,30 @@
 }
 
 .references-trigger {
-  border-radius: var(--radius-control);
   justify-content: center;
   flex: none;
-  min-width: var(--composer-action-size);
+  min-width: var(--composer-chip-size);
   margin-inline-start: auto;
+  padding-inline: 7px;
   background: var(--soft);
   color: var(--accent);
 }
 
+@media (pointer: coarse) {
+  .composer-context { flex-wrap: wrap; }
+  .reading-context { min-width: calc(2 * var(--touch-size) + 2px); }
+  .reading-context.comparison-context { min-width: var(--touch-size); }
+  button.reading-open { min-width: var(--touch-size); }
+}
+
 @media (hover: hover) and (pointer: fine) {
-  button.reading-open:hover { background: var(--hover); }
+  button.reading-open:hover,
+  .references-trigger:hover { background: var(--hover); }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .reading-context,
+  .references-trigger { animation-name: chip-in; }
 }
 
 .composer-references {
@@ -72,6 +98,19 @@
 .reference-count {
   font-variant-numeric: tabular-nums;
   animation: fade-in var(--duration-fast) var(--ease-out);
+}
+
+.composer-references .quote-card .icon-button {
+  min-width: 24px;
+  min-height: 24px;
+  height: 24px;
+}
+
+@media (pointer: coarse) {
+  .composer-references .quote-card .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .composer-references .quote-card blockquote {

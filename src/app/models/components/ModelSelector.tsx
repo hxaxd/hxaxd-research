@@ -52,7 +52,7 @@ export function ModelSelector({ models, model, onModelChange, thinking, onThinki
         onOpenAutoFocus={event => {
           if (window.matchMedia('(pointer: coarse)').matches) { event.preventDefault(); panel.current?.focus(); }
         }}>
-        <label className="model-search">
+        <label className="menu-search">
           <Search size={16} aria-hidden="true" />
           <input value={query} onChange={event => setQuery(event.target.value)} aria-label={t('models.search')} placeholder={t('models.search')} />
         </label>
