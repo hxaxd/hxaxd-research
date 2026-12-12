@@ -6,7 +6,7 @@ import { defineTool } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 
 import { resolveWorkspacePath } from '@/app/files/server/paths';
-import type { ReaderController } from '@/app/files/server/reader';
+import type { ReaderController } from '@/app/reader/server/reader';
 import { ApiError } from '@/shared/http/api-error';
 
 export function openDocumentTool(root: string, workspaceId: string, conversationId: string, reader: ReaderController) {

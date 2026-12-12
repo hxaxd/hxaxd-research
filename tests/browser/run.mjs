@@ -16,7 +16,7 @@ import { checkExpandedDirectoryEvent, checkReaderSurvivesDirectoryChanges, check
 import { checkModelRefreshRaces } from './interactions/model-settings.mjs';
 import { checkConcurrentFirstQuotes, checkFirstConversationAfterGoingBack, checkHtmlTrustDialog, checkReadingWorkflow } from './interactions/quotes.mjs';
 import { checkSpatialEditor, checkSpatialMaterials, checkSpatialTouch } from './interactions/spatial-interactions.mjs';
-import { checkTaskWorkbench, checkTouchTaskList } from './interactions/tasks.mjs';
+import { checkTaskSync, checkTaskWorkbench, checkTouchTaskList } from './interactions/tasks.mjs';
 import { checkEditorTabsAndSplit } from './interactions/tabs-split.mjs';
 import { checkFloatingVoice } from './interactions/voice.mjs';
 import { checkCommandThemes, checkWorkbenchShortcuts } from './interactions/workbench-ergonomics.mjs';
@@ -78,6 +78,7 @@ if (!layoutOnly) {
   test('composer sends, switches models, edits its queue and stops by keyboard', () => checkComposerInputModes(browser, server, false));
   test('composer sends, switches models, edits its queue and stops by touch', () => checkComposerInputModes(browser, server, true));
   test('the task workbench tracks live background runs, exposes steps and hands off deliverables', () => checkTaskWorkbench(browser, server));
+  test('tasks follow another client and reconcile after reconnect without disturbing drafts or reading', () => checkTaskSync(browser, server));
   test('the compact task list is operable by touch', () => checkTouchTaskList(browser, url));
   test('the command palette searches tasks and previews, cancels, and commits themes', () => checkCommandThemes(browser, server));
   test('global shortcuts manage panels, editor tabs, shortcuts help and divider widths', () => checkWorkbenchShortcuts(browser, server));

@@ -1,8 +1,9 @@
-import { ListTodo, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Plus } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { TaskStatusDot, type TaskStatus } from '@/app/conversations/components/TaskStatusDot';
+import { TaskStatusDot } from '@/app/conversations/components/TaskStatusDot';
+import type { TaskStatus } from '@/app/conversations/task-status';
 import { SettingsButton, ThemeToggle } from '@/app/settings/components/SettingsDialog';
 import './desktop.css';
 
@@ -35,23 +36,6 @@ export function MaterialsHeader({ children, onToggle }: { children: ReactNode; o
     {children}
     <PanelToggle side="materials" open onToggle={onToggle} />
   </header>;
-}
-
-export function TaskHeaderControls({ open, onToggle, status, count, onCreate, children }: ToggleProps & {
-  onCreate: () => void; children: ReactNode;
-}) {
-  const t = useTranslations('conversations');
-  return <>
-    <button type="button" className="icon-button task-list-toggle task-status-anchor" aria-label={t('taskList')} title={t('taskList')}
-      aria-pressed={open} aria-controls={open ? 'task-list-view' : undefined} onClick={onToggle}>
-      <ListTodo size={17} aria-hidden="true" />
-      {status && status !== 'idle' && <TaskStatusDot status={status} count={count} corner />}
-    </button>
-    {children}
-    <button type="button" className="icon-button quick-create-task" aria-label={t('create')} title={t('create')} onClick={onCreate}>
-      <Plus size={17} aria-hidden="true" />
-    </button>
-  </>;
 }
 
 export function ConversationHeader({ children, onToggle }: { children: ReactNode; onToggle: () => void }) {

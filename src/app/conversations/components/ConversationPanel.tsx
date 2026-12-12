@@ -2,68 +2,73 @@
 
 import '../conversations.css';
 
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { MessageSquare } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { ReadingContext } from '@/app/files/schema';
+import type { Editor } from '@/app/reader/use-editor';
 import { ModelSelector } from '@/app/models/components/ModelSelector';
-import type { ConfiguredModel, ThinkingLevel } from '@/app/models/schema';
+import type { useWorkspaceModels } from '@/app/models/use-workspace-models';
 import { requestJson } from '@/shared/http/request-json';
 
-import type { AssistantQuote, Conversation, SendMessage } from '../schema';
-import type { SkillCommand } from '../skill-command';
+import type { Conversation, SendMessage } from '../schema';
+import type { SkillCommand } from '@/app/skills/commands';
 import { ConversationComposer } from './composer/ConversationComposer';
 import { ConversationMessages } from './ConversationMessages';
-import { TaskProgressBar } from './TaskStatusBar';
+import { TaskActiveStrip, TaskProgressBar } from './TaskStatusBar';
 import { useConversationStream } from './use-conversation-stream';
-import type { ConversationDrafts } from './composer/use-conversation-drafts';
-import type { useMessageDelivery, Delivery } from './use-message-delivery';
-
-export const ConversationPanel = memo(function ConversationPanel(props: ConversationProps) {
-  return <ActiveConversation key={props.conversation.id} {...props} />;
-});
+import { useWorkspaceSkillCommands } from '@/app/skills/use-skill-commands';
+import type { WorkspaceConversations } from '../use-workspace-conversations';
+import { isRunning } from '../task-status';
+import type { Delivery } from './use-message-delivery';
+import { TaskListView } from './TaskListView';
 
 type ConversationProps = {
   workspaceId: string;
   fileRevision: number;
-  recentFiles: string[];
-  conversation: Conversation;
-  delivery: ReturnType<typeof useMessageDelivery>;
-  drafts: ConversationDrafts;
-  skillCommands: SkillCommand[];
-  onRunFinished: () => void;
-  models: ConfiguredModel[];
-  model: string;
-  onModelChange: (id: string) => void;
-  onClearReading: () => void;
-  reading: ReadingContext | null;
-  secondaryReading: ReadingContext | null;
-  thinking?: ThinkingLevel;
-  onThinkingChange: (level: ThinkingLevel) => void;
-  onQuote: (quote: AssistantQuote) => Promise<void>;
-  onOpenDocument: (target: ReadingContext) => void;
-  onOpenBeside?: (target: ReadingContext) => void;
-  onCreateConversation: () => void;
+  chat: WorkspaceConversations;
+  reader: Pick<Editor, 'reading' | 'secondaryReading' | 'openDocument' | 'openBeside' | 'clearReading' | 'recentFiles'>;
+  selection: ReturnType<typeof useWorkspaceModels>;
+  compact: boolean;
   onFilesChanged: (paths: string[]) => void;
 };
 
+export function ConversationPanel({ visible, initialSkillCommands, ...props }: ConversationProps & {
+  visible: boolean;
+  initialSkillCommands: SkillCommand[];
+}) {
+  const t = useTranslations('conversations');
+  const { modelError, modelIssues } = props.selection;
+  const { tasksOpen, setTasksOpen, conversations, conversationId, currentConversation, unreadIds, otherTasks,
+    openTask, createConversation, stopConversation, renameConversation, deleteConversation } = props.chat;
+  const skills = useWorkspaceSkillCommands(props.workspaceId, initialSkillCommands);
+  return <>
+    {tasksOpen ? <TaskListView tasks={conversations} activeId={conversationId} unread={unreadIds}
+      onOpen={openTask} onCreate={createConversation} onClose={() => setTasksOpen(false)} onStop={stopConversation}
+      onRename={renameConversation} onDelete={deleteConversation} />
+      : visible && <TaskActiveStrip tasks={otherTasks} unread={unreadIds} onOpen={openTask} />}
+    <div className="conversation-workflow" hidden={tasksOpen}>
+      {modelError && <p className="error-message" role="alert">{modelError}</p>}
+      {modelIssues.map(issue => <p className="error-message" role="alert" key={issue.provider}>{issue.provider}：{issue.message}</p>)}
+      {currentConversation
+        ? <ActiveConversation key={currentConversation.id} conversation={currentConversation} {...props} {...skills} />
+        : <div className="chat-empty">
+          <MessageSquare size={23} aria-hidden="true" /><p>{t('none')}</p>
+          <button type="button" className="button secondary" onClick={createConversation}>{t('create')}</button>
+        </div>}
+    </div>
+  </>;
+}
+
 function ActiveConversation({
-  workspaceId, fileRevision, recentFiles,
-  conversation,
-  delivery,
-  skillCommands,
-  onRunFinished,
-  models,
-  model,
-  onModelChange,
-  drafts,
-  onClearReading,
-  reading, secondaryReading, thinking, onThinkingChange,
-  onQuote,
-  onOpenDocument, onOpenBeside, onCreateConversation,
-  onFilesChanged,
-}: ConversationProps) {
+  workspaceId, fileRevision, chat, reader, selection, compact: compactLayout, onFilesChanged,
+  conversation, skillCommands, refreshSkills,
+}: ConversationProps & { conversation: Conversation } & ReturnType<typeof useWorkspaceSkillCommands>) {
   const t = useTranslations();
+  const { model, models, thinking, selectModel, selectThinking } = selection;
+  const { delivery, drafts, attachQuote, createConversation } = chat;
+  const { reading, secondaryReading, recentFiles, openDocument, clearReading } = reader;
+  const onOpenBeside = compactLayout ? undefined : reader.openBeside;
   const [compactPending, setCompactPending] = useState(false);
   const [compactError, setCompactError] = useState('');
   const selectedModel = models.find(item => item.id === model);
@@ -75,9 +80,9 @@ function ActiveConversation({
   useEffect(() => {
     if (!runId) return;
     // Queued runs can replace the previous run without a final snapshot for it.
-    if (finishedAt || (previousRun.current && previousRun.current.id !== runId && !previousRun.current.finished)) onRunFinished();
+    if (finishedAt || (previousRun.current && previousRun.current.id !== runId && !previousRun.current.finished)) refreshSkills();
     previousRun.current = { id: runId, finished: Boolean(finishedAt) };
-  }, [runId, finishedAt, onRunFinished]);
+  }, [runId, finishedAt, refreshSkills]);
   const { observe, stop, retry, dismiss } = delivery;
   const outgoing = delivery.byUrl[url];
   useEffect(() => {
@@ -86,11 +91,11 @@ function ActiveConversation({
   const readingPath = reading?.path;
   const stopDelivery = useCallback((input: SendMessage) => stop(url, input), [stop, url]);
   const retryDelivery = useCallback((item: Delivery) => {
-    if (item.missingReading && readingPath === item.input.reading?.path) onClearReading();
+    if (item.missingReading && readingPath === item.input.reading?.path) clearReading();
     retry(url, item);
-  }, [readingPath, onClearReading, retry, url]);
+  }, [readingPath, clearReading, retry, url]);
   const dismissDelivery = useCallback((id: string) => dismiss(url, id), [dismiss, url]);
-  const running = snapshot?.run?.status === 'accepted' || snapshot?.run?.status === 'running';
+  const running = isRunning(snapshot?.run);
   const delivering = outgoing?.some(item => item.status === 'sending' || item.status === 'retrying' || item.status === 'stopping') ?? false;
   const compacting = compactPending || (snapshot?.compacting ?? false);
   const compactBusy = running || compacting || delivering || !!snapshot?.queue.length;
@@ -131,12 +136,12 @@ function ActiveConversation({
           onStopDelivery={stopDelivery}
           onRetryDelivery={retryDelivery}
           onDismissDelivery={dismissDelivery}
-          onOpenDocument={onOpenDocument} onOpenBeside={onOpenBeside} onQuote={onQuote} url={url}
-          onCreateConversation={onCreateConversation} canCompact={canCompact} onCompact={() => void compact('')} />
+          onOpenDocument={openDocument} onOpenBeside={onOpenBeside} onQuote={attachQuote} url={url}
+          onCreateConversation={createConversation} canCompact={canCompact} onCompact={() => void compact('')} />
       </div>
       <ConversationComposer
         url={url} workspaceId={workspaceId} fileRevision={fileRevision} recentFiles={recentFiles}
-        onFilesChanged={onFilesChanged} onOpenDocument={onOpenDocument}
+        onFilesChanged={onFilesChanged} onOpenDocument={openDocument}
         contextUsage={snapshot?.contextUsage} compacting={compacting} canCompact={canCompact}
         onCompact={compact} compactError={compactError} onClearCompactError={() => setCompactError('')}
         skillCommands={skillCommands}
@@ -144,17 +149,17 @@ function ActiveConversation({
         thinkingLevel={thinking}
         run={snapshot?.run ?? null}
         queue={snapshot?.queue ?? []}
-        drafts={drafts} conversationId={conversation.id} onClearReading={onClearReading}
-        onOpenReading={() => { if (reading) onOpenDocument(reading); }}
+        drafts={drafts} conversationId={conversation.id} onClearReading={clearReading}
+        onOpenReading={() => { if (reading) openDocument(reading); }}
         reading={reading}
         secondaryReading={secondaryReading}
         connected={connected}
         delivering={delivering}
         onSend={input => delivery.send(url, input)}
         supportsImages={selectedModel?.input.includes('image') ?? false}
-        modelControl={<ModelSelector models={models} model={model} onModelChange={onModelChange} thinking={thinking}
+        modelControl={<ModelSelector models={models} model={model} onModelChange={selectModel} thinking={thinking}
           connected={connected} disabled={compacting}
-          onThinkingChange={onThinkingChange} />}
+          onThinkingChange={selectThinking} />}
       />
       </div>
     </>

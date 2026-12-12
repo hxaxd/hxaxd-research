@@ -2,9 +2,10 @@ import { ArrowLeft, FolderOpen } from 'lucide-react';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { TaskStatusDot, type TaskStatus } from '@/app/conversations/components/TaskStatusDot';
+import { TaskStatusDot } from '@/app/conversations/components/TaskStatusDot';
+import type { TaskStatus } from '@/app/conversations/task-status';
 import { SettingsButton } from '@/app/settings/components/SettingsDialog';
-import type { Pane } from '../workbench-location';
+import type { Pane } from '../../workbench-location';
 import './mobile.css';
 
 export function MobileHeader({ pane, navigate, workspace, reader, conversation, status, count }: {

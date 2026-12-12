@@ -22,8 +22,6 @@ export async function checkTaskWorkbench(browser, server) {
   const page = await browser.newPage({ locale: 'zh-CN', reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(15_000);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  let workspaceStreams = 0;
-  page.on('request', request => { if (request.url().endsWith('/files/events')) workspaceStreams++; });
   try {
     await page.goto(`${server.origin}${workspace.resource}?conversation=${ids.current}&file=notes.txt`);
     const reader = page.locator('.reader-panel');
@@ -127,7 +125,6 @@ export async function checkTaskWorkbench(browser, server) {
     await reader.locator('[data-group="secondary"]').getByText('beta', { exact: true }).waitFor();
     await page.getByRole('button', { name: '停止回答' }).click();
     await progress.waitFor({ state: 'hidden' });
-    assert.equal(workspaceStreams, 1, 'Task updates share the workspace SSE connection');
   } finally { await page.close(); }
 }
 
@@ -143,4 +140,49 @@ export async function checkTouchTaskList(browser, url) {
     await page.locator('.task-row-open').first().tap();
     await page.locator('.composer textarea').waitFor();
   } finally { await page.close(); }
+}
+
+export async function checkTaskSync(browser, server) {
+  const workspace = await server.createWorkspace();
+  const base = workspace.resource + '/conversations';
+  const create = async name => {
+    const response = await server.api(base, json('POST', { id: crypto.randomUUID(), name }));
+    assert.equal(response.status, 201);
+    return (await response.json()).id;
+  };
+  const active = await create('当前课题');
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(12000);
+  const reconnect = Promise.withResolvers();
+  const name = title => page.locator('.task-list-view').getByText(title, { exact: true });
+  try {
+    await writeFile(path.join(workspace.directory, 'paper.txt'), 'Keep reading');
+    await page.goto(server.origin + workspace.resource + '?file=paper.txt&conversation=' + active);
+    const draft = page.locator('.composer textarea');
+    await draft.fill('保留我的批注');
+    await page.getByRole('button', { name: '任务', exact: true }).click();
+    await name('当前课题').waitFor();
+    const created = await create('另一端创建');
+    await name('另一端创建').waitFor();
+    const target = base + '/' + created;
+    assert.equal((await server.api(target, json('PATCH', { name: '另一端改名' }))).status, 200);
+    await name('另一端改名').waitFor();
+    assert.equal(await name('另一端创建').count(), 0);
+
+    await page.route(server.origin + '/api' + workspace.resource + '/events', async route => {
+      await reconnect.promise;
+      await route.continue();
+    });
+    server.disconnect();
+    await page.locator('.materials-panel').getByRole('alert').waitFor();
+    assert.equal((await server.api(target, { method: 'DELETE' })).status, 200);
+    await create('离线期间新增');
+    reconnect.resolve();
+    await name('离线期间新增').waitFor();
+    assert.equal(await name('另一端改名').count(), 0);
+    await page.getByRole('button', { name: '返回工作流' }).click();
+    assert.equal(await draft.inputValue(), '保留我的批注');
+    await page.locator('.reader-panel').getByText('Keep reading', { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('conversation'), active);
+  } finally { reconnect.resolve(); await page.close(); }
 }

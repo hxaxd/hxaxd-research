@@ -53,13 +53,14 @@ test('resource installation updates runtime templates while preserving personal 
     await mkdir(path.dirname(customSkill), { recursive: true });
     await writeFile(customSkill, 'Personal skill');
     await execute(process.execPath, [command], { env });
-    const installer = 'app/settings/skills/skill-installer/SKILL.md';
-    expect(await readFile(path.join(templateDir, installer), 'utf8')).toBe(await readFile(path.join('src', installer), 'utf8'));
+    for (const asset of ['app/settings/skills/skill-installer/SKILL.md', 'app/reader/skills/document-workbench/SKILL.md',
+      'app/conversations/prompts/assistant.md', 'app/conversations/prompts/subagent.md', 'app/conversations/prompts/memory.md',
+      'app/translation/skills/paper-translation/assets/paper.html']) {
+      expect(await readFile(path.join(templateDir, asset), 'utf8')).toBe(await readFile(path.join('src', asset), 'utf8'));
+    }
     const skill = path.join(templateDir, 'app/settings/skills/workbench-guide/SKILL.md');
     const source = path.resolve('src/app/settings/skills/workbench-guide/SKILL.md');
     expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
-    const html = path.join(templateDir, 'app/translation/skills/paper-translation/assets/paper.html');
-    expect(await readFile(html, 'utf8')).toBe(await readFile('src/app/translation/skills/paper-translation/assets/paper.html', 'utf8'));
     const obsolete = path.join(path.dirname(skill), 'removed-from-source.md');
     await writeFile(skill, 'temporary runtime change');
     await writeFile(obsolete, 'stale template');

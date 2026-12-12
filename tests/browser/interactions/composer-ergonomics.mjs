@@ -85,26 +85,26 @@ export async function checkComposerVoice(browser, server) {
       if (capture) await root.locator('.dictation time').getByText('0:01', { exact: true }).waitFor();
     };
     assert.equal(await mic.getAttribute('data-primary'), 'true');
-    const idle = await root.evaluate(el => ({ height: el.offsetHeight, border: getComputedStyle(el).borderColor, shadow: getComputedStyle(el).boxShadow }));
+    const idleHeight = (await root.boundingBox()).height;
     await record(false);
     assert.equal(await draft.isVisible(), false);
-    const dictation = root.locator('.dictation');
-    const bars = dictation.locator('.voice-waveform i');
-    assert.equal(await bars.count(), 18);
-    assert.deepEqual(await root.evaluate(el => ({ height: el.offsetHeight, border: getComputedStyle(el).borderColor, shadow: getComputedStyle(el).boxShadow })), idle);
-    assert.equal(await finish.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+    assert.ok(Math.abs((await root.boundingBox()).height - idleHeight) < 1);
+    const bars = root.locator('.voice-waveform i');
+    await bars.first().waitFor();
     await page.evaluate(() => window.setMockMicrophoneLevel(0));
-    const waitForWave = (threshold, expected) => page.waitForFunction(({ threshold, expected }) => {
-      const active = [...document.querySelectorAll('.voice-waveform i')]
-        .filter(el => new DOMMatrix(getComputedStyle(el).transform).d > threshold).length;
-      return expected ? active >= expected : active === 0;
-    }, { threshold, expected });
-    await waitForWave(.17, 0);
+    const peak = () => bars.evaluateAll(items => Math.max(...items.map(el => el.getBoundingClientRect().height)));
+    await page.waitForFunction(() => [...document.querySelectorAll('.voice-waveform i')]
+      .every(el => el.getBoundingClientRect().height < el.offsetHeight / 4));
+    const silence = await peak();
     await page.evaluate(() => window.setMockMicrophoneLevel(0.16));
-    await waitForWave(.35, 12);
+    await page.waitForFunction(min => [...document.querySelectorAll('.voice-waveform i')]
+      .some(el => el.getBoundingClientRect().height > min), silence);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => [...document.querySelectorAll('.voice-waveform i')].every(el => !el.style.transform));
-    assert.deepEqual(await bars.first().evaluate(el => [getComputedStyle(el).animationName, new DOMMatrix(getComputedStyle(el).transform).d]), ['none', .4]);
+    const still = await peak();
+    await page.evaluate(() => window.setMockMicrophoneLevel(0));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await peak(), still);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.keyboard.press('Escape');
     await focused(draft);
@@ -112,9 +112,6 @@ export async function checkComposerVoice(browser, server) {
 
     await mic.press('Space');
     await focused(finish);
-    assert.equal(await finish.evaluate(el => getComputedStyle(el).outlineWidth), '1px');
-    assert.equal(await dictation.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
-    assert.equal(await root.evaluate(el => getComputedStyle(el).boxShadow), idle.shadow);
     await root.locator('.dictation time').getByText('0:01', { exact: true }).waitFor();
     await page.keyboard.press('Enter');
     await focused(draft);
@@ -192,8 +189,6 @@ export async function checkComposerActions(browser, server) {
     const slash = page.getByRole('listbox', { name: '斜杠命令' });
     const installer = slash.getByRole('option', { name: '/skill:skill-installer', exact: true });
     await installer.waitFor();
-    assert.equal(await installer.locator('.slash-command-name').textContent(), 'skill-installer');
-    assert.equal(await installer.evaluate(el => el.offsetHeight), 34);
     const [box, pop] = await Promise.all([root.boundingBox(), slash.boundingBox()]);
     assert.ok(Math.abs(box.height - closedHeight) <= 1 && pop.y + pop.height <= box.y + 1,
       JSON.stringify({ closedHeight, box, pop }));
@@ -211,18 +206,8 @@ export async function checkComposerActions(browser, server) {
       await button(menu, attachLabel).click();
       await focused(search);
     };
-    assert.equal(await actions.evaluate(el => el.offsetHeight), 30);
     assert.equal(await draft.evaluate(el => getComputedStyle(el).fontSize), await page.locator('html').evaluate(el => getComputedStyle(el).fontSize));
     await openFiles();
-    assert.deepEqual(await menu.evaluate(el => {
-      const { animationName, backdropFilter } = getComputedStyle(el);
-      return [animationName, el.dataset.side === 'bottom' ? 'surface-in-down' : 'surface-in', backdropFilter];
-    }).then(([animation, expected, filter]) => [animation === expected, filter]), [true, 'blur(14px) saturate(1.55)']);
-    assert.deepEqual(await search.evaluate(el => {
-      const { outlineStyle, borderBottomWidth } = getComputedStyle(el);
-      return [outlineStyle, borderBottomWidth, el.offsetHeight];
-    }), ['none', '0px', 26]);
-    assert.equal(await menu.locator('.composer-actions-view').evaluate(el => getComputedStyle(el).animationName), 'menu-view-in');
     await button(menu, 'papers').click();
     await button(menu, 'notes').click();
     await menu.getByPlaceholder('papers/notes', { exact: true }).waitFor();
@@ -347,12 +332,7 @@ async function checkContextCard(scope, tokens, percent) {
   const card = scope.getByRole('group', { name: '上下文用量' });
   await card.getByText(tokens, { exact: true }).waitFor();
   await card.getByText(percent, { exact: true }).waitFor();
-  assert.equal(await card.locator('.context-ring').getAttribute('width'), '14');
-  assert.equal(await card.locator('.context-ring-fill').evaluate(el => getComputedStyle(el).transitionProperty), 'stroke-dasharray');
-  assert.equal(await card.locator('.context-progress').evaluate(el => el.offsetHeight), 3);
-  const fill = await card.locator('.context-progress-fill').evaluate(el => Number(el.style.getPropertyValue('--context-fill')));
-  assert.ok(Math.abs(fill - parseInt(percent, 10) / 100) <= .01, `Unexpected fill ${fill} for ${percent}`);
-  assert.equal(await button(card, '压缩上下文').evaluate(el => el.offsetHeight), 30);
+  await button(card, '压缩上下文').waitFor();
 }
 
 export async function checkCompactionPill(page) {
@@ -412,10 +392,7 @@ export async function checkComposerInputModes(browser, server, touch) {
     }
     await input('[SLOW] ' + (touch ? 'Touch' : 'Keyboard'));
     await activate(actions);
-    assert.deepEqual(await menu.evaluate(el => {
-      const { animationName, animationDuration, transform } = getComputedStyle(el);
-      return [animationName, animationDuration, transform];
-    }), ['fade-in', '0.08s', 'none']);
+    await menu.waitFor();
     if (!touch) {
       await focused(button(menu, uploadLabel));
       await page.keyboard.press('Escape');

@@ -1,7 +1,7 @@
 import { handleApiRequest, parseInput, parseJsonInput } from '@/app/api/handle-request';
-import { deleteSkill, listSkills, toggleSkill } from '@/app/conversations/server/skills';
+import { deleteSkill, listSkills, toggleSkill } from '@/app/skills/server/catalog';
 import { getAppRuntime } from '@/app/runtime';
-import { deleteSkillSchema, skillsQuerySchema, toggleSkillSchema } from '@/app/settings/skills';
+import { deleteSkillSchema, skillsQuerySchema, toggleSkillSchema } from '@/app/skills/schema';
 import { getWorkspace } from '@/app/workspaces/workspaces';
 
 export const runtime = 'nodejs';

@@ -33,7 +33,7 @@
 
 ## 模板的源文件与安装副本
 
-默认配置在项目根目录 `config.default.jsonc`，技能、固定翻译提示词和 HTML 模板的源文件在 `src/` 中，均参与 Git 版本控制。安装入口 `src/app/install.mjs` 将它们按原有相对层次复制到 `templateDir`，例如 `app/translation/skills/paper-translation/assets/paper.html`；Agent 和翻译命令读取安装副本。`configuration.templates` 和 `translation.templates` 返回实际位置。
+默认配置在项目根目录 `config.default.jsonc`，技能、主助手与子助手的系统提示词、翻译提示词和 HTML 模板的源文件在 `src/` 中，均参与 Git 版本控制。安装入口 `src/app/install.mjs` 将它们按原有相对层次复制到 `templateDir`，例如 `app/translation/skills/paper-translation/assets/paper.html`；Agent 和翻译命令读取安装副本。`configuration.templates` 和 `translation.templates` 返回实际位置。
 
 `npm ci` / `npm install` 以及两个一键安装脚本都会准备这些资源。单独执行 `node src/app/install.mjs` 可以更新模板而不重新安装依赖。个人运行配置仅缺失时创建；模板副本每次安装从 Git 源文件更新。长期修改默认技能、提示词或 HTML 模板时，编辑 `projectRoot/src/` 中对应源文件，再执行资源安装，不只改会被重装覆盖的副本。
 

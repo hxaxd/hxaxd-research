@@ -63,6 +63,7 @@ export async function startWorkbenchServer(settings = {}, { pdfAssets = false } 
     await start();
     return {
       api, createWorkspace, dataDir, templateDir, get origin() { return origin; }, get output() { return output; },
+      disconnect() { child.send('disconnect'); },
       async restart() { await stop(); await start(); },
       close,
     };

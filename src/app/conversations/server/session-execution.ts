@@ -1,10 +1,9 @@
 import 'server-only';
 
-import { createHash } from 'node:crypto';
 import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 
 import type { AppConfig } from '@/app/config.mjs';
-import type { ReaderController } from '@/app/files/server/reader';
+import type { ReaderController } from '@/app/reader/server/reader';
 import { text as t } from '@/app/i18n/server.mjs';
 import type { ModelProviders } from '@/app/models/server/providers';
 import { readAssistantPrompt } from '@/app/settings/server/assistant-prompt';
@@ -12,13 +11,13 @@ import { readWorkspaceMemory } from '@/app/workspaces/server/memory';
 import { ApiError, isApiError } from '@/shared/http/api-error';
 
 import type { CompactConversation, ConversationRun, ConversationSnapshot, UserQuestion } from '../schema';
-import { skillCommandPrefix } from '../skill-command';
+import { skillCommandPrefix } from '@/app/skills/commands';
 import { openConversation } from './conversations';
 import { readConversationHistory, submissionEntryType } from './history';
 import { mapPiEvent } from './pi-events';
-import { createPiSession } from './session';
+import { createPiSession, readSessionPrompts } from './session';
 import type { PendingSubmission } from './session-submissions';
-import { activeSkills } from './skills';
+import { activeSkills } from '@/app/skills/server/catalog';
 
 export type SessionExecutionState = {
   snapshot: ConversationSnapshot;
@@ -61,15 +60,16 @@ export class SessionExecution {
     const selection = await this.providers.resolve(input.model, signal);
     if (input.clips?.length && !selection.model.input.includes('image'))
       throw new ApiError(400, 'image_not_supported', t('models.noImages'));
+    const prompts = readSessionPrompts(this.config.templateDir);
     const additionalPrompt = readAssistantPrompt(this.config.dataDir);
     const { memory } = readWorkspaceMemory(this.config.workspaceDir, conversation.workspaceId);
     const skills = activeSkills(this.config, conversation.workspaceId);
-    const fingerprint = skills.map(({ entry, mtimeMs }) => [entry.id, entry.path, mtimeMs]).sort();
-    const sessionSignature = createHash('sha256').update(JSON.stringify([additionalPrompt, memory, fingerprint])).digest('hex');
+    const fingerprint = skills.map(({ entry, mtimeMs }) => [entry.id, entry.path, mtimeMs]);
+    const sessionSignature = JSON.stringify([prompts, additionalPrompt, memory, fingerprint]);
     if (record.session?.signature !== sessionSignature) {
       const agent = await createPiSession(
         this.config, selection, conversation.workspaceId, conversation.id, this.reader,
-        { additionalPrompt, memory, skills: skills.map(({ skill }) => skill) },
+        { prompts, additionalPrompt, memory, skills: skills.map(({ skill }) => skill) },
         ask,
         record.session?.agent.sessionManager,
       );

@@ -14,20 +14,21 @@ const conversationActivitySchema = z.object({
   queueCount: z.number().int().nonnegative().optional(),
 });
 export type ConversationActivity = z.infer<typeof conversationActivitySchema>;
-const activityUpdateSchema = z.object({ conversationId: idSchema, activity: conversationActivitySchema });
-export const workspaceConversationEventSchema = z.union([
-  z.object({ activities: z.array(activityUpdateSchema) }),
-  activityUpdateSchema,
-  z.object({ conversationId: idSchema, removed: z.literal(true) }),
-]);
-export type WorkspaceConversationEvent = z.infer<typeof workspaceConversationEventSchema>;
-
 export const conversationSchema = createConversationSchema.extend({
   activity: conversationActivitySchema.optional(),
   workspaceId: idSchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 });
+const activityUpdateSchema = z.object({ conversationId: idSchema, activity: conversationActivitySchema });
+export const workspaceConversationEventSchema = z.union([
+  z.object({ conversations: z.array(conversationSchema) }),
+  z.object({ conversation: conversationSchema }),
+  activityUpdateSchema,
+  z.object({ conversationId: idSchema, removed: z.literal(true) }),
+]);
+export type WorkspaceConversationEvent = z.infer<typeof workspaceConversationEventSchema>;
+
 const assistantQuoteSchema = z.object({ messageId: z.string().min(1).max(128), text: quoteTextSchema });
 export const maxTextQuotes = 12;
 export const textQuotesSchema = z.array(z.union([assistantQuoteSchema, textQuoteSchema])).max(maxTextQuotes);

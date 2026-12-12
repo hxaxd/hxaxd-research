@@ -273,7 +273,7 @@
     "textLoading": "文本加载中",
     "truncated": "文本预览已截断",
     "noText": "这些页面没有可提取文字",
-    "reconnecting": "文件监听重连中",
+    "reconnecting": "正在重新连接工作区",
     "selectedFiles": "已选 {count} 个文件",
     "unmarkPaper": "取消论文标记",
     "markedPaper": "已标记为论文",

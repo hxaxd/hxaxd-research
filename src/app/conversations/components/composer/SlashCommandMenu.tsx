@@ -4,7 +4,7 @@ import { Minimize2, Sparkles } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { skillCommandPrefix, type SkillCommand } from '../../skill-command';
+import { skillCommandPrefix, type SkillCommand } from '@/app/skills/commands';
 
 const compactCommand = '/compact';
 

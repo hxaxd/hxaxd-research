@@ -8,7 +8,7 @@ import { Type } from 'typebox';
 
 import { getWorkspaceContext } from '@/app/workspaces/workspaces';
 import { translationContext } from '@/app/translation/runtime';
-import { workspaceSkillsDir } from '../skills';
+import { workspaceSkillsDir } from '@/app/skills/server/catalog';
 
 export function workspaceContextTool(config: AppConfig, workspaceId: string) {
   return defineTool({

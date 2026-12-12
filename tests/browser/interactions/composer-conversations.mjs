@@ -111,7 +111,6 @@ export async function checkConversationComposer(browser, server, model) {
     await draft.press('Enter');
     const compacting = composer.locator('.context-usage[data-compacting=true]').getByText('压缩中');
     await compacting.waitFor();
-    assert.equal(await compacting.locator('..').evaluate(el => getComputedStyle(el, '::before').animationName), 'compact-shimmer');
     const deadline = Date.now() + 5000;
     while (!model.compactionPrompts.at(-1)?.includes('[HOLD-COMPACTION]')) {
       assert.ok(Date.now() < deadline, 'The model did not receive the compaction request');

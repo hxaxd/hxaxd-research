@@ -5,9 +5,10 @@ import type { ModelRuntime, SessionManager } from '@earendil-works/pi-coding-age
 import { text as t } from '@/app/i18n/server.mjs';
 import { ApiError } from '@/shared/http/api-error';
 
-import type { ConversationActivity, ConversationSnapshot, UserQuestion, WorkspaceConversationEvent } from '../schema';
+import type { Conversation, ConversationActivity, ConversationSnapshot, UserQuestion, WorkspaceConversationEvent } from '../schema';
+import { isRunning } from '../task-status';
 import { toolArgumentSummary } from '../tool-summary';
-import { openConversation } from './conversations';
+import { listConversations, openConversation } from './conversations';
 import { readConversationHistory, readHistoryContextUsage } from './history';
 import { sessionUsage, type SessionExecutionState } from './session-execution';
 import { queuedMessage, type PendingSubmission } from './session-submissions';
@@ -41,7 +42,7 @@ export class ConversationSubscriptions {
 
   lastRun(key: string) { return this.recent.get(key)?.run ?? null; }
 
-  activityFor(workspaceId: string, id: string): ConversationActivity {
+  private activityFor(workspaceId: string, id: string): ConversationActivity {
     const key = `${workspaceId}/${id}`;
     const record = this.conversations.get(key);
     const run = (record?.snapshot ?? this.recent.get(key))?.run;
@@ -51,7 +52,7 @@ export class ConversationSubscriptions {
       if (record.snapshot.compacting) return { state: 'compacting', startedAt: record.compactionStartedAt ?? startedAt };
       const question = record.questions.size ? [...record.questions.values()].at(-1)?.question : undefined;
       if (question) return { state: 'waiting', detail: question.prompt, startedAt, queueCount };
-      if (record.execution || run?.status === 'accepted' || run?.status === 'running') {
+      if (record.execution || isRunning(run)) {
         const tool = record.snapshot.messages.findLast(message => message.pending);
         return { state: 'running', detail: tool ? (toolArgumentSummary(tool) || tool.toolName || '').slice(0, 200) : '', startedAt, queueCount };
       }
@@ -60,21 +61,38 @@ export class ConversationSubscriptions {
     return { state: 'idle' };
   }
 
-  workspaceActivities(workspaceId: string) {
-    const prefix = `${workspaceId}/`;
-    return [...new Set([...this.conversations.keys(), ...this.recent.keys()])].flatMap(key => {
-      if (!key.startsWith(prefix) || this.conversations.get(key)?.removing) return [];
-      const conversationId = key.slice(prefix.length);
-      const activity = this.activityFor(workspaceId, conversationId);
-      return activity.state === 'idle' ? [] : [{ conversationId, activity }];
-    });
+  private withActivity(item: Conversation) {
+    return { ...item, activity: this.activityFor(item.workspaceId, item.id) };
   }
 
-  subscribeWorkspace(workspaceId: string, listener: WorkspaceListener) {
-    const listeners = this.workspaces.get(workspaceId) ?? new Set();
+  async list(workspaceId: string) {
+    const conversations = await listConversations(this.workspaceDir, workspaceId);
+    return conversations.map(item => this.withActivity(item));
+  }
+
+  subscribeWorkspace(workspaceId: string, send: WorkspaceListener, onError: (error: unknown) => void) {
+    // A missing conversation in the initial snapshot causes the client to discard its draft.
+    let changes: Map<string, Conversation | null> | undefined = new Map();
+    const listener: WorkspaceListener = event => {
+      if (!changes) return send(event);
+      if ('conversation' in event) changes.set(event.conversation.id, event.conversation);
+      if ('removed' in event) changes.set(event.conversationId, null);
+    };
+    const listeners = this.workspaces.get(workspaceId) ?? new Set<WorkspaceListener>();
     listeners.add(listener);
     this.workspaces.set(workspaceId, listeners);
+    listConversations(this.workspaceDir, workspaceId).then(items => {
+      if (!changes) return;
+      const byId = new Map(items.map(item => [item.id, item]));
+      for (const [id, item] of changes) {
+        if (item) byId.set(id, item);
+        else byId.delete(id);
+      }
+      changes = undefined;
+      send({ conversations: Array.from(byId.values(), item => this.withActivity(item)) });
+    }).catch(onError);
     return () => {
+      changes = undefined;
       listeners.delete(listener);
       if (!listeners.size) this.workspaces.delete(workspaceId);
     };
@@ -82,6 +100,11 @@ export class ConversationSubscriptions {
 
   private publish(workspaceId: string, event: WorkspaceConversationEvent) {
     for (const listener of this.workspaces.get(workspaceId) ?? []) listener(event);
+  }
+
+  changed(conversation: Conversation) {
+    this.publish(conversation.workspaceId, { conversation: this.withActivity(conversation) });
+    return conversation;
   }
 
   remove(workspaceId: string, id: string) {
@@ -170,12 +193,10 @@ export class ConversationSubscriptions {
     this.recent.delete(key);
     this.recent.set(key, { revision, run, error });
     if (this.recent.size > recentConversationLimit) {
-      const oldest = this.recent.keys().next();
-      if (!oldest.done) {
-        this.recent.delete(oldest.value);
-        const [workspaceId, conversationId] = oldest.value.split('/');
-        if (!this.conversations.has(oldest.value)) this.publish(workspaceId, { conversationId, activity: { state: 'idle' } });
-      }
+      const oldest = this.recent.keys().next().value!;
+      this.recent.delete(oldest);
+      const [workspaceId, conversationId] = oldest.split('/');
+      if (!this.conversations.has(oldest)) this.publish(workspaceId, { conversationId, activity: { state: 'idle' } });
     }
   }
 }

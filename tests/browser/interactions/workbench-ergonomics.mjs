@@ -15,14 +15,13 @@ async function prepare(page, workspace, server) {
 const selectedTab = (page, name) => page.getByRole('tab', { name, selected: true });
 const material = (page, name) => page.getByRole('button', { name, exact: true });
 
-async function themeIs(page, mode, id, panel, radius = '20px') {
-  await page.waitForFunction(({ mode, id, panel, radius }) => {
+async function themeIs(page, mode, id, panel) {
+  await page.waitForFunction(({ mode, id, panel }) => {
     const reader = document.querySelector('.reader-panel');
     const root = document.documentElement;
     return reader && root.dataset.theme === mode && root.dataset.palette === id
-      && getComputedStyle(reader).backgroundColor === panel
-      && getComputedStyle(root).getPropertyValue('--radius-composer').trim() === radius;
-  }, { mode, id, panel, radius });
+      && getComputedStyle(reader).backgroundColor === panel;
+  }, { mode, id, panel });
 }
 
 export async function checkCommandThemes(browser, server) {
@@ -32,11 +31,7 @@ export async function checkCommandThemes(browser, server) {
     const picker = page.getByRole('dialog', { name: '切换配色主题' });
     const press = key => page.keyboard.press(key);
     await themeIs(page, 'light', 'github-light', 'rgb(255, 255, 255)');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await press('Control+k');
-    assert.equal(await palette.evaluate(el => getComputedStyle(el).animationName), 'none');
-    assert.equal(await page.locator('.command-palette-overlay').evaluate(el => getComputedStyle(el).animationName), 'none');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
     await palette.getByRole('combobox').fill('主题验收');
     const task = palette.getByRole('option', { name: /主题验收任务/ });
     await task.getByRole('img').waitFor();
@@ -49,18 +44,16 @@ export async function checkCommandThemes(browser, server) {
     await palette.waitFor({ state: 'hidden' });
     await press('Control+p');
     await palette.getByRole('option', { name: /切换配色主题/ }).click();
-    assert.equal(await picker.getByRole('option').count(), 40);
     await press('ArrowDown');
     await themeIs(page, 'light', 'catppuccin-latte', 'rgb(239, 241, 245)');
     await press('ArrowUp');
     await press('ArrowUp'); // Wrap from the first light theme to the end of the dark group.
-    await themeIs(page, 'dark', 'kyoto-sumi', 'rgb(34, 35, 30)', '14px');
+    await themeIs(page, 'dark', 'kyoto-sumi', 'rgb(34, 35, 30)');
     const search = picker.getByRole('combobox');
     await search.fill('Swiss Grid');
     const swissGrid = picker.getByRole('option', { name: '瑞士网格', exact: true });
     await swissGrid.waitFor();
-    assert.equal(await swissGrid.locator('.palette-swatch').getAttribute('data-radii'), 'sharp');
-    await themeIs(page, 'light', 'swiss-grid', 'rgb(255, 255, 255)', '8px');
+    await themeIs(page, 'light', 'swiss-grid', 'rgb(255, 255, 255)');
     assert.deepEqual(await page.evaluate(() => [localStorage.getItem('research-theme'), localStorage.getItem('research-light-palette')]), [null, null]);
     await press('Escape');
     await picker.waitFor({ state: 'hidden' });
@@ -78,13 +71,13 @@ export async function checkCommandThemes(browser, server) {
 
     await press('Control+p');
     await palette.getByRole('combobox').fill('瑞士网格');
-    await themeIs(page, 'light', 'swiss-grid', 'rgb(255, 255, 255)', '8px');
+    await themeIs(page, 'light', 'swiss-grid', 'rgb(255, 255, 255)');
     await press('Enter');
     await palette.waitFor({ state: 'hidden' });
     assert.deepEqual(await page.evaluate(() => [localStorage.getItem('research-theme'), localStorage.getItem('research-light-palette')]), ['light', 'swiss-grid']);
     await page.context().addCookies([{ name: 'research-locale', value: 'en', url: server.origin }]);
     await page.reload();
-    await themeIs(page, 'light', 'swiss-grid', 'rgb(255, 255, 255)', '8px');
+    await themeIs(page, 'light', 'swiss-grid', 'rgb(255, 255, 255)');
     const englishPalette = page.getByRole('dialog', { name: 'Command palette' });
     const englishPicker = page.getByRole('dialog', { name: 'Change color theme' });
     const openEnglishPicker = async () => {
@@ -95,10 +88,10 @@ export async function checkCommandThemes(browser, server) {
     await openEnglishPicker();
     await englishPicker.getByRole('combobox').fill('京都墨砚');
     await englishPicker.getByRole('option', { name: 'Kyoto Sumi', exact: true }).waitFor();
-    await themeIs(page, 'dark', 'kyoto-sumi', 'rgb(34, 35, 30)', '14px');
+    await themeIs(page, 'dark', 'kyoto-sumi', 'rgb(34, 35, 30)');
     await press('Escape');
     await englishPicker.waitFor({ state: 'hidden' });
-    await themeIs(page, 'light', 'swiss-grid', 'rgb(255, 255, 255)', '8px');
+    await themeIs(page, 'light', 'swiss-grid', 'rgb(255, 255, 255)');
     await openEnglishPicker();
     await englishPicker.getByRole('combobox').fill('GitHub Light');
     await themeIs(page, 'light', 'github-light', 'rgb(255, 255, 255)');

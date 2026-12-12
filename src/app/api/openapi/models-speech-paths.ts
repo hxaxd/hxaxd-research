@@ -34,7 +34,7 @@ import {
   skillsQuerySchema,
   skillsSchema,
   toggleSkillSchema,
-} from '@/app/settings/skills';
+} from '@/app/skills/schema';
 import { registerJsonPaths } from './json-paths';
 
 export function registerConnectionJsonPaths(registry: OpenAPIRegistry) {

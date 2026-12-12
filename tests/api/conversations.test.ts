@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
 import type { Conversation, ConversationSnapshot, SendMessage } from '@/app/conversations/schema';
 import type { TextQuote } from '@/app/files/schema';
-import type { SkillsSettingsData } from '@/app/settings/skills';
+import type { SkillsSettingsData } from '@/app/skills/schema';
 import { startModelServer } from '../support/model-server';
 import { json, startWorkbenchServer } from '../support/workbench-server.mjs';
 import { subscribe } from '../support/server-events';
@@ -90,11 +90,11 @@ test('file editing persists, duplicate sends do not repeat work, and conversatio
 });
 
 test('workspace activity streams running, waiting, answer, completion and removal without streaming text deltas', async () => {
-  const url = server.origin + '/api' + workspace.resource + '/files/events';
+  const url = server.origin + '/api' + workspace.resource + '/events';
   const events = await subscribe(url, 'conversation');
   try {
     expect(await activity()).toEqual({ state: 'idle' });
-    expect(await events.read()).toEqual({ activities: [] });
+    expect(await events.read()).toMatchObject({ conversations: [{ id: conversationId, name: '讨论', activity: { state: 'idle' } }] });
     expect((await message('[ASK]')).status).toBe(202);
     expect(await events.read()).toMatchObject({ conversationId, activity: { state: 'running', detail: '', startedAt: expect.any(String) } });
     let event;
@@ -103,7 +103,7 @@ test('workspace activity streams running, waiting, answer, completion and remova
     expect(event).toMatchObject({ conversationId, activity: waiting });
     expect(await activity()).toMatchObject(waiting);
     const reconnect = await subscribe(url, 'conversation');
-    try { expect(await reconnect.read()).toMatchObject({ activities: [{ conversationId, activity: waiting }] }); }
+    try { expect(await reconnect.read()).toMatchObject({ conversations: [{ id: conversationId, activity: waiting }] }); }
     finally { reconnect.close(); }
     await expect.poll(async () => (await snapshot()).messages.some(item => item.question)).toBe(true);
     const question = (await snapshot()).messages.find(item => item.question)!.question!;
@@ -723,7 +723,7 @@ test('assistant excerpts reach the model and retain their source after a restart
 
 test('opening a document from a conversation tells the workspace reader which file and page to display', async () => {
   await writeFile(path.join(workspace.directory, 'paper.pdf'), '%PDF-1.7');
-  const events = await subscribe(server.origin + '/api' + workspace.resource + '/files/events', 'reader');
+  const events = await subscribe(server.origin + '/api' + workspace.resource + '/events', 'reader');
   try {
     expect((await message('[OPEN]')).status).toBe(202);
     await waitForRun();

@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 
 import { PiSessionRegistry } from '@/app/conversations/server/session-registry';
 import { ModelProviders } from '@/app/models/server/providers';
-import { ReaderController } from '@/app/files/server/reader';
+import { ReaderController } from '@/app/reader/server/reader';
 import { Speech } from '@/app/speech/server/speech';
 
 import { readAppConfig } from './config.mjs';

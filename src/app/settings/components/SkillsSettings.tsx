@@ -7,7 +7,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { skillsChangedEvent, skillsUrl, type SkillEntry, type SkillsSettingsData } from '@/app/settings/skills';
+import { skillsChangedEvent, skillsUrl, type SkillEntry, type SkillsSettingsData } from '@/app/skills/schema';
 import { requestJson } from '@/shared/http/request-json';
 
 export function SkillsSettings() {

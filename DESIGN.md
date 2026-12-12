@@ -51,7 +51,7 @@
 
 工作区与对话切换器点按打开或关闭列表；在当前项旁点按铅笔即可重命名。编辑态与显示态共用一条标题槽位，图标不移位，输入焦点环不覆盖图标或栏边。
 
-右栏的任务按钮在栏内切换工作流和任务列表，不改变材料栏或阅读区。工作区通过现有文件事件流接收内存中的任务状态；栏头入口和后台任务胶囊提示待确认、执行中、失败与未读。当前任务执行时，上方进度条显示阶段、耗时和本轮真实工具步骤。工具时间线展示子任务状态，成功写入的材料以成果卡打开或并排阅读。消息操作在桌面悬停或聚焦时显现，触屏常显；输入工具栏用环形刻度显示上下文占用。
+右栏的任务按钮在栏内切换工作流和任务列表，不改变材料栏或阅读区。工作区事件流同步材料变化、阅读请求、对话列表与任务状态，重连后按主机的会话列表恢复；栏头入口和后台任务胶囊提示待确认、执行中、失败与未读。当前任务执行时，上方进度条显示阶段、耗时和本轮真实工具步骤。工具时间线展示子任务状态，成功写入的材料以成果卡打开或并排阅读。消息操作在桌面悬停或聚焦时显现，触屏常显；输入工具栏用环形刻度显示上下文占用。
 
 桌面右键为材料行与树空白、阅读标签、消息与文件引用、对话历史空白提供就地操作；嵌套目标只打开最内层菜单。菜单不阻碍一次右击切换目标，核心操作仍可通过点按完成。Shift + 右键、输入和可编辑控件、阅读正文（PDF、Markdown、源码、图片），以及对话中的文字选区、链接和媒体保留浏览器原生菜单。
 
@@ -69,7 +69,7 @@
 | 语音与压缩反馈 | 波形从真实采样更新，不触发布局或逐帧组件渲染；圆环和进度条用 280 毫秒补间，压缩中胶囊仅轻微呼吸 |
 | 减少动态效果 | 跟随系统偏好去掉过渡，浮层只短淡入；语音波形与压缩中胶囊保持静态 |
 
-主题色值分别维护在 [palettes-classic.ts](src/app/settings/palettes-classic.ts) 与 [palettes-design.ts](src/app/settings/palettes-design.ts)，由 [palettes.ts](src/app/settings/palettes.ts) 汇总；首屏外观由 [appearance.ts](src/app/settings/appearance.ts) 应用。排版、表面与时序变量在 [tokens.css](src/app/tokens.css)，基础控件样式位于 [controls/](src/shared/ui/controls/)，由 [globals.css](src/app/globals.css) 按顺序加载。各功能的布局、阅读内容和交互状态随所属组件维护：[消息输入](src/app/conversations/components/composer/ConversationComposer.tsx)、[PDF 页面](src/app/files/components/editor/PdfViewer.tsx)、[PDF 工具栏](src/app/files/components/editor/PdfToolbar.tsx)和 [PDF 大纲](src/app/files/components/editor/PdfOutline.tsx)。
+主题色值分别维护在 [palettes-classic.ts](src/app/settings/palettes-classic.ts) 与 [palettes-design.ts](src/app/settings/palettes-design.ts)，由 [palettes.ts](src/app/settings/palettes.ts) 汇总；首屏外观由 [appearance.ts](src/app/settings/appearance.ts) 应用。排版、表面与时序变量在 [tokens.css](src/app/tokens.css)，基础控件样式位于 [controls/](src/shared/ui/controls/)，由 [globals.css](src/app/globals.css) 按顺序加载。各功能的布局、阅读内容和交互状态随所属组件维护：[消息输入](src/app/conversations/components/composer/ConversationComposer.tsx)、[PDF 页面](src/app/reader/components/PdfViewer.tsx)、[PDF 工具栏](src/app/reader/components/PdfToolbar.tsx)和 [PDF 大纲](src/app/reader/components/PdfOutline.tsx)。
 
 浏览器回归覆盖桌面与触屏布局、缩放、草稿和设置导航，以及选段进入草稿、从模型菜单进入并返回设置、命令搜索、文本保存与磁盘冲突、材料改名删除与标签联动、流式回复与阅读位置。配色回归逐套检查真实控件的文字对比度，并核对预览中的三栏底色。[布局回归](tests/browser/workbench-layout.mjs) · [跨组件操作](tests/browser/interactions/) · [对话滚动](tests/browser/conversation-scroll.mjs) · [主题配色](tests/browser/workbench-colors.mjs)
 

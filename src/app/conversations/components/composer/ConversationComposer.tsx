@@ -6,6 +6,7 @@ import { ArrowUp, ListEnd, LoaderCircle, Maximize2, Mic, Minimize2, Square } fro
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { isRunning } from '../../task-status';
 import type { ReadingContext } from '@/app/files/schema';
 import { activeSpeech, speechUnavailable } from '@/app/models/active-speech';
 import type { ThinkingLevel } from '@/app/models/schema';
@@ -15,7 +16,7 @@ import { useSendShortcut } from '@/app/settings/components/use-general-preferenc
 import { requestJson } from '@/shared/http/request-json';
 
 import type { ContextUsage, ConversationRun, QueuedMessage, SendMessage } from '../../schema';
-import type { SkillCommand } from '../../skill-command';
+import type { SkillCommand } from '@/app/skills/commands';
 import { ComposerActionsMenu } from './ComposerActionsMenu';
 import { ComposerAttachments } from './ComposerAttachments';
 import { ComposerDictationBar } from './ComposerDictationBar';
@@ -87,7 +88,7 @@ export function ConversationComposer({
     wasDictating.current = dictating;
   }, [dictating]);
 
-  const running = run?.status === 'accepted' || run?.status === 'running';
+  const running = isRunning(run);
   const queued = running || queue.length > 0;
   const compactMatch = /^\/compact(?:\s+([\s\S]*))?$/.exec(text.trim());
   const slash = useSlashCommandMenu({ text, skillCommands, enabled: !submitting && !dictating, onChoose: chooseSkill,

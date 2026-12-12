@@ -6,11 +6,12 @@ import type { ModelRuntime } from '@earendil-works/pi-coding-agent';
 
 import type { ModelProviders } from '@/app/models/server/providers';
 import type { AppConfig } from '@/app/config.mjs';
-import type { ReaderController } from '@/app/files/server/reader';
+import type { ReaderController } from '@/app/reader/server/reader';
 import { ApiError } from '@/shared/http/api-error';
 
-import type { CompactConversation, ConversationRun, ConversationSnapshot, UserQuestion } from '../schema';
-import { deleteConversation, openConversation, renameConversation } from './conversations';
+import type { CompactConversation, ConversationRun, ConversationSnapshot, WorkspaceConversationEvent, UserQuestion } from '../schema';
+import { isRunning } from '../task-status';
+import { createConversation, deleteConversation, openConversation, renameConversation, requireConversation } from './conversations';
 import { savedSubmissionDigest } from './history';
 import { buildReadingContext } from './reading-context';
 import { SessionExecution } from './session-execution';
@@ -41,12 +42,16 @@ export class PiSessionRegistry {
     return this.subscriptions.subscribe(workspaceId, id, runtime, listener);
   }
 
-  activityFor(workspaceId: string, id: string) { return this.subscriptions.activityFor(workspaceId, id); }
+  list(workspaceId: string) {
+    return this.subscriptions.list(workspaceId);
+  }
 
-  workspaceActivities(workspaceId: string) { return this.subscriptions.workspaceActivities(workspaceId); }
+  create(workspaceId: string, input: { id: string; name: string }) {
+    return this.subscriptions.changed(createConversation(this.config.workspaceDir, workspaceId, input));
+  }
 
-  subscribeWorkspace(workspaceId: string, listener: Parameters<ConversationSubscriptions['subscribeWorkspace']>[1]) {
-    return this.subscriptions.subscribeWorkspace(workspaceId, listener);
+  subscribeWorkspace(workspaceId: string, send: (event: WorkspaceConversationEvent) => void, onError: (error: unknown) => void) {
+    return this.subscriptions.subscribeWorkspace(workspaceId, send, onError);
   }
 
   async send(workspaceId: string, id: string, input: PendingSubmission['input']) {
@@ -87,7 +92,7 @@ export class PiSessionRegistry {
   }
 
   removeQueued(workspaceId: string, id: string, messageId: string) {
-    openConversation(this.config.workspaceDir, workspaceId, id);
+    requireConversation(this.config.workspaceDir, workspaceId, id);
     return this.removeFromQueue(`${workspaceId}/${id}`, messageId);
   }
 
@@ -103,7 +108,7 @@ export class PiSessionRegistry {
   }
 
   resumeQueue(workspaceId: string, id: string) {
-    openConversation(this.config.workspaceDir, workspaceId, id);
+    requireConversation(this.config.workspaceDir, workspaceId, id);
     const conversation = { workspaceId, id };
     const record = this.subscriptions.get(`${workspaceId}/${id}`);
     if (!record || record.execution || record.removing) return null;
@@ -129,12 +134,12 @@ export class PiSessionRegistry {
   }
 
   async answer(workspaceId: string, id: string, questionId: string, answer: string | null) {
-    openConversation(this.config.workspaceDir, workspaceId, id);
+    requireConversation(this.config.workspaceDir, workspaceId, id);
     const record = this.subscriptions.get(`${workspaceId}/${id}`);
-    const finish = record?.questions.get(questionId)?.finish;
-    if (!finish) throw new ApiError(409, 'question_closed', t('errors.questionClosed'));
-    if (answer === null) await this.stop(workspaceId, id, record!.snapshot.run!.id);
-    else finish(answer);
+    const question = record?.questions.get(questionId);
+    if (!record || !question) throw new ApiError(409, 'question_closed', t('errors.questionClosed'));
+    if (answer === null) await this.stopRun(workspaceId, id, record.snapshot.run!.id);
+    else question.finish(answer);
     return { accepted: true };
   }
 
@@ -252,16 +257,20 @@ export class PiSessionRegistry {
     const record = this.subscriptions.get(`${workspaceId}/${id}`);
     if (record?.removing) throw new ApiError(404, 'not_found', t('errors.conversationMissing'));
     const manager = record?.session?.agent.sessionManager;
-    return renameConversation(this.config.workspaceDir, workspaceId, id, name, manager);
+    return this.subscriptions.changed(renameConversation(this.config.workspaceDir, workspaceId, id, name, manager));
   }
 
   async stop(workspaceId: string, id: string, runId: string, pending = false) {
-    openConversation(this.config.workspaceDir, workspaceId, id);
+    requireConversation(this.config.workspaceDir, workspaceId, id);
+    return this.stopRun(workspaceId, id, runId, pending);
+  }
+
+  private async stopRun(workspaceId: string, id: string, runId: string, pending = false) {
     const key = `${workspaceId}/${id}`;
     const record = this.subscriptions.get(key);
     const run = record?.snapshot.run;
     const execution = record?.execution;
-    if (record && run?.id === runId && execution && (run.status === 'accepted' || run.status === 'running')) {
+    if (record && run?.id === runId && execution && isRunning(run)) {
       record.controller?.abort();
       await record.session?.agent.abort();
       await execution;

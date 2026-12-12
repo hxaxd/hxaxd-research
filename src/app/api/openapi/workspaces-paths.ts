@@ -139,11 +139,11 @@ export function registerWorkspaceEventsPath(registry: OpenAPIRegistry) {
   const params = z.object({ workspaceId: idSchema });
   registry.registerPath({
     method: 'get',
-    path: `${prefix}/files/events`,
+    path: `${prefix}/events`,
     request: { params },
     responses: {
       200: {
-        description: 'SSE data: changed relative paths; named reader events contain ReaderRequest; named conversation events contain the initial activity list, activity transitions, or removals',
+        description: 'Workspace file changes, reader requests and conversation events including a full list on connection, additions, renames, activity changes and removals',
         content: { 'text/event-stream': { schema: z.string() } },
       },
     },

@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 
-import { listConversations } from '@/app/conversations/server/conversations';
-import { listSkillCommands } from '@/app/conversations/server/skills';
+import { listSkillCommands } from '@/app/skills/server/catalog';
 import {
   getWorkspace,
   listWorkspaces,
@@ -10,7 +9,7 @@ import { getAppRuntime } from '@/app/runtime';
 import { isApiError } from '@/shared/http/api-error';
 import { idSchema } from '@/shared/schema';
 
-import { readWorkbenchLocation } from './workbench-location';
+import { readWorkbenchLocation } from '../workbench-location';
 import { Workbench } from './Workbench';
 
 export const runtime = 'nodejs';
@@ -33,10 +32,7 @@ export default async function WorkspacePage({
     if (isApiError(error) && error.status === 404) notFound();
     throw error;
   }
-  const conversations = await listConversations(
-    app.config.workspaceDir,
-    workspaceId,
-  );
+  const conversations = await app.sessions.list(workspaceId);
   const issues: string[] = [];
   const workspaces = listWorkspaces(app.config.workspaceDir, issues);
   const query = new URLSearchParams();
@@ -50,7 +46,7 @@ export default async function WorkspacePage({
       initialWorkspace={workspace}
       workspaces={workspaces}
       workspaceIssues={issues}
-      initialConversations={conversations.map(item => ({ ...item, activity: app.sessions.activityFor(workspaceId, item.id) }))}
+      initialConversations={conversations}
       initialSkillCommands={listSkillCommands(app.config, workspaceId)}
       initialLocation={location}
     />

@@ -1,18 +1,17 @@
 'use client';
 
-import '../conversations.css';
 import './ConversationMessages.css';
 
 import { ChevronDown, MessageSquare, Minimize2, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { ContextMenu, ContextMenuItem } from '@/shared/ui/ContextMenu';
 import { Markdown } from '@/shared/ui/Markdown';
 import type { ReadingContext } from '@/app/files/schema';
-import { resolveWorkspaceLink } from '@/app/files/workspace-link';
+import { resolveWorkspaceLink } from '@/app/reader/workspace-link';
 
+import { isRunning } from '../task-status';
 import type { AssistantQuote, ChatMessage, ConversationSnapshot, SendMessage } from '../schema';
 import type { Delivery } from './use-message-delivery';
 import { DeliverableCards, deliverablePaths } from './DeliverableCards';
@@ -78,7 +77,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   const runId = snapshot?.run?.id;
   const hasRunDelivery = runId !== undefined && deliveries.has(runId);
   const showRunNotice = runId !== dismissedRun && !hasRunDelivery;
-  const running = status === 'accepted' || status === 'running';
+  const running = isRunning(snapshot?.run);
   const last = messages.at(-1);
   const streamingId = running && last?.role === 'assistant' ? last.id : null;
   const components = useMemo<NonNullable<Parameters<typeof Markdown>[0]['components']>>(() => ({

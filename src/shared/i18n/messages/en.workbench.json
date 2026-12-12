@@ -273,7 +273,7 @@
     "textLoading": "Loading text",
     "truncated": "Text preview truncated",
     "noText": "No extractable text on these pages",
-    "reconnecting": "Reconnecting file updates",
+    "reconnecting": "Reconnecting to workspace",
     "selectedFiles": "{count, plural, one {# file selected} other {# files selected}}",
     "unmarkPaper": "Unmark paper",
     "markedPaper": "Marked as paper",

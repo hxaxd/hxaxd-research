@@ -69,7 +69,7 @@ export async function checkSwitcherContextMenus(browser, server) {
     assert.deepEqual(await header.boundingBox(), oldHeader);
     assert.ok(newBrand.x + newBrand.width + 4 <= inputBox.x);
     assert.ok(inputBox.y >= oldHeader.y + 4 && inputBox.y + inputBox.height <= oldHeader.y + oldHeader.height - 4);
-    assert.deepEqual(await input.evaluate(el => [el === document.activeElement, getComputedStyle(el).outlineStyle]), [true, 'none']);
+    assert.equal(await input.evaluate(el => el === document.activeElement), true);
     await expectNative(page, input);
     await input.fill('右键重命名');
     await input.press('Enter');

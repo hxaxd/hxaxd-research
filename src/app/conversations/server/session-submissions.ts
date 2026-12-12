@@ -48,8 +48,7 @@ export class SubmissionReceipts {
   remember(key: string, receipt: Receipt | null) {
     this.receipts.set(key, receipt);
     if (this.receipts.size > receiptLimit) {
-      const oldest = this.receipts.keys().next();
-      if (!oldest.done) this.receipts.delete(oldest.value);
+      this.receipts.delete(this.receipts.keys().next().value!);
     }
   }
 

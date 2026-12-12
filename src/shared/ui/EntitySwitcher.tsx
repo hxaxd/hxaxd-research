@@ -11,7 +11,7 @@ import { useTranslations } from 'use-intl';
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from './ContextMenu';
 import { DeleteEntityDialog } from './DeleteEntityDialog';
 
-export function EntitySwitcher({
+export function EntitySwitcher<Item extends { id: string; name: string }>({
   value,
   label,
   nameLabel,
@@ -30,7 +30,7 @@ export function EntitySwitcher({
   value: string;
   label: string;
   nameLabel: string;
-  items: { id: string; name: string }[];
+  items: Item[];
   onSelect: (id: string) => void;
   onCreate: () => void;
   createLabel: string;
@@ -39,7 +39,7 @@ export function EntitySwitcher({
   deleteLabel?: (name: string) => string;
   deleteActionLabel?: string;
   leading?: ReactNode;
-  itemStatus?: (id: string) => ReactNode;
+  itemStatus?: (item: Item) => ReactNode;
   className?: string;
 }) {
   const t = useTranslations();
@@ -182,7 +182,7 @@ export function EntitySwitcher({
             {items.map(item => {
               const select = <button className="menu-item" key={item.id} aria-pressed={item.id === value} disabled={deleting}
                 title={item.name} onClick={() => { onSelect(item.id); changeOpen(false); }}>
-                <span className="entity-switcher-item-name">{item.name}</span>{itemStatus?.(item.id)}{item.id === value && <Check size={15} aria-hidden="true" />}
+                <span className="entity-switcher-item-name">{item.name}</span>{itemStatus?.(item)}{item.id === value && <Check size={15} aria-hidden="true" />}
               </button>;
               const label = onDelete && deleteLabel?.(item.name);
               if (!label && item.id !== value) return select;

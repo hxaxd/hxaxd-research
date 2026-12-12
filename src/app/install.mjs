@@ -1,18 +1,13 @@
 import { cpSync, existsSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { builtinSkillDirs } from './skills/builtin.mjs';
 import { initializeConfig, readAppConfig } from './config.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 initializeConfig(root);
 const { templateDir, userSkillsDir } = readAppConfig(root);
-const templates = [
-  'app/settings/skills',
-  'app/latex/skills',
-  'app/translation/skills',
-  'app/conversations/skills',
-  'app/translation/prompts',
-];
+const templates = [...builtinSkillDirs, 'app/conversations/prompts', 'app/translation/prompts'];
 
 function contains(directory, child) {
   const relative = path.relative(directory, child);

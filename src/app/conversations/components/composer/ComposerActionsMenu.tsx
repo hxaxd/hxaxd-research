@@ -9,7 +9,7 @@ import { useFileList } from '@/app/files/use-file-list';
 import { parentDirectory } from '@/app/files/workspace-drag';
 
 import type { ContextUsage } from '../../schema';
-import { skillCommandPrefix, type SkillCommand } from '../../skill-command';
+import { skillCommandPrefix, type SkillCommand } from '@/app/skills/commands';
 import { ContextUsageDetails } from './ContextUsageIndicator';
 
 type View = 'main' | 'files' | 'skills';

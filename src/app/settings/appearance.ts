@@ -1,3 +1,4 @@
+import { readPreference } from './browser-preferences';
 import { colorModes, palettes, palettesByMode, type ColorMode, type Palette, type PaletteRadii } from './palettes';
 
 export type ThemeSettings = { palette: string; custom: boolean; css: string };
@@ -90,12 +91,8 @@ const appearanceOptions = {
 };
 
 // The page embeds these functions as text, without the variables in this file.
-function readAppearance(options: typeof appearanceOptions, storage?: () => Pick<Storage, 'getItem'>, prefersDark = false) {
+function readAppearance(options: typeof appearanceOptions, getItem: (key: string) => string | null = () => null, prefersDark = false) {
   const { defaults, palettes, themeStoragePrefix } = options;
-  function getItem(key: string) {
-    try { return storage?.().getItem(key); }
-    catch { return undefined; }
-  }
   const savedMode = getItem('research-theme');
   const mode = savedMode === 'light' || savedMode === 'dark' ? savedMode : defaults.mode;
   const resolvedMode: ColorMode = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
@@ -130,7 +127,7 @@ export type Appearance = ReturnType<typeof readAppearance>;
 export const defaultAppearance = readAppearance(appearanceOptions);
 
 export function readBrowserAppearance() {
-  return readAppearance(appearanceOptions, () => localStorage, matchMedia(colorSchemeQuery).matches);
+  return readAppearance(appearanceOptions, readPreference, matchMedia(colorSchemeQuery).matches);
 }
 
 export function applyAppearance(appearance: Appearance) {
@@ -158,4 +155,4 @@ export function applyAppearance(appearance: Appearance) {
 }
 
 export const appearanceScript = `(${applyAppearance.toString()})((${readAppearance.toString()})(` +
-  `${JSON.stringify(appearanceOptions)}, () => localStorage, matchMedia(${JSON.stringify(colorSchemeQuery)}).matches));`;
+  `${JSON.stringify(appearanceOptions)}, (${readPreference.toString()}), matchMedia(${JSON.stringify(colorSchemeQuery)}).matches));`;

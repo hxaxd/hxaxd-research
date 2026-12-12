@@ -214,7 +214,7 @@ export async function checkExpandedDirectoryEvent(browser, server) {
       await mkdir(directory);
       await writeFile(path.join(directory, 'original.txt'), 'Original');
       // Keep a real SSE connection open so an automatic reconnect cannot refresh the whole tree.
-      await page.route(server.origin + '/api' + workspace.resource + '/files/events', route =>
+      await page.route(server.origin + '/api' + workspace.resource + '/events', route =>
         route.fulfill({ status: 307, headers: { location: origin + '/events' } }));
     });
     page = workbench;

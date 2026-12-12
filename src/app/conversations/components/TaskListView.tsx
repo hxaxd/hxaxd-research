@@ -9,7 +9,8 @@ import { CreateEntityDialog } from '@/shared/ui/CreateEntityDialog';
 import { DeleteEntityDialog } from '@/shared/ui/DeleteEntityDialog';
 
 import type { Conversation } from '../schema';
-import { isActiveTask, taskStatus, taskStatusKeys, TaskStatusDot } from './TaskStatusDot';
+import { TaskStatusDot } from './TaskStatusDot';
+import { isActiveTask, taskStatus, taskStatusKeys } from '@/app/conversations/task-status';
 import { taskElapsed, useTaskClock } from './use-task-clock';
 
 export function TaskListView({ tasks, activeId, unread, onOpen, onCreate, onClose, onRename, onStop, onDelete }: {
@@ -32,8 +33,13 @@ export function TaskListView({ tasks, activeId, unread, onOpen, onCreate, onClos
   const [deleteError, setDeleteError] = useState('');
   const [stopError, setStopError] = useState('');
   const sorted = [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const attention = sorted.filter(task => isActiveTask(task.activity?.state) || task.activity?.state === 'failed' || unread.has(task.id));
-  const rest = sorted.filter(task => !attention.includes(task));
+  const attention: Conversation[] = [];
+  const rest: Conversation[] = [];
+  for (const task of sorted) {
+    const status = taskStatus(task, unread);
+    if (isActiveTask(status) || status === 'failed' || status === 'unread') attention.push(task);
+    else rest.push(task);
+  }
   const now = useTaskClock(tasks.some(task => isActiveTask(task.activity?.state)));
 
   async function stop(id: string) {

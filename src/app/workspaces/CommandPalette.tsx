@@ -9,10 +9,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { taskStatus, TaskStatusDot } from '@/app/conversations/components/TaskStatusDot';
+import { TaskStatusDot } from '@/app/conversations/components/TaskStatusDot';
+import { taskStatus } from '@/app/conversations/task-status';
 import type { Conversation } from '@/app/conversations/schema';
 import { useFileList } from '@/app/files/use-file-list';
-import type { EditorGroupId, EditorLayout } from '@/app/files/editor-layout';
+import type { EditorGroupId, EditorLayout } from '@/app/reader/editor-layout';
 import { applyAppearance, readBrowserAppearance } from '@/app/settings/appearance';
 import { openSettings } from '@/app/settings/components/open-settings';
 import { ThemeSwatch } from '@/app/settings/components/ThemeSwatch';

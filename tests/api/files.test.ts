@@ -366,7 +366,7 @@ test('material events reconnect after the watched workspace directory is replace
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
   const open = async () => {
-    const response = await api('/files/events', { signal });
+    const response = await api('/events', { signal });
     expect(response.status).toBe(200);
     const reader = response.body!.getReader();
     expect(new TextDecoder().decode((await reader.read()).value)).toContain(': connected');
@@ -383,7 +383,7 @@ test('material events reconnect after the watched workspace directory is replace
     await Promise.allSettled(readers.map(async reader => { while (!(await reader.read()).done) {} }));
     expect(signal.aborted).toBe(false);
 
-    const events = await subscribe(server.origin + '/api' + workspace.resource + '/files/events');
+    const events = await subscribe(server.origin + '/api' + workspace.resource + '/events');
     try {
       await writeFile(path.join(workspace.directory, 'recovered.txt'), 'new workspace contents');
       expect((await events.read()).paths).toContain('recovered.txt');
@@ -395,7 +395,7 @@ test('material events reach both subscribers, skipping internal paths even after
   const root = workspace.directory;
   const ignored = ['.pi', '.git', 'nested/node_modules', '.venv', 'nested/__pycache__'];
   for (const directory of ignored) await mkdir(path.join(root, directory), { recursive: true });
-  const url = server.origin + '/api' + workspace.resource + '/files/events';
+  const url = server.origin + '/api' + workspace.resource + '/events';
   const first = await subscribe(url);
   const second = await subscribe(url);
   try {

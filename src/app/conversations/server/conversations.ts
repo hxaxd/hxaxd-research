@@ -26,30 +26,31 @@ function conversation(info: SessionInfo, workspaceId: string): Conversation {
 }
 
 export async function listConversations(root: string, workspaceId: string) {
-  getWorkspace(root, workspaceId);
   const sessions = await SessionManager.listAll(sessionDirectory(root, workspaceId));
   return sessions.map((info) => conversation(info, workspaceId));
 }
 
-export function openConversation(root: string, workspaceId: string, id: string) {
+export function requireConversation(root: string, workspaceId: string, id: string) {
   getWorkspace(root, workspaceId);
-  const cwd = path.join(root, workspaceId);
   const directory = sessionDirectory(root, workspaceId);
   const file = path.join(directory, `${id}.jsonl`);
   if (!existsSync(file)) throw new ApiError(404, 'not_found', t('errors.conversationMissing'));
-  return SessionManager.open(file, directory, cwd);
+  return { directory, file };
 }
 
-function getConversation(root: string, workspaceId: string, id: string): Conversation {
-  const manager = openConversation(root, workspaceId, id);
-  const timestamp = manager.getHeader()!.timestamp;
-  const entries = manager.getEntries();
+export function openConversation(root: string, workspaceId: string, id: string) {
+  const { directory, file } = requireConversation(root, workspaceId, id);
+  return SessionManager.open(file, directory, path.join(root, workspaceId));
+}
+
+function setName(manager: SessionManager, workspaceId: string, name: string): Conversation {
+  const entry = manager.appendSessionInfo(name);
   return {
-    id,
+    id: manager.getSessionId(),
     workspaceId,
-    name: manager.getSessionName() || t('conversations.untitled'),
-    createdAt: timestamp,
-    updatedAt: entries.at(-1)?.timestamp ?? timestamp,
+    name,
+    createdAt: manager.getHeader()!.timestamp,
+    updatedAt: manager.getEntry(entry)!.timestamp,
   };
 }
 
@@ -63,7 +64,7 @@ export function createConversation(
   mkdirSync(directory, { recursive: true });
   const file = path.join(directory, `${input.id}.jsonl`);
   const manager = SessionManager.create(path.join(root, workspaceId), directory, { id: input.id });
-  manager.appendSessionInfo(input.name);
+  const created = setName(manager, workspaceId, input.name);
   // Pi does not save a conversation with no messages.
   try {
     writeFileSync(
@@ -78,7 +79,7 @@ export function createConversation(
       throw new ApiError(409, 'conflict', t('errors.conversationExists'));
     throw error;
   }
-  return getConversation(root, workspaceId, input.id);
+  return created;
 }
 
 export function deleteConversation(root: string, workspaceId: string, id: string) {
@@ -100,6 +101,5 @@ export function renameConversation(
   name: string,
   manager = openConversation(root, workspaceId, id),
 ) {
-  manager.appendSessionInfo(name);
-  return getConversation(root, workspaceId, id);
+  return setName(manager, workspaceId, name);
 }

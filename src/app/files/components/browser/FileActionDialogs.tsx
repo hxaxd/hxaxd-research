@@ -8,17 +8,16 @@ import { useTranslations } from 'use-intl';
 
 import { requestJson } from '@/shared/http/request-json';
 
-export type FileAction = { kind: 'file' | 'directory'; parent?: string } | { kind: 'move' | 'delete'; path: string };
+export type FileAction = { kind: 'file' | 'directory'; parent?: string } | { kind: 'move'; path: string } | { kind: 'delete'; path: string };
 
-export function FileActionDialogs({ workspaceId, action, onClose, onChanged, onOpenFile, onRenamed, onRemoved, allowMutation }: {
+export function FileActionDialogs({ workspaceId, action, onClose, onChanged, onOpenFile, onMove, onDelete }: {
   workspaceId: string;
   action: FileAction;
   onClose: () => void;
   onChanged: (paths: string[]) => void;
   onOpenFile: (path: string) => void;
-  onRenamed?: (from: string, to: string) => void;
-  onRemoved?: (path: string) => void;
-  allowMutation?: (path: string, kind: 'move' | 'delete') => boolean | Promise<boolean>;
+  onMove: (from: string, to: string) => Promise<boolean>;
+  onDelete: (path: string) => Promise<boolean>;
 }) {
   const t = useTranslations();
   const id = useId();
@@ -35,20 +34,11 @@ export function FileActionDialogs({ workspaceId, action, onClose, onChanged, onO
     setBusy(true);
     setError('');
     try {
-      if (action.kind === 'move' || action.kind === 'delete') {
-        if (allowMutation && !await allowMutation(action.path, action.kind)) return;
-        if (action.kind === 'move') {
-          const result = await requestJson<{ path: string; to: string }>(`${root}/file`, {
-            method: 'PATCH', body: JSON.stringify({ path: action.path, to: trimmed }),
-          });
-          onRenamed?.(result.path, result.to);
-          onChanged([result.path, result.to]);
-        } else {
-          const result = await requestJson<{ path: string }>(`${root}/file?${new URLSearchParams({ path: action.path })}`, { method: 'DELETE' });
-          onRemoved?.(result.path);
-          onChanged([result.path]);
-        }
-      } else if (action.kind === 'file' || action.kind === 'directory') {
+      if (action.kind === 'move') {
+        if (!await onMove(action.path, trimmed)) return;
+      } else if (action.kind === 'delete') {
+        if (!await onDelete(action.path)) return;
+      } else {
         const path = action.parent ? `${action.parent}/${trimmed}` : trimmed;
         const result = await requestJson<{ path: string }>(`${root}/files`, {
           method: 'POST', body: JSON.stringify({ path, kind: action.kind }),

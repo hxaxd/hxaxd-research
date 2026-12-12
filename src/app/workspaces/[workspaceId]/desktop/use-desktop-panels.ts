@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
+import { parsePreference, readPreference, rememberPreference } from '@/app/settings/browser-preferences';
 import { minimumPanelWidth as minimum } from '../../WorkbenchViewport';
 
 import {
@@ -26,16 +27,7 @@ const savedPanel = z.object({ open: z.boolean(), width: z.number().positive() })
 const savedLayout = z.object({ materials: savedPanel, conversation: savedPanel });
 
 function parseLayout(saved: string | null): z.infer<typeof savedLayout> {
-  if (!saved) return {};
-  let value: unknown;
-  try {
-    value = JSON.parse(saved);
-  } catch (error) {
-    if (error instanceof SyntaxError) return {};
-    throw error;
-  }
-  const result = savedLayout.safeParse(value);
-  return result.success ? result.data : {};
+  return savedLayout.safeParse(parsePreference(saved)).data ?? {};
 }
 
 function subscribe(listener: () => void) {
@@ -48,8 +40,8 @@ function subscribe(listener: () => void) {
 }
 
 function savePanels(changes: Partial<Record<Side, Panel>>) {
-  const current = parseLayout(localStorage.getItem(key));
-  localStorage.setItem(key, JSON.stringify({ ...current, ...changes }));
+  const current = parseLayout(readPreference(key));
+  rememberPreference(key, JSON.stringify({ ...current, ...changes }));
   window.dispatchEvent(new Event('research-layout'));
 }
 
@@ -67,7 +59,7 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
   const t = useTranslations();
   const saved = useSyncExternalStore(
     subscribe,
-    () => localStorage.getItem(key),
+    () => readPreference(key),
     () => null,
   );
   const fitsPreferred = available >= preferred.materials + minimum.reader + preferred.conversation;

@@ -1,4 +1,4 @@
-import type { EditorGroupId } from './editor-layout';
+import type { EditorGroupId } from '@/app/reader/editor-layout';
 import type { FileEntry } from './schema';
 
 const materialMime = 'application/x-hxaxd-material';

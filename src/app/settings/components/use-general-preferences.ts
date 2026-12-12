@@ -1,6 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+
+import { readPreference } from '@/app/settings/browser-preferences';
 import { startupCookie } from '../startup';
 
 type SendShortcut = 'auto' | 'enter' | 'modifier';
@@ -19,7 +21,7 @@ function subscribe(listener: () => void) {
 }
 
 function readShortcut(): SendShortcut {
-  const value = localStorage.getItem('research-send-shortcut');
+  const value = readPreference('research-send-shortcut');
   return value === 'modifier' || value === 'enter' ? value : 'auto';
 }
 

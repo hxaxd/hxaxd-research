@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { ChatMessage, Conversation, ConversationSnapshot } from '../schema';
-import { isActiveTask, taskStatus, taskStatusKeys, TaskStatusDot } from './TaskStatusDot';
+import { TaskStatusDot } from './TaskStatusDot';
+import { isRunning, isActiveTask, taskStatus, taskStatusKeys } from '@/app/conversations/task-status';
 import { ToolBranches, ToolStepStatus, toolStepStatus, useToolPresentation } from './tool-presentation';
 import { taskElapsed, useTaskClock } from './use-task-clock';
 
@@ -32,7 +33,7 @@ export function TaskProgressBar({ snapshot, activity, compacting }: {
   snapshot: ConversationSnapshot | null; activity: Conversation['activity']; compacting: boolean;
 }) {
   const run = snapshot?.run;
-  const running = run?.status === 'accepted' || run?.status === 'running';
+  const running = isRunning(run);
   const waiting = activity?.state === 'waiting';
   const compact = compacting || activity?.state === 'compacting';
   if (!running && !isActiveTask(activity?.state) && !compact) return null;

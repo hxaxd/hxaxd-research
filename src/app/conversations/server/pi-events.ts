@@ -4,7 +4,7 @@ import { parseSkillBlock, type AgentSessionEvent, type SessionMessageEntry } fro
 
 import type { ChatMessage, ConversationQuote } from '../schema';
 import { questionSchema } from '../schema';
-import { skillCommandPrefix } from '../skill-command';
+import { skillCommandPrefix } from '@/app/skills/commands';
 
 type PiMessage = SessionMessageEntry['message'];
 
