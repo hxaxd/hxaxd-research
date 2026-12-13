@@ -30,10 +30,12 @@ export async function checkTaskWorkbench(browser, server) {
     await taskToggle.click();
     const list = page.locator('.task-list-view');
     await list.getByRole('heading', { name: '全部任务' }).waitFor();
+    assert.equal(await list.locator('header').count(), 0);
+    await page.locator('.conversation-header .task-list-title').getByText('任务').waitFor();
     for (const name of ['当前工作', '后台工作', '空闲工作']) await list.getByText(name, { exact: true }).waitFor();
     assert.equal(await reader.getByText('Reader stays open', { exact: true }).isVisible(), true);
     assert.equal(await page.locator('.composer').isVisible(), false);
-    await list.getByRole('button', { name: '新建任务' }).click();
+    await page.locator('.conversation-header').getByRole('button', { name: '新建对话' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('textbox').fill('并行任务');
     await dialog.getByRole('button', { name: '保存' }).click();
@@ -65,7 +67,7 @@ export async function checkTaskWorkbench(browser, server) {
     const stopped = page.waitForResponse(response => response.url().endsWith(`${ids.background}/stop`) && response.ok());
     await row('后台工作').getByRole('button', { name: '停止', exact: true }).click();
     assert.equal((await (await stopped).json()).status, 'cancelled');
-    await list.getByRole('button', { name: '返回工作流' }).click();
+    await page.locator('.conversation-header').getByRole('button', { name: '返回对话' }).click();
     await pill('running').waitFor({ state: 'hidden' });
 
     // Complete a held question while the task is still in the background.
@@ -111,17 +113,16 @@ export async function checkTaskWorkbench(browser, server) {
     });
     assert.ok(aligned, 'Prompt fills the left-aligned workflow axis');
 
-    await send('[EDIT] [HOLD]');
+    await send('[EDIT] [LINK] [HOLD]');
     const progress = page.locator('button.task-progress-bar');
     await progress.getByText('1 步').waitFor();
     await progress.click();
     const steps = page.locator('#task-progress-steps');
     await steps.getByText(/note\.txt/).waitFor();
     assert.equal(await steps.locator('[data-tool-status="done"]').count(), 1);
-    const artifact = page.locator('.artifact-card').filter({ hasText: 'note.txt' });
-    await artifact.locator('.artifact-open').click();
+    await page.getByRole('link', { name: '更新后的笔记' }).click();
     await reader.getByText('beta', { exact: true }).waitFor();
-    await artifact.getByRole('button', { name: '在右侧并排打开' }).click();
+    await reader.getByRole('button', { name: '并排对照', exact: true }).click();
     await reader.locator('[data-group="secondary"]').getByText('beta', { exact: true }).waitFor();
     await page.getByRole('button', { name: '停止回答' }).click();
     await progress.waitFor({ state: 'hidden' });
@@ -136,6 +137,14 @@ export async function checkTouchTaskList(browser, url) {
     await toggle.waitFor();
     const size = await toggle.boundingBox();
     assert.ok(size.width >= 44 && size.height >= 44, JSON.stringify(size));
+    await toggle.tap();
+    const back = page.locator('.mobile-header').getByRole('button', { name: '返回对话', exact: true });
+    await back.waitFor();
+    const backSize = await back.boundingBox();
+    assert.ok(backSize.width >= 44 && backSize.height >= 44, JSON.stringify(backSize));
+    assert.equal(await page.locator('.task-list-view header').count(), 0);
+    await back.tap();
+    await page.locator('.composer textarea').waitFor();
     await toggle.tap();
     await page.locator('.task-row-open').first().tap();
     await page.locator('.composer textarea').waitFor();
@@ -171,8 +180,8 @@ export async function checkTaskSync(browser, server) {
 
     await page.route(server.origin + '/api' + workspace.resource + '/events', async route => {
       await reconnect.promise;
-      await route.continue();
-    });
+      await route.fulfill({ status: 503 });
+    }, { times: 1 });
     server.disconnect();
     await page.locator('.materials-panel').getByRole('alert').waitFor();
     assert.equal((await server.api(target, { method: 'DELETE' })).status, 200);
@@ -180,7 +189,7 @@ export async function checkTaskSync(browser, server) {
     reconnect.resolve();
     await name('离线期间新增').waitFor();
     assert.equal(await name('另一端改名').count(), 0);
-    await page.getByRole('button', { name: '返回工作流' }).click();
+    await page.locator('.conversation-header').getByRole('button', { name: '返回对话' }).click();
     assert.equal(await draft.inputValue(), '保留我的批注');
     await page.locator('.reader-panel').getByText('Keep reading', { exact: true }).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('conversation'), active);

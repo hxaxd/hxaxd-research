@@ -3,4 +3,5 @@ export const builtinSkillDirs = [
   'app/reader/skills',
   'app/translation/skills',
   'app/conversations/skills',
+  'skills',
 ];

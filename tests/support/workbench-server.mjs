@@ -41,7 +41,7 @@ export async function startWorkbenchServer(settings = {}, { pdfAssets = false } 
   }
   async function close() {
     await stop();
-    await rm(project, { recursive: true, force: true, maxRetries: 3 });
+    await rm(project, { recursive: true, force: true, maxRetries: 6 });
   }
   /** @param {string} resource @param {RequestInit} [init] */
   function api(resource, init) {

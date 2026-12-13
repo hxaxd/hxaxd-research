@@ -5,6 +5,7 @@ import { workspaceConversationEventSchema, type WorkspaceConversationEvent } fro
 import { includesEditorPath, type EditorLayout } from '@/app/reader/editor-layout';
 import { fileChangeSchema, readerRequestSchema, type ReaderRequest } from '@/app/files/schema';
 import type { Workspace } from '@/app/workspaces/schema';
+import { connectEvents } from '@/shared/http/connect-events';
 import { requestJson } from '@/shared/http/request-json';
 
 export function useWorkspaceEvents({ workspaceId, editors, onWorkspaceChange, onReaderRequest, onConversationEvent }: {
@@ -51,7 +52,6 @@ export function useWorkspaceEvents({ workspaceId, editors, onWorkspaceChange, on
   const updateConversation = useEffectEvent(onConversationEvent);
 
   useEffect(() => {
-    const stream = new EventSource(`/api/workspaces/${workspaceId}/events`);
     const controller = new AbortController();
     function refreshWorkspace(paths: string[]) {
       filesChanged(paths);
@@ -74,20 +74,22 @@ export function useWorkspaceEvents({ workspaceId, editors, onWorkspaceChange, on
         setEventError((error as Error).message);
       }
     }
-    stream.addEventListener('reader', receive);
-    stream.addEventListener('conversation', receive);
-    stream.onmessage = receive;
-    stream.onerror = () => setEventError(t('files.reconnecting'));
     let connected = false;
-    stream.onopen = () => {
-      if (connected) refreshWorkspace(['']);
-      else refreshFiles();
-      connected = true;
-      setEventError('');
-    };
+    const close = connectEvents(`/api/workspaces/${workspaceId}/events`, stream => {
+      stream.addEventListener('reader', receive);
+      stream.addEventListener('conversation', receive);
+      stream.onmessage = receive;
+      stream.onerror = () => setEventError(t('files.reconnecting'));
+      stream.onopen = () => {
+        if (connected) refreshWorkspace(['']);
+        else refreshFiles();
+        connected = true;
+        setEventError('');
+      };
+    });
     return () => {
       controller.abort();
-      stream.close();
+      close();
     };
   }, [workspaceId, refreshFiles, t, onWorkspaceChange]);
 

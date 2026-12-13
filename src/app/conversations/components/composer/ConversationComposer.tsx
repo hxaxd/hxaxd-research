@@ -89,7 +89,7 @@ export function ConversationComposer({
   }, [dictating]);
 
   const running = isRunning(run);
-  const queued = running || queue.length > 0;
+  const queued = running || (!!run && queue.length > 0);
   const compactMatch = /^\/compact(?:\s+([\s\S]*))?$/.exec(text.trim());
   const slash = useSlashCommandMenu({ text, skillCommands, enabled: !submitting && !dictating, onChoose: chooseSkill,
     onCompact() { compact('', true); } });

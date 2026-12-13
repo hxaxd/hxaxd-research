@@ -104,6 +104,18 @@ export async function checkSpatialEditor(browser, server) {
     const launch = primary.locator('.reader-launchpad');
     await launch.getByRole('heading', { name: '最近打开' }).waitFor();
     for (const name of ['浏览材料', '命令面板', '导入材料']) await launch.getByRole('button', { name, exact: true }).waitFor();
+    const launchMetrics = await launch.evaluate(el => {
+      const buttons = Array.from(el.querySelectorAll('.reader-launch-actions button'), b => b.getBoundingClientRect());
+      const pathEl = el.querySelector('.reader-resume small');
+      return {
+        resumeWidth: el.querySelector('.reader-resume').getBoundingClientRect().width,
+        sameRow: buttons.every(b => Math.abs(b.top - buttons[0].top) <= 1),
+        pathTruncated: pathEl ? pathEl.scrollWidth > pathEl.clientWidth + 1 : false,
+      };
+    });
+    assert.ok(launchMetrics.resumeWidth >= 460, 'Launchpad recent list is too narrow: ' + JSON.stringify(launchMetrics));
+    assert.ok(launchMetrics.sameRow, 'Launchpad action buttons wrapped unnecessarily: ' + JSON.stringify(launchMetrics));
+    assert.equal(launchMetrics.pathTruncated, false, 'Launchpad path truncated despite room');
     await launch.getByRole('button', { name: /gamma\.txt/ }).click();
     await selected(primary, 'gamma.txt').waitFor();
 

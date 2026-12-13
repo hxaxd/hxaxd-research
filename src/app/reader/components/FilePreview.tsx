@@ -18,6 +18,8 @@ import { requestJson } from '@/shared/http/request-json';
 import type { ImageClip, PdfPageRequest, ReadingContext, ViewMode, TextQuote, TextFile } from '@/app/files/schema';
 
 import { PdfViewer } from './PdfViewer';
+import { documentReading, hasSourceView } from '../workspace-link';
+import { TablePreview } from './TablePreview';
 import { TextPreview } from './TextPreview';
 import { DocumentSelection } from './DocumentSelection';
 import { ImagePreview } from './ImagePreview';
@@ -31,10 +33,8 @@ import { TextEditor, type TextEditHandle } from './TextEditor';
 const textExtensions = new Set([
   'tex',
   'bib',
-  'md',
   'txt',
   'json',
-  'csv',
   'ts',
   'tsx',
   'js',
@@ -100,20 +100,23 @@ export const FilePreview = memo(function FilePreview({
   const name = path.split('/').pop()!;
   const extension = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
   const url = `/api/workspaces/${workspaceId}/file?path=${encodeURIComponent(path)}`;
-  const markdown = ['md', 'markdown'].includes(extension);
-  const html = ['html', 'htm'].includes(extension);
+  const markdown = extension === 'md' || extension === 'markdown';
+  const delimited = extension === 'csv' || extension === 'tsv';
+  const html = extension === 'html' || extension === 'htm';
   const previewUrl = `/api/workspaces/${workspaceId}/preview/${path.split('/').map(encodeURIComponent).join('/')}`;
   if (editFile) return <TextEditor url={url} initial={editFile.file} initialRevision={editFile.revision} revision={revision}
     editRef={editRef} onDirtyChange={onDirtyChange} onExit={exit} onRequestExit={() => guardExit(exit)} />;
   return (
     <DocumentSelection key={`${path}:${mode}:${revision}`}
-      reading={{ path, ...((markdown || html) ? { mode } : {}) }} onQuote={onQuote}>
+      reading={documentReading({ path, mode })} onQuote={onQuote}>
       {extension === 'pdf' ? (
         <PdfViewer url={url} name={name} onPageChange={onPageChange} pageRequest={pageRequest?.path === path ? pageRequest : null}
           onCapture={capturePdf} initialPage={initialPage} onReload={onReload} onOpenBeside={onOpenBeside} onCloseSplit={onCloseSplit} />
       ) : imageExtensions.has(extension) ? (
         <ImagePreview url={`${url}&revision=${revision}`} path={path} onCapture={onCapture} />
-      ) : html || markdown || textExtensions.has(extension) || asText ? (
+      ) : (delimited && mode === 'preview') || extension === 'xlsx' || extension === 'xls' ? (
+        <TablePreview url={url} name={name} extension={extension} />
+      ) : hasSourceView(path) || textExtensions.has(extension) || asText ? (
         <ReadableText url={url} onEdit={file => setEditFile({ file, revision })}
           editable={!/^(?:ico|tiff?)$/.test(extension) && !/^(?:workspace\.json$|\.pi(?:\/|$))/i.test(path)}
           html={html && mode === 'preview'
@@ -192,7 +195,7 @@ export function FilePreviewHeader(props: HeadingProps) {
 export function FilePreviewControls({ workspaceId, path, mode, onModeChange, onReload, toolbarRef, onOpenBeside, onCloseSplit }: HeadingProps) {
   const t = useTranslations();
   return <>
-    {/\.(md|markdown|html?)$/i.test(path ?? '') && <div className="preview-modes" role="group" aria-label={t('files.viewMode')}>
+    {path && hasSourceView(path) && <div className="preview-modes" role="group" aria-label={t('files.viewMode')}>
       <button type="button" aria-pressed={mode === 'preview'} onClick={() => onModeChange('preview')}>{t('files.preview')}</button>
       <button type="button" aria-pressed={mode === 'source'} onClick={() => onModeChange('source')}>{t('files.source')}</button>
     </div>}

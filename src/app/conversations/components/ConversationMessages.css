@@ -103,7 +103,7 @@
 }
 
 .conversation-message-list > .chat-message,
-.conversation-message-list > .workflow-tool-block {
+.conversation-message-list > .tool-timeline {
   width: 100%;
   max-width: 720px;
   margin-inline: 0;

@@ -1,5 +1,35 @@
+.task-list-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding-inline: 7px;
+  font-size: var(--type-label);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-list-title span {
+  color: var(--muted);
+  font-size: var(--type-caption);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 .conversation-workflow:not([hidden]) { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .conversation-stage { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.conversation-interrupted {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: var(--conversation-gutter);
+  color: var(--muted);
+  font-size: var(--type-label);
+}
 .conversation-stage[data-empty='true'] .composer-area { width: 100%; max-width: 720px; margin-inline: auto; }
 .conversation-stage[data-empty='true']::after { content: ''; flex: .85 1 0; pointer-events: none; }
 @media (max-height: 500px) {

@@ -124,7 +124,7 @@ function WorkbenchContent({
   });
   const workspaceSwitcher = useMemo(() => <WorkspaceSwitcher workspace={workspace} workspaces={workspaces} onRenamed={setWorkspace} />,
     [workspace, workspaces]);
-  const taskHeader = <TaskSwitcher chat={chat} />;
+  const taskHeader = <TaskSwitcher chat={chat} compact={compact} />;
   const readerHeader = <FilePreviewHeader workspaceId={workspaceId} path={file} mode={reading?.mode ?? 'preview'}
     onModeChange={mode => { if (file) editor.setMode(editors.activeGroup, file, mode); }}
     onReload={() => { if (file) reloadFile(file); }} toolbarRef={setReaderTools}
@@ -134,7 +134,7 @@ function WorkbenchContent({
     <div className={clsx('app-shell workspace-shell', compact ? 'mobile-workbench' : 'desktop-workbench')}
       style={compact ? undefined : layout.style} data-materials-open={materialsOpen} data-conversation-open={conversationOpen}
       data-compact-pane={compact ? pane : undefined}>
-      {compact && <MobileHeader pane={pane} navigate={navigate} workspace={workspaceSwitcher} reader={readerHeader} conversation={taskHeader} {...workspaceStatus} />}
+      {compact && <MobileHeader pane={pane} navigate={navigate} tasksOpen={chat.tasksOpen} onCloseTasks={() => setTasksOpen(false)} workspace={workspaceSwitcher} reader={readerHeader} conversation={taskHeader} {...workspaceStatus} />}
       {editor.dialog}
       {commandsOpen && <CommandPalette onDismiss={closeCommands} workspaceId={workspaceId} workspaces={workspaces}
         revision={fileLists.revision} recentFiles={editor.recentFiles} editors={editors} conversations={conversations} unreadIds={unreadIds}

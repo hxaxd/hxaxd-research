@@ -255,7 +255,7 @@ test('live tool results retain their arguments while the model continues replyin
   } finally { events.close(); }
 });
 
-const readSubagentTools = ['get_workspace_context', 'read', 'read_pdf_pages', 'web_search'];
+const readSubagentTools = ['get_workspace_context', 'read', 'read_pdf_pages'];
 
 async function savedMessages() {
   const history = await readFile(path.join(workspace.directory, '.pi', 'sessions', `${conversationId}.jsonl`), 'utf8');
@@ -264,8 +264,10 @@ async function savedMessages() {
 }
 
 test('a single default-read subagent inherits active resources but not the parent conversation', async () => {
+  const agentsFile = path.join(workspace.directory, 'AGENTS.md');
   await writeFile(path.join(workspace.directory, 'evidence.txt'), 'Verified source text');
-  await writeFile(path.join(workspace.directory, '.pi', 'memory.md'), 'Measure in SI units');
+  await writeFile(agentsFile, 'Measure in SI units');
+  expect((await server.api('/settings/assistant-prompt', json('PUT', { prompt: 'Global subagent directive' }))).status).toBe(200);
   const skillDir = path.join(workspace.directory, '.pi', 'skills', 'delegated-notes');
   await mkdir(skillDir, { recursive: true });
   await writeFile(path.join(skillDir, 'SKILL.md'), '---\nname: delegated-notes\ndescription: Record findings\n---\n');
@@ -290,11 +292,15 @@ test('a single default-read subagent inherits active resources but not the paren
     for (const request of model.subagentRequests) {
       expect(request).toMatchObject({ model: 'gpt-6-luna', reasoning: 'high', auth: 'Bearer test-only-key', tools: readSubagentTools, users: ['[CHILD:READ]'] });
       expect(request.system).toContain('<name>delegated-notes</name>');
-      expect(request.system).toContain('<workspace-memory>\nMeasure in SI units\n</workspace-memory>');
+      expect(request.system).toContain('Global subagent directive');
+      expect(request.system).toContain(`<project_instructions path="${agentsFile}">\nMeasure in SI units\n</project_instructions>`);
     }
     const conversations = await server.api(workspace.resource + '/conversations');
     expect(await conversations.json()).toEqual([expect.objectContaining({ id: conversationId })]);
-  } finally { events.close(); }
+  } finally {
+    await rm(path.join(server.dataDir, 'assistant-prompt.md'), { force: true });
+    events.close();
+  }
 });
 
 test('parallel read and work subagents stream their tool progress and isolate failures', async () => {
@@ -407,6 +413,31 @@ test('queued messages wait for the current run, execute in order, and can be rem
   expect((await snapshot()).messages).toEqual(result.messages);
 });
 
+test('restart keeps queued input and continues an unanswered question as a normal message', async () => {
+  await message('[ASK]');
+  await expect.poll(activity).toMatchObject({ state: 'waiting' });
+  await writeFile(path.join(workspace.directory, 'data.csv'), '0007');
+  const input = { queueIfBusy: true, id: randomUUID(), quotes: [{ path: 'data.csv', text: '0007' }] };
+  const queued = await (await message('保留编号', input)).json();
+  const removed = await (await message('这条已删除', { queueIfBusy: true })).json();
+  await api(`/queue?id=${removed.id}`, { method: 'DELETE' });
+  await server.restart();
+
+  const restored = await snapshot();
+  expect(restored.run).toBeNull();
+  expect(restored.messages.at(-1)).toMatchObject({ role: 'assistant', text: '由谁完成翻译？' });
+  expect(restored.queue).toEqual([queued]);
+  expect(await (await message('保留编号', input)).json()).toEqual(queued);
+  expect((await message('修改内容', input)).status).toBe(409);
+  expect(model.userPrompts).toEqual(['[ASK]']);
+  expect((await message('注册模型', { queueIfBusy: true })).status).toBe(202);
+  await expect.poll(async () => (await snapshot()).run).toMatchObject({ id: queued.id, status: 'completed' });
+  expect(model.userPrompts).toEqual(['[ASK]', '注册模型', '保留编号']);
+  expect(model.userTurns.at(-1)).toContain('0007');
+  await server.restart();
+  expect((await snapshot()).queue).toEqual([]);
+}, 50_000);
+
 test('stopping the current run pauses queued messages until they are resumed', async () => {
   const run = await (await message('[SLOW]')).json();
   await expect.poll(async () => (await snapshot()).run?.status).toBe('running');
@@ -416,10 +447,11 @@ test('stopping the current run pauses queued messages until they are resumed', a
     .toMatchObject({ id: run.id, status: 'cancelled' });
   expect((await snapshot()).queue).toEqual([queued]);
   expect(model.userPrompts).not.toContain('Read the queued note');
+  await server.restart();
   expect(await (await api('/queue', { method: 'POST' })).json()).toMatchObject({ id: queued.id });
   await expect.poll(async () => (await snapshot()).run).toMatchObject({ id: queued.id, status: 'completed' });
   expect(model.userTurns.at(-1)).toContain('queued.md');
-});
+}, 40_000);
 
 test('stopping an idle conversation is harmless and a missing conversation returns not found', async () => {
   const response = await api('/stop', json('POST', { id: randomUUID() }));
@@ -484,14 +516,21 @@ test('a rejected model request is reported as a failure', async () => {
 });
 
 test('a skill command sends the installed skill and keeps the command readable in conversation history', async () => {
-  const skill = path.join(server.templateDir, 'app/settings/skills/test-measurement');
-  await mkdir(skill, { recursive: true });
-  await writeFile(path.join(skill, 'SKILL.md'), '---\nname: test-measurement\ndescription: Measurement units\n---\nExpress distances in furlongs.');
-  const command = '/skill:test-measurement 用什么单位记录距离？';
+  const { skills }: SkillsSettingsData = await (await server.api('/settings/skills')).json();
+  const research = skills.find(entry => entry.id === 'builtin:research');
+  expect(research).toMatchObject({ enabled: true, removable: false });
+  const builtin = skills.filter(entry => entry.scope === 'builtin').map(entry => entry.name);
+  for (const handbook of ['method-transfer-paper', 'review-paper-light', 'paper-writer', 'bestpaper-writing',
+    'academic-research-suite', 'scientific-tools']) {
+    expect(builtin).not.toContain(handbook);
+  }
+  const command = '/skill:research 这个选题怎么查新？';
   expect((await message(command)).status).toBe(202);
   const finished = await waitForRun();
-  expect(model.userTurns.at(-1)).toContain('Express distances in furlongs.');
-  expect(model.userTurns.at(-1)).toContain('用什么单位记录距离？');
+  expect(model.userTurns.at(-1)).toContain(research!.path);
+  expect(model.userTurns.at(-1)).toContain('novelty/');
+  expect(model.userTurns.at(-1)).toContain('ai-research-feedback/REFERENCE.md');
+  expect(model.userTurns.at(-1)).toContain('这个选题怎么查新？');
   expect(finished.messages.find(item => item.role === 'user')?.text).toBe(command);
   await server.restart();
   expect((await snapshot()).messages.find(item => item.role === 'user')?.text).toBe(command);
@@ -577,33 +616,26 @@ test('custom skills are scoped, update an open session on the next turn, and can
   }
 });
 
-test('workspace memory stays out of materials, updates an open session and clears idempotently', async () => {
-  const memoryUrl = `${workspace.resource}/memory`;
+test('workspace root AGENTS.md is visible, updates an open session, and ignores parent or nested AGENTS.md', async () => {
   const pi = path.join(workspace.directory, '.pi');
-  const memoryFile = path.join(pi, 'memory.md');
-  const empty = { memory: '', updatedAt: null };
-  const getMemory = async () => {
-    const response = await server.api(memoryUrl);
-    expect(response.status).toBe(200);
-    return response.json();
-  };
+  const agentsFile = path.join(workspace.directory, 'AGENTS.md');
+  const nestedRepo = path.join(workspace.directory, 'papers', 'repo');
   const events = await conversationEvents();
   try {
     await events.read();
-    expect(await getMemory()).toEqual(empty);
-    expect((await server.api('/workspaces/invalid/memory')).status).toBe(400);
-    expect((await server.api(`/workspaces/${randomUUID()}/memory`, { method: 'DELETE' })).status).toBe(404);
     await writeFile(path.join(workspace.directory, 'public.md'), 'Visible material');
+    await mkdir(nestedRepo, { recursive: true });
+    await writeFile(path.join(nestedRepo, 'AGENTS.md'), 'Nested paper repo rule');
+    await writeFile(path.join(pi, 'memory.md'), 'Legacy memory entry');
     const skillDir = path.join(pi, 'skills', 'notes');
     await mkdir(skillDir, { recursive: true });
     await writeFile(path.join(skillDir, 'SKILL.md'), '---\nname: notes\ndescription: Record notes\n---\n');
     const firstLine = '研究目标：核实化合物的测量单位。';
-    await writeFile(memoryFile, firstLine);
-    expect(await getMemory()).toEqual({ memory: firstLine, updatedAt: expect.any(String) });
+    await writeFile(agentsFile, firstLine);
+
     const files = await server.api(`${workspace.resource}/files`);
     expect(files.status).toBe(200);
-    expect((await files.json()).map((entry: { path: string }) => entry.path)).toEqual(['public.md']);
-    expect(await (await server.api(`${workspace.resource}/files?q=memory`)).json()).toEqual([]);
+    expect((await files.json()).map((entry: { path: string }) => entry.path).sort()).toEqual(['AGENTS.md', 'papers', 'public.md']);
     expect(await (await server.api(`${workspace.resource}/files?q=SKILL`)).json()).toEqual([]);
 
     async function turn(text: string) {
@@ -613,59 +645,67 @@ test('workspace memory stays out of materials, updates an open session and clear
       await expect.poll(async () => (await snapshot()).run).toMatchObject({ id, status: 'completed' });
       return model.systemPrompts.at(-1);
     }
-    expect(await turn('What is the goal?')).toContain(`<workspace-memory>\n${firstLine}\n</workspace-memory>`);
-    const prefix = '第二版' + '字'.repeat(11_996);
-    const longMemory = prefix + '🧪 Uninjected tail';
-    await writeFile(memoryFile, longMemory);
-    const prompt = await turn('What changed?');
-    expect(prompt).toContain(`${prefix}\n[记忆已截断`);
-    expect(prompt).not.toMatch(/核实化合物|�|Uninjected tail/);
-    expect((await getMemory()).memory).toBe(longMemory);
+    const firstPrompt = await turn('What is the goal?');
+    expect(firstPrompt).toContain(`<project_instructions path="${agentsFile}">\n${firstLine}\n</project_instructions>`);
+    expect(firstPrompt).not.toMatch(/Nested paper repo rule|Legacy memory entry|仓库开发约定/);
 
-    for (let count = 0; count < 2; count++) {
-      const cleared = await server.api(memoryUrl, { method: 'DELETE' });
-      expect(cleared.status).toBe(200);
-      expect(await cleared.json()).toEqual(empty);
-    }
-    expect(await getMemory()).toEqual(empty);
-    await expect(readFile(memoryFile)).rejects.toMatchObject({ code: 'ENOENT' });
-    expect(await turn('What is remembered now?')).not.toContain('<workspace-memory>');
+    const secondLine = '所有实验结果优先保留三位有效数字。';
+    await writeFile(agentsFile, secondLine);
+    const updatedPrompt = await turn('What changed?');
+    expect(updatedPrompt).toContain(`<project_instructions path="${agentsFile}">\n${secondLine}\n</project_instructions>`);
+    expect(updatedPrompt).not.toContain(firstLine);
+
+    await rm(agentsFile);
+    expect(await turn('What applies now?')).not.toContain('<project_instructions');
   } finally { events.close(); }
 });
 
-test('the global assistant prompt is saved, takes effect in an open conversation, and can be cleared', async () => {
+test('the global assistant prompt uses the bundled default, updates live in an open conversation, and stays cleared', async () => {
   const url = '/settings/assistant-prompt';
+  const defaultPrompt = await readFile(path.resolve('src/app/conversations/prompts/assistant-prompt.default.md'), 'utf8');
   const workspacePi = path.join(workspace.directory, '.pi');
   await writeFile(path.join(workspacePi, 'APPEND_SYSTEM.md'), 'Workspace prompt marker');
   await writeFile(path.join(server.dataDir, 'pi/APPEND_SYSTEM.md'), 'Runtime prompt marker');
-  expect(await (await server.api(url)).json()).toEqual({ prompt: '' });
+  expect(await (await server.api(url)).json()).toEqual({ prompt: defaultPrompt });
   expect((await server.api(url, json('PUT', { prompt: 1 }))).status).toBe(400);
   expect((await server.api(url, { ...json('PUT', { prompt: 'Foreign prompt' }), headers: { Origin: 'http://foreign.example' } })).status).toBe(403);
-  const prompt = 'Use SI units.\nCite the original sources.';
-  expect((await server.api(url, json('PUT', { prompt }))).status).toBe(200);
-  await server.restart();
-  expect(await (await server.api(url)).json()).toEqual({ prompt });
 
-  const events = await conversationEvents();
   try {
-    await events.read();
-    await message('First question');
+    await message('Default question');
     await waitForRun();
-    expect(model.systemPrompts.at(-1)).toContain(prompt);
+    expect(model.systemPrompts.at(-1)).toContain(defaultPrompt);
     expect(model.systemPrompts.at(-1)).not.toMatch(/Workspace prompt marker|Runtime prompt marker/);
 
-    expect((await server.api(url, json('PUT', { prompt: '' }))).status).toBe(200);
-    await message('Second question');
-    const current = await waitForRun();
-    expect(model.systemPrompts.at(-1)).not.toMatch(/Use SI units|Workspace prompt marker|Runtime prompt marker/);
-    expect(current.messages.filter(message => message.role === 'user').map(message => message.text))
-      .toEqual(['First question', 'Second question']);
-  } finally {
-    events.close();
-  }
+    const prompt = 'Use SI units.\nCite the original sources.';
+    expect((await server.api(url, json('PUT', { prompt }))).status).toBe(200);
+    await server.restart();
+    expect(await (await server.api(url)).json()).toEqual({ prompt });
 
-  await server.restart();
-  expect(await (await server.api(url)).json()).toEqual({ prompt: '' });
+    const events = await conversationEvents();
+    try {
+      await events.read();
+      await message('First question');
+      await waitForRun();
+      expect(model.systemPrompts.at(-1)).toContain(prompt);
+      expect(model.systemPrompts.at(-1)).not.toContain(defaultPrompt);
+      expect(model.systemPrompts.at(-1)).not.toMatch(/Workspace prompt marker|Runtime prompt marker/);
+
+      expect((await server.api(url, json('PUT', { prompt: '' }))).status).toBe(200);
+      await message('Second question');
+      const current = await waitForRun();
+      expect(model.systemPrompts.at(-1)).not.toContain(defaultPrompt);
+      expect(model.systemPrompts.at(-1)).not.toMatch(/Use SI units|Workspace prompt marker|Runtime prompt marker/);
+      expect(current.messages.filter(message => message.role === 'user').map(message => message.text))
+        .toEqual(['Default question', 'First question', 'Second question']);
+    } finally {
+      events.close();
+    }
+
+    await server.restart();
+    expect(await (await server.api(url)).json()).toEqual({ prompt: '' });
+  } finally {
+    await rm(path.join(server.dataDir, 'assistant-prompt.md'), { force: true });
+  }
 });
 
 test('current reading and quotes reach the model without altering user text, live or restored', async () => {
@@ -785,15 +825,24 @@ test('stopping a waiting question releases the run and rejects stale replies', a
   expect((await server.api(missing + '/answers', json('POST', { id: question.id, answer: '回答' }))).status).toBe(404);
 });
 
-test('search uses hosted web results and preserves citations; unsupported protocols return command guidance', async () => {
-  await message('[SEARCH]');
-  expect((await waitForRun()).messages.at(-1)?.text).toContain('"supported":false');
+test('hosted web search is attached directly on supported responses requests and workspace context exposes env and proxy settings', async () => {
+  const before = model.responsesRequests.length;
   await message('[SEARCH]', { model: 'search/test-model' });
   const finished = await waitForRun();
+  expect(model.responsesRequests.slice(before)).toHaveLength(1);
+  expect(model.responsesRequests.at(-1)?.tools).toContainEqual({ type: 'web_search' });
   const search = finished.messages.filter(item => item.toolName === 'web_search').at(-1)!;
-  expect(search.isError).toBe(false);
-  expect(search.args).toEqual({ query: 'Find the official paper' });
-  const result = JSON.parse(search.text);
-  expect(result.sources).toEqual([{ title: 'Attention Is All You Need', url: 'https://arxiv.org/abs/1706.03762' }]);
-  expect(result.text).toContain('https://arxiv.org/abs/1706.03762');
+  expect(search).toMatchObject({ isError: false, args: { query: 'Find the official paper' } });
+  expect(search.pending).toBeFalsy();
+  expect(finished.messages.at(-1)?.text).toContain('https://arxiv.org/abs/1706.03762');
+
+  await message('[CONTEXT]');
+  const contextRun = await waitForRun();
+  const contextTool = contextRun.messages.filter(item => item.toolName === 'get_workspace_context').at(-1)!;
+  const parsed = JSON.parse(contextTool.text);
+  expect(parsed).toMatchObject({
+    envDir: expect.any(String),
+    stagingDir: expect.any(String),
+    network: { proxy: null, noProxy: expect.any(String) },
+  });
 });

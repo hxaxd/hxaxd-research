@@ -14,7 +14,14 @@ import { mapPiMessage, toolCallArgs } from './pi-events';
 import { textQuotesSchema, type ChatMessage, type ContextUsage, type ConversationQuote } from '../schema';
 
 export const submissionEntryType = 'workbench-submission';
+export const webSearchEntryType = 'workbench-web-search';
 const submissionEntrySchema = z.object({ id: idSchema, digest: z.string() });
+const webSearchEntrySchema = z.object({
+  id: z.string().min(1),
+  query: z.string().optional(),
+  queries: z.array(z.string()).optional(),
+  failed: z.boolean().optional(),
+});
 
 export function savedSubmissionDigest(manager: SessionManager, id: string) {
   let digest: string | undefined;
@@ -33,7 +40,9 @@ export function readConversationHistory(manager: SessionManager, workspaceId: st
   let attachments: string[] = [];
   let submissionId: string | undefined;
   const args = new Map<string, Record<string, unknown>>();
-  return manager.getBranch().flatMap((entry): ChatMessage[] => {
+  const branch = manager.getBranch();
+  const lastMessage = branch.findLast(entry => entry.type === 'message');
+  return branch.flatMap((entry): ChatMessage[] => {
     if (entry.type === 'custom' && entry.customType === submissionEntryType) {
       submissionId = submissionEntrySchema.parse(entry.data).id;
       quotes = [];
@@ -43,6 +52,17 @@ export function readConversationHistory(manager: SessionManager, workspaceId: st
       const details = entry.details as { quotes?: unknown; attachments?: unknown } | undefined;
       quotes = textQuotesSchema.parse(details?.quotes ?? []);
       attachments = fileAttachmentsSchema.parse(details?.attachments ?? []);
+    }
+    if (entry.type === 'custom' && entry.customType === webSearchEntryType) {
+      const search = webSearchEntrySchema.parse(entry.data);
+      return [{
+        id: `tool:${search.id}`,
+        role: 'tool',
+        toolName: 'web_search',
+        text: search.queries?.length ? search.queries.join('\n') : search.query ?? '',
+        ...(search.query ? { args: { query: search.query } } : {}),
+        isError: Boolean(search.failed),
+      }];
     }
     if (entry.type === 'compaction') return [{
       id: entry.id, role: 'compaction', text: entry.summary,
@@ -54,6 +74,12 @@ export function readConversationHistory(manager: SessionManager, workspaceId: st
       entry.message.role === 'user' ? submissionId ?? entry.id : entry.id,
       entry.message, `/api/workspaces/${workspaceId}/conversations/${id}/images`, args,
     );
+    if (entry === lastMessage && entry.message.role === 'assistant' && entry.message.stopReason === 'toolUse' && message) {
+      const ask = entry.message.content.find(call => call.type === 'toolCall' && call.name === 'ask_user');
+      if (ask?.type === 'toolCall' && typeof ask.arguments.prompt === 'string')
+        message.text = [message.text, ask.arguments.prompt].filter(Boolean).join('\n\n');
+      else message.pending = true;
+    }
     if (message?.role === 'user') {
       if (quotes.length) message.quotes = quotes;
       if (attachments.length) message.attachments = attachments;

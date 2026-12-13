@@ -54,7 +54,9 @@ test('resource installation updates runtime templates while preserving personal 
     await writeFile(customSkill, 'Personal skill');
     await execute(process.execPath, [command], { env });
     for (const asset of ['app/settings/skills/skill-installer/SKILL.md', 'app/reader/skills/document-workbench/SKILL.md',
-      'app/conversations/prompts/assistant.md', 'app/conversations/prompts/subagent.md', 'app/conversations/prompts/memory.md',
+      'app/reader/skills/document-workbench/documents/scripts/validate-documents.py',
+      'app/conversations/prompts/assistant.md', 'app/conversations/prompts/assistant-prompt.default.md', 'app/conversations/prompts/subagent.md',
+      'skills/research/search/scripts/search_papers.py', 'skills/research/ai-research-feedback/Skills/review-paper-light/SKILL.md',
       'app/translation/skills/paper-translation/assets/paper.html']) {
       expect(await readFile(path.join(templateDir, asset), 'utf8')).toBe(await readFile(path.join('src', asset), 'utf8'));
     }

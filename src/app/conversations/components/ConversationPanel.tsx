@@ -39,12 +39,12 @@ export function ConversationPanel({ visible, initialSkillCommands, ...props }: C
 }) {
   const t = useTranslations('conversations');
   const { modelError, modelIssues } = props.selection;
-  const { tasksOpen, setTasksOpen, conversations, conversationId, currentConversation, unreadIds, otherTasks,
+  const { tasksOpen, conversations, conversationId, currentConversation, unreadIds, otherTasks,
     openTask, createConversation, stopConversation, renameConversation, deleteConversation } = props.chat;
   const skills = useWorkspaceSkillCommands(props.workspaceId, initialSkillCommands);
   return <>
     {tasksOpen ? <TaskListView tasks={conversations} activeId={conversationId} unread={unreadIds}
-      onOpen={openTask} onCreate={createConversation} onClose={() => setTasksOpen(false)} onStop={stopConversation}
+      onOpen={openTask} onStop={stopConversation}
       onRename={renameConversation} onDelete={deleteConversation} />
       : visible && <TaskActiveStrip tasks={otherTasks} unread={unreadIds} onOpen={openTask} />}
     <div className="conversation-workflow" hidden={tasksOpen}>
@@ -98,6 +98,8 @@ function ActiveConversation({
   const running = isRunning(snapshot?.run);
   const delivering = outgoing?.some(item => item.status === 'sending' || item.status === 'retrying' || item.status === 'stopping') ?? false;
   const compacting = compactPending || (snapshot?.compacting ?? false);
+  const last = snapshot?.messages.at(-1);
+  const interrupted = !snapshot?.run && (last?.role === 'user' || last?.role === 'tool' || last?.pending);
   const compactBusy = running || compacting || delivering || !!snapshot?.queue.length;
   const canCompact = Boolean(model && !compactBusy && snapshot?.messages.length);
   const isEmpty = Boolean(snapshot && !snapshot.messages.length && !outgoing?.length && !snapshot.queue.length && !running && !compacting);
@@ -139,6 +141,14 @@ function ActiveConversation({
           onOpenDocument={openDocument} onOpenBeside={onOpenBeside} onQuote={attachQuote} url={url}
           onCreateConversation={createConversation} canCompact={canCompact} onCompact={() => void compact('')} />
       </div>
+      {interrupted && !compacting && <div className="conversation-interrupted">
+        <span>{t('conversations.interrupted')}</span>
+        <button type="button" className="button secondary" disabled={!connected || delivering || !model}
+          onClick={() => delivery.send(url, { id: crypto.randomUUID(), model, thinkingLevel: thinking,
+            text: t('conversations.resumeRun'), reading: null })}>
+          {t('conversations.resumeRun')}
+        </button>
+      </div>}
       <ConversationComposer
         url={url} workspaceId={workspaceId} fileRevision={fileRevision} recentFiles={recentFiles}
         onFilesChanged={onFilesChanged} onOpenDocument={openDocument}

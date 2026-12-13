@@ -7,7 +7,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export function GET(request: Request) {
-  return handleApiRequest(request, () => ({ prompt: readAssistantPrompt(getAppRuntime().config.dataDir) }));
+  const { dataDir, templateDir } = getAppRuntime().config;
+  return handleApiRequest(request, () => ({ prompt: readAssistantPrompt(dataDir, templateDir) }));
 }
 
 export function PUT(request: Request) {

@@ -4,7 +4,7 @@ import { Minimize2, Sparkles } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { skillCommandPrefix, type SkillCommand } from '@/app/skills/commands';
+import { skillCommandPrefix, skillSearchTerms, type SkillCommand } from '@/app/skills/commands';
 
 const compactCommand = '/compact';
 
@@ -26,7 +26,8 @@ export function useSlashCommandMenu({ text, skillCommands, enabled, onChoose, on
   const commands = !dismissed && enabled && input.startsWith('/') && !/\s/.test(input)
     ? [{ name: compactCommand, description: t('compactDescription') },
         ...skillCommands.map(({ name, description }) => ({ name: `${skillCommandPrefix}${name}`, description }))]
-      .filter(({ name, description }) => name.toLowerCase().includes(query) || description.toLowerCase().includes(query))
+      .filter(({ name, description }) => name.toLowerCase().includes(query) || description.toLowerCase().includes(query)
+        || skillSearchTerms.get(name)?.includes(query))
     : [];
   const index = active !== null && active < commands.length ? active : null;
 

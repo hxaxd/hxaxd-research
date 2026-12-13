@@ -53,7 +53,7 @@ export function ImportFilesDialog({
     >
       <Dialog.Trigger asChild>
         <button type="button" className="icon-button" aria-label={t('files.importMaterials')} title={t('files.importMaterials')}>
-          <Upload size={15} aria-hidden="true" />
+          <Upload size={16} aria-hidden="true" />
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

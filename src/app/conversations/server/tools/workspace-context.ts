@@ -15,7 +15,7 @@ export function workspaceContextTool(config: AppConfig, workspaceId: string) {
     name: 'get_workspace_context',
     label: t('tools.workspace'),
     description:
-      '读取当前工作区信息、技能与应用配置路径、项目 TeX 环境，以及翻译、OCR 和已注册模型的调用入口。文件内容请用文件工具读取。',
+      '读取当前工作区信息、技能与隔离运行环境目录、应用配置与网络代理设置、项目 TeX 环境，以及翻译、OCR 和已注册模型的调用入口。文件内容请用文件工具读取。',
     parameters: Type.Object({}),
     async execute(_callId, _args, signal) {
       signal?.throwIfAborted();
@@ -23,8 +23,14 @@ export function workspaceContextTool(config: AppConfig, workspaceId: string) {
       const result = {
         projectRoot: process.cwd(),
         ...getWorkspaceContext(config.workspaceDir, workspaceId),
+        envDir: config.envDir,
+        stagingDir: config.stagingDir,
         userSkillsDir: config.userSkillsDir,
         workspaceSkillsDir: workspaceSkillsDir(config, workspaceId),
+        network: {
+          proxy: config.network.proxy,
+          noProxy: config.network.noProxy,
+        },
         configuration: {
           application: config.configFile,
           models: path.join(config.piDir, 'models.json'),

@@ -11,7 +11,7 @@ import { toolArgumentSummary } from '../tool-summary';
 import { listConversations, openConversation } from './conversations';
 import { readConversationHistory, readHistoryContextUsage } from './history';
 import { sessionUsage, type SessionExecutionState } from './session-execution';
-import { queuedMessage, type PendingSubmission } from './session-submissions';
+import { queuedMessage, readQueue, type PendingSubmission } from './session-submissions';
 
 export type LiveConversation = SessionExecutionState & {
   listeners: Set<(snapshot: ConversationSnapshot) => void>;
@@ -119,12 +119,13 @@ export class ConversationSubscriptions {
     let record = this.conversations.get(key);
     if (record?.removing) throw new ApiError(404, 'not_found', t('errors.conversationMissing'));
     if (!record) {
+      manager ??= openConversation(this.workspaceDir, workspaceId, id);
+      const queue = readQueue(manager);
       record = {
-        workspaceId, id,
+        workspaceId, id, manager, queue,
         activityKey: JSON.stringify(this.activityFor(workspaceId, id)),
-        snapshot: this.snapshot(workspaceId, id, runtime, manager),
+        snapshot: this.snapshot(workspaceId, id, runtime, manager, queue),
         listeners: new Set(),
-        queue: [],
         questions: new Map(),
       };
       this.conversations.set(key, record);
@@ -134,21 +135,21 @@ export class ConversationSubscriptions {
     return record;
   }
 
-  snapshot(workspaceId: string, id: string, runtime?: ModelRuntime, manager?: SessionManager): ConversationSnapshot {
+  snapshot(workspaceId: string, id: string, runtime?: ModelRuntime, manager?: SessionManager, queue?: PendingSubmission[]): ConversationSnapshot {
     const key = `${workspaceId}/${id}`;
     const record = this.conversations.get(key);
     if (record?.removing) throw new ApiError(404, 'not_found', t('errors.conversationMissing'));
     if (record?.execution) return record.snapshot;
     const latest = record?.snapshot ?? this.recent.get(key);
     const session = record?.session?.agent;
-    const history = session?.sessionManager ?? manager ?? openConversation(this.workspaceDir, workspaceId, id);
+    const history = record?.manager ?? manager ?? openConversation(this.workspaceDir, workspaceId, id);
     const model = history.getBranch().findLast(entry => entry.type === 'model_change');
     const contextWindow = model ? runtime?.getModel(model.provider, model.modelId)?.contextWindow : undefined;
     return {
       revision: latest?.revision ?? 0,
       run: latest?.run ?? null,
       error: latest?.error ?? null,
-      queue: record?.queue.map(queuedMessage) ?? [],
+      queue: (record?.queue ?? queue ?? readQueue(history)).map(queuedMessage),
       messages: readConversationHistory(history, workspaceId, id),
       contextUsage: session ? sessionUsage(session) : readHistoryContextUsage(history, contextWindow),
       compacting: false,

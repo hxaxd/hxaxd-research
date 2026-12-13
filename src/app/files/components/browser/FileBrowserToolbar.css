@@ -1,19 +1,43 @@
 .file-browser-toolbar {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   flex: none;
-  padding: 3px var(--materials-gutter);
+  padding: 8px var(--materials-gutter) 6px;
 }
 
-.materials-heading {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--muted);
-  font-size: var(--type-caption);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+.file-browser-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.file-browser-actions .icon-button {
+  width: 28px;
+  min-width: 28px;
+  height: var(--control-size);
+}
+
+@media (pointer: coarse) {
+  .file-browser-actions .icon-button {
+    width: var(--control-size);
+    min-width: var(--control-size);
+  }
+
+  @container (max-width: 310px) {
+    .file-browser-toolbar {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
+
+    .file-browser-toolbar .file-search {
+      flex: 1 0 100%;
+    }
+
+    .file-browser-actions {
+      margin-inline-start: auto;
+      gap: 4px;
+    }
+  }
 }

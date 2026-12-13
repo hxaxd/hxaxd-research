@@ -32,8 +32,12 @@ function documentPath(value: string, page?: number): ReadingContext | null {
   return { path: trimmed, ...(/\.pdf$/i.test(trimmed) && page !== undefined ? { page } : {}) };
 }
 
+export function hasSourceView(path: string) {
+  return /\.(md|markdown|html?|csv|tsv)$/i.test(path);
+}
+
 export function documentReading({ path, mode, page }: ReadingContext): ReadingContext {
-  if (/\.(md|markdown|html?)$/i.test(path)) return { path, mode: mode ?? 'preview' };
+  if (hasSourceView(path)) return { path, mode: mode ?? 'preview' };
   if (/\.pdf$/i.test(path) && page !== undefined) return { path, page };
   return { path };
 }

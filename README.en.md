@@ -112,6 +112,12 @@ Open **<http://127.0.0.1:8642>** in your browser.
 
 > I'd like to replace the module we just discussed with this approach. Help me design a minimal experiment to test it. Once we agree on the plan, write and run the code.
 
+Open a CSV, TSV, or Excel file in the reader and select data to quote in the conversation. You can also switch to source view to edit CSV and TSV files.
+
+> Which experiments account for most of the improvement? Plot accuracy against runtime so I can compare the chart with the original table.
+
+The assistant can create an HTML chart. Follow the link in the reply to view it alongside the data. For interactive charts, run scripts only if you trust the page.
+
 </details>
 
 <details>
@@ -120,6 +126,14 @@ Open **<http://127.0.0.1:8642>** in your browser.
 > Use our literature, code, and experiment records to draft the method and experiments sections. Flag claims that need more evidence, and let's revise the paper together.
 
 </details>
+
+### Resuming after a service restart
+
+A restart interrupts the current response. Select **Continue** or send a new message in the same conversation. You can answer an outstanding question in the composer. Queued messages stay on hold until you select **Resume sending** or the next response finishes.
+
+## Skills
+
+Type `/` in the composer to find skills. Use `/skill:research` for literature searches, novelty checks, experiment design, writing or peer review and `/skill:document-workbench` for Word, Excel, PowerPoint or PDF files. Use `/skill:browser-use` to [interact with an existing Chrome or Edge session](SKILLS.md#使用已登录的浏览器) on the computer running the workbench. Manage built-in, personal and workspace skills in Settings → Skills. See the [skill catalog and maintenance guide](SKILLS.md) (in Chinese) for optional dependencies and source locations.
 
 ## Data and scope
 

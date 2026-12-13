@@ -70,7 +70,7 @@
   min-height: 0;
 }
 
-.conversation-panel > .panel-content {
+:is(.materials-panel, .conversation-panel) > .panel-content {
   container-type: inline-size;
 }
 

@@ -2,8 +2,60 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, utimes, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { utils, write } from '@e965/xlsx';
 
-import { emptyWorkspace, listenOnLoopback } from './helpers.mjs';
+import { emptyWorkspace, listenOnLoopback, selectText } from './helpers.mjs';
+
+export async function checkTablePreview(browser, server) {
+  const book = utils.book_new();
+  utils.book_append_sheet(book, utils.aoa_to_sheet([['实验', '误差'], ['甲', { t: 'n', v: 0.025, z: '0.0%' }]]), '汇总');
+  utils.book_append_sheet(book, utils.aoa_to_sheet([['试次', '样本'], [1, '第二组']]), '明细');
+  const { page, workspace } = await emptyWorkspace(browser, server, 1440, async (_, workspace) => {
+    const put = (name, content) => writeFile(path.join(workspace.directory, name), content);
+    await put('results.csv', '\uFEFF编号,描述,读数\r\n0007,"甲,乙\n""复测""",1.00e-3\r\n');
+    await put('notes.tsv', '编号\t备注\n' + ('8\t' + 'x'.repeat(520) + '\n').repeat(200) + '9\t末条记录\n');
+    await put('data.xlsx', write(book, { bookType: 'xlsx', type: 'buffer' }));
+    await put('legacy.xls', write(book, { bookType: 'xls', type: 'buffer' }));
+  }, { hasTouch: true });
+  const primary = page.locator('[data-group=primary]');
+  const secondary = page.locator('[data-group=secondary]');
+  const open = name => page.getByRole('button', { name, exact: true }).tap();
+  const button = name => primary.getByRole('button', { name, exact: true });
+  try {
+    await open('results.csv');
+    const table = primary.getByRole('table');
+    await table.getByRole('cell', { name: '0007' }).waitFor();
+    assert.deepEqual(await table.getByRole('cell').allTextContents(), ['编号', '描述', '读数', '0007', '甲,乙\n"复测"', '1.00e-3']);
+    await selectText(table.getByText('1.00e-3'));
+    await button('引用选段').tap();
+    await page.getByRole('button', { name: '待发送引用（1）' }).click();
+    assert.equal(await page.getByRole('blockquote').textContent(), '1.00e-3');
+    await page.keyboard.press('Escape');
+    await button('源码').tap();
+    await primary.locator('pre').getByText(/0007,"甲,乙/).waitFor();
+    await page.reload();
+    await button('编辑').tap();
+    await primary.getByRole('textbox', { name: '文本内容' }).fill('编号,读数\n0008,0.08');
+    await button('保存').tap();
+    await primary.getByRole('img', { name: '未保存的更改' }).waitFor({ state: 'detached' });
+    await button('退出编辑').tap();
+    await button('预览').tap();
+    await table.getByRole('cell', { name: '0008' }).waitFor();
+    assert.equal(await readFile(path.join(workspace.directory, 'results.csv'), 'utf8'), '编号,读数\n0008,0.08');
+
+    await open('notes.tsv');
+    await button('下一页').tap();
+    await table.getByRole('cell', { name: '末条记录' }).waitFor();
+    await open('legacy.xls');
+    await table.getByRole('cell', { name: '2.5%' }).waitFor();
+    await open('data.xlsx');
+    await primary.getByRole('tab', { name: 'data.xlsx', selected: true }).waitFor();
+    await button('并排对照').tap();
+    await secondary.getByRole('combobox', { name: '工作表' }).selectOption({ label: '明细' });
+    await secondary.getByRole('table', { name: '明细' }).getByRole('cell', { name: '第二组' }).waitFor();
+    await primary.getByRole('table', { name: '汇总' }).getByRole('cell', { name: '2.5%' }).waitFor();
+  } finally { await page.close(); }
+}
 
 export async function checkReaderSurvivesDirectoryChanges(browser, server) {
   const { page, workspace } = await emptyWorkspace(browser, server, 1366);

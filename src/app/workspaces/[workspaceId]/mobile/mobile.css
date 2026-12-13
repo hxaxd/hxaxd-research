@@ -28,7 +28,8 @@
 
 .mobile-heading:has(.task-list-toggle) { gap: 3px; }
 
-.mobile-heading .entity-switcher {
+.mobile-heading .entity-switcher,
+.mobile-heading .task-list-title {
   flex: 1;
   font-size: 1.071429rem;
   font-weight: 600;

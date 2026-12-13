@@ -76,15 +76,15 @@ test('a failed account catalog leaves other configured providers usable', async 
   } finally { await server.close(); }
 });
 
-test('the subscription catalog filters GPT 6.2 and shares only successful responses until refresh', async () => {
+test('the subscription catalog lists visible models and shares only successful responses until refresh', async () => {
   let attempts = 0;
   let status = 503;
-  let name = '订阅 GPT 6.2 Sol';
+  let name = 'GPT-6.3-Astra';
   const { callback } = await login({ catalog: async () => {
     attempts++;
     await new Promise(resolve => setTimeout(resolve, 25));
     return status !== 200 ? new Response(null, { status }) : Response.json({ models: [
-      { slug: 'gpt-6.2-sol', display_name: name, visibility: 'list' },
+      { slug: 'gpt-6.3-astra', display_name: name, visibility: 'list' },
       { slug: 'gpt-6.2-astra', display_name: 'GPT 6.2 Astra', visibility: 'hidden' },
     ] });
   } });
@@ -97,7 +97,7 @@ test('the subscription catalog filters GPT 6.2 and shares only successful respon
   expect(failed.issues).toContainEqual({ provider: 'openai', message: expect.stringContaining('503') });
   status = 200;
   const [first, second] = await Promise.all([list(), list()]);
-  const model = { id: 'openai/gpt-6.2-sol', name, provider: 'openai', input: ['text', 'image'], contextWindow: 272000, thinkingLevels: ['low', 'medium', 'high', 'xhigh', 'max'] };
+  const model = { id: 'openai/gpt-6.3-astra', name, provider: 'openai', input: ['text', 'image'], contextWindow: 272000, thinkingLevels: ['low', 'medium', 'high', 'xhigh', 'max'] };
   expect(first).toEqual({ models: [model], issues: [] });
   expect(second).toEqual(first);
   name = '更新后的订阅目录';

@@ -26,7 +26,6 @@ import {
   idSchema,
   renameSchema,
 } from '@/shared/schema';
-import { workspaceMemorySchema } from '@/app/workspaces/memory';
 import { registerJsonPaths } from './json-paths';
 
 const prefix = '/api/workspaces/{workspaceId}';
@@ -52,8 +51,6 @@ export function registerWorkspaceJsonPaths(registry: OpenAPIRegistry) {
       body: renameSchema,
     },
     { method: 'get', path: prefix, response: workspaceSchema },
-    { method: 'get', path: `${prefix}/memory`, response: workspaceMemorySchema },
-    { method: 'delete', path: `${prefix}/memory`, response: workspaceMemorySchema },
     { method: 'post', path: `${prefix}/files`, body: createMaterialSchema, response: createMaterialResultSchema, status: 201 },
     { method: 'put', path: `${prefix}/file`, body: saveTextSchema, response: savedTextSchema },
     { method: 'patch', path: `${prefix}/file`, body: moveMaterialSchema, response: moveMaterialSchema },

@@ -5,6 +5,7 @@ import { parseSkillBlock, type AgentSessionEvent, type SessionMessageEntry } fro
 import type { ChatMessage, ConversationQuote } from '../schema';
 import { questionSchema } from '../schema';
 import { skillCommandPrefix } from '@/app/skills/commands';
+import type { NativeWebSearchEvent } from './native-web-search';
 
 type PiMessage = SessionMessageEntry['message'];
 
@@ -115,4 +116,19 @@ export function mapPiEvent(
       : message);
   }
   return messages;
+}
+
+export function mapNativeWebSearchEvent(event: NativeWebSearchEvent, messages: ChatMessage[]): ChatMessage[] {
+  const id = `tool:${event.id}`;
+  const args = event.query ? { query: event.query } : undefined;
+  const text = event.queries?.length ? event.queries.join('\n') : event.query ?? '';
+  const index = messages.findIndex(message => message.id === id);
+  if (event.type === 'start') {
+    const next: ChatMessage = { id, role: 'tool', toolName: 'web_search', pending: true, text: '', ...(args ? { args } : {}) };
+    return index < 0 ? [...messages, next] : messages.map((item, i) => (i === index ? { ...item, ...next } : item));
+  }
+  const next: ChatMessage = {
+    id, role: 'tool', toolName: 'web_search', pending: false, text, isError: Boolean(event.failed), ...(args ? { args } : {}),
+  };
+  return index < 0 ? [...messages, next] : messages.map((item, i) => (i === index ? { ...item, ...next, args: args ?? item.args } : item));
 }

@@ -1,6 +1,6 @@
 import './TaskListView.css';
 
-import { ArrowLeft, Check, FolderOpen, Pencil, Plus, Square, Trash2 } from 'lucide-react';
+import { Check, FolderOpen, Pencil, Square, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
@@ -13,13 +13,11 @@ import { TaskStatusDot } from './TaskStatusDot';
 import { isActiveTask, taskStatus, taskStatusKeys } from '@/app/conversations/task-status';
 import { taskElapsed, useTaskClock } from './use-task-clock';
 
-export function TaskListView({ tasks, activeId, unread, onOpen, onCreate, onClose, onRename, onStop, onDelete }: {
+export function TaskListView({ tasks, activeId, unread, onOpen, onRename, onStop, onDelete }: {
   tasks: Conversation[];
   activeId: string | null;
   unread: ReadonlySet<string>;
   onOpen: (id: string) => void;
-  onCreate: () => void;
-  onClose: () => void;
   onRename: (id: string, name: string) => Promise<void>;
   onStop: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -95,13 +93,6 @@ export function TaskListView({ tasks, activeId, unread, onOpen, onCreate, onClos
   }
 
   return <section id="task-list-view" className="task-list-view" aria-label={t('conversations.taskList')}>
-    <header className="task-list-heading">
-      <button type="button" className="icon-button" onClick={onClose} aria-label={t('conversations.closeTaskList')} title={t('conversations.closeTaskList')}>
-        <ArrowLeft size={16} aria-hidden="true" />
-      </button>
-      <h2>{t('conversations.taskList')} <span>{format.number(tasks.length)}</span></h2>
-      <button type="button" className="button secondary" onClick={onCreate}><Plus size={15} aria-hidden="true" />{t('conversations.createTask')}</button>
-    </header>
     {stopError && <p className="error-message" role="alert">{stopError}</p>}
     <div className="task-list-scroll">
       {!!attention.length && <section aria-labelledby="task-attention-heading">

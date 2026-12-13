@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { readFileSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -16,13 +16,12 @@ import {
 import type { AppConfig } from '@/app/config.mjs';
 import type { ReaderController } from '@/app/reader/server/reader';
 
-import { openConversation } from './conversations';
 import { readPdfPagesTool } from './tools/read-pdf';
 import { workspaceContextTool } from './tools/workspace-context';
 import { openDocumentTool } from './tools/open-document';
 import { askUserTool } from './tools/ask-user';
-import { webSearchTool } from './tools/web-search';
 import { subagentTool } from './tools/subagent';
+import { nativeWebSearchExtension, type NativeWebSearchEvent } from './native-web-search';
 import type { UserQuestion } from '../schema';
 
 export type ModelSelection = {
@@ -30,16 +29,30 @@ export type ModelSelection = {
   model: NonNullable<CreateAgentSessionOptions['model']>;
 };
 
+export type WorkspaceAgentsFile = { path: string; content: string };
+
 export function readSessionPrompts(templateDir: string) {
   const read = (file: string) => readFileSync(path.join(templateDir, 'app/conversations/prompts', file), 'utf8').trimEnd();
-  return { assistant: read('assistant.md'), subagent: read('subagent.md'), memory: read('memory.md') };
+  return { assistant: read('assistant.md'), subagent: read('subagent.md') };
 }
 
-function workspaceMemoryPrompt(instruction: string, memory: string) {
-  const limit = 12_000;
-  const excerpt = memory.slice(0, limit).replace(/[\uD800-\uDBFF]$/, '');
-  const content = excerpt.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-  return `${instruction}${memory.trim() ? `\n\n<workspace-memory>\n${content}${memory.length > limit ? '\n[记忆已截断；可读取 .pi/memory.md 全文或整理压缩。]' : ''}\n</workspace-memory>` : ''}`;
+export function readWorkspaceAgentsFile(root: string, workspaceId: string): WorkspaceAgentsFile | null {
+  const filePath = path.join(root, workspaceId, 'AGENTS.md');
+  let fd: number;
+  try {
+    fd = openSync(filePath, 'r');
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'EISDIR') return null;
+    throw error;
+  }
+  try {
+    if (!fstatSync(fd).isFile()) return null;
+    const content = readFileSync(fd, 'utf8');
+    return content.trim() ? { path: filePath, content } : null;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 export async function createPiSession(
@@ -48,27 +61,29 @@ export async function createPiSession(
   workspaceId: string,
   id: string,
   reader: ReaderController,
-  context: { prompts: ReturnType<typeof readSessionPrompts>; additionalPrompt: string; memory: string; skills: Skill[] },
+  context: { prompts: ReturnType<typeof readSessionPrompts>; additionalPrompt: string; agentsFiles: WorkspaceAgentsFile[]; skills: Skill[] },
   ask: (question: UserQuestion, signal?: AbortSignal) => Promise<string | null>,
-  existingManager?: SessionManager,
+  onSearchEvent: (event: NativeWebSearchEvent) => void,
+  manager: SessionManager,
 ) {
   const cwd = path.join(config.workspaceDir, workspaceId);
-  const sharedTools = [workspaceContextTool(config, workspaceId), readPdfPagesTool(cwd, config.files), webSearchTool(runtime)];
-  const memoryPrompt = workspaceMemoryPrompt(context.prompts.memory, context.memory);
-  async function createResources(systemPrompt: string, additionalPrompt = '') {
+  const sharedTools = [workspaceContextTool(config, workspaceId), readPdfPagesTool(cwd, config.files)];
+  async function createResources(systemPrompt: string, additionalPrompt = '', onSearch?: (event: NativeWebSearchEvent) => void) {
     const settingsManager = SettingsManager.inMemory({ retry: { enabled: config.agent.retryEnabled, maxRetries: config.agent.maxRetries } });
     const resourceLoader = new DefaultResourceLoader({
       cwd,
       agentDir: config.piDir,
       settingsManager,
       noExtensions: true,
+      extensionFactories: [nativeWebSearchExtension(onSearch)],
       noSkills: true,
       skillsOverride: () => ({ skills: context.skills, diagnostics: [] }),
       noPromptTemplates: true,
       noThemes: true,
       noContextFiles: true,
+      agentsFilesOverride: () => ({ agentsFiles: context.agentsFiles }),
       appendSystemPrompt: [],
-      appendSystemPromptOverride: () => [additionalPrompt, memoryPrompt].filter(prompt => prompt.trim()),
+      appendSystemPromptOverride: () => (additionalPrompt.trim() ? [additionalPrompt] : []),
       systemPrompt,
     });
     await resourceLoader.reload();
@@ -78,10 +93,14 @@ export async function createPiSession(
     ...sharedTools,
     openDocumentTool(config.workspaceDir, workspaceId, id, reader),
     askUserTool(ask),
-    subagentTool({ agentDir: config.piDir, modelRuntime: runtime, customTools: sharedTools, createResources: () => createResources(context.prompts.subagent) }),
+    subagentTool({
+      agentDir: config.piDir,
+      modelRuntime: runtime,
+      customTools: sharedTools,
+      createResources: onChildSearch => createResources(context.prompts.subagent, context.additionalPrompt, onChildSearch),
+    }),
   ];
-  const resources = await createResources(context.prompts.assistant, context.additionalPrompt);
-  const manager = existingManager ?? openConversation(config.workspaceDir, workspaceId, id);
+  const resources = await createResources(context.prompts.assistant, context.additionalPrompt, onSearchEvent);
   return (
     await createAgentSession({
       cwd,

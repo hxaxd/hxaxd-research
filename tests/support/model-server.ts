@@ -8,6 +8,7 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
   const imageUrls: string[] = [];
   const compactionPrompts: string[] = [];
   const compactionGates = new Set<() => void>();
+  const responsesRequests: { tools: unknown[] }[] = [];
   const subagentRequests: { task: string; tools: string[]; users: string[]; model: string; reasoning?: string; auth?: string; system: string }[] = [];
   const holdingSubagents = new Set<string>();
   const longSubagent = Promise.withResolvers<void>();
@@ -21,17 +22,19 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
     const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if (request.url === '/v1/responses') {
+      responsesRequests.push({ tools: body.tools ?? [] });
       response.writeHead(200, { 'Content-Type': 'text/event-stream' });
       const emit = (event: object) => response.write(`data: ${JSON.stringify(event)}\n\n`);
       emit({ type: 'response.created', response: { id: 'response-test' } });
       const nativeSearch = body.tools?.some((tool: { type: string }) => tool.type === 'web_search');
-      const latest = body.input.findLastIndex((item: { role?: string }) => item.role === 'user');
-      const result = body.input.slice(latest + 1).findLast((item: { type: string }) => item.type === 'function_call_output');
-      const item = !nativeSearch && !result
-        ? { type: 'function_call', id: 'fc-search', call_id: 'search', name: 'web_search', arguments: JSON.stringify({ query: 'Find the official paper' }), status: 'completed' }
-        : { type: 'message', id: 'msg-search', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: nativeSearch ? 'Retrieved [paper](https://arxiv.org/abs/1706.03762)' : result.output, annotations: [] }] };
+      const item = {
+        type: 'message', id: 'msg-search', role: 'assistant', status: 'completed',
+        content: [{ type: 'output_text', text: nativeSearch ? 'Retrieved [Attention Is All You Need](https://arxiv.org/abs/1706.03762)' : 'No hosted search', annotations: [] }],
+      };
       if (nativeSearch) {
-        emit({ type: 'response.output_item.done', output_index: 0, item: { id: 'ws-search', type: 'web_search_call', status: 'completed' } });
+        const call = { id: 'ws-search', type: 'web_search_call', status: 'completed', action: { type: 'search', query: 'Find the official paper', queries: ['Find the official paper'] } };
+        emit({ type: 'response.output_item.added', output_index: 0, item: { id: 'ws-search', type: 'web_search_call', status: 'in_progress' } });
+        emit({ type: 'response.output_item.done', output_index: 0, item: call });
         emit({ type: 'response.output_text.annotation.added', annotation: { type: 'url_citation', title: 'Attention Is All You Need', url: 'https://arxiv.org/abs/1706.03762' } });
       }
       emit({ type: 'response.output_item.added', output_index: 1, item });
@@ -132,13 +135,11 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
       frame({ tool_calls: [{ index: 0, id: 'ask-choice', type: 'function', function: {
         name: 'ask_user', arguments: JSON.stringify({ prompt: '由谁完成翻译？', options: ['当前助手', '注册模型'] }),
       } }] }, 'tool_calls');
-    } else if (prompt.includes('[SEARCH]') && messages.at(-1)!.role !== 'tool') {
-      frame({ tool_calls: [{ index: 0, id: 'search-paper', type: 'function', function: {
-        name: 'web_search', arguments: JSON.stringify({ query: 'Find the official paper' }),
-      } }] }, 'tool_calls');
+    } else if (prompt.includes('[CONTEXT]') && messages.at(-1)!.role !== 'tool') {
+      calls(['get_workspace_context', {}]);
     } else if (/\[OPEN(?:-BESIDE)?\]/.test(prompt) && messages.at(-1)!.role !== 'tool') {
       calls(['open_document', { path: 'paper.pdf', page: 3, ...(prompt.includes('[OPEN-BESIDE]') && { pane: 'beside' }) }]);
-    } else if (prompt.includes('[ASK]') || prompt.includes('[SEARCH]')) {
+    } else if (prompt.includes('[ASK]') || prompt.includes('[CONTEXT]')) {
       frame({ content: text(messages.at(-1)!.content) }, 'stop');
     } else if (prompt.includes('[INSTALL-SKILL]') && messages.at(-1)!.role !== 'tool') {
       frame({ tool_calls: [{ index: 0, id: 'install-skill', type: 'function', function: {
@@ -150,7 +151,7 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
         name: 'edit', arguments: JSON.stringify({ path: 'note.txt', oldText: 'alpha', newText: 'beta' }),
       } }] }, 'tool_calls');
     } else if (prompt.includes('[EDIT]') && prompt.includes('[HOLD]')) {
-      frame({ role: 'assistant', content: '回答中' }, null);
+      frame({ role: 'assistant', content: prompt.includes('[LINK]') ? '[更新后的笔记](./note.txt)' : '回答中' }, null);
       return;
     } else if (prompt.includes('[REASONING]')) {
       frame({ content: JSON.stringify({ reasoning: body.reasoning_effort }) }, 'stop');
@@ -169,6 +170,7 @@ export async function startModelServer({ streamReply }: { streamReply?: AsyncIte
     userTurns,
     imageUrls,
     compactionPrompts,
+    responsesRequests,
     releaseCompaction() { for (const resume of compactionGates) resume(); },
     subagentRequests,
     holdingSubagents,

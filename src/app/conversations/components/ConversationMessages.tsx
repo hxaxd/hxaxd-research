@@ -14,7 +14,6 @@ import { resolveWorkspaceLink } from '@/app/reader/workspace-link';
 import { isRunning } from '../task-status';
 import type { AssistantQuote, ChatMessage, ConversationSnapshot, SendMessage } from '../schema';
 import type { Delivery } from './use-message-delivery';
-import { DeliverableCards, deliverablePaths } from './DeliverableCards';
 import { ToolExecutionGroup } from './ToolExecutionGroup';
 import { MessageArticle } from './MessageArticle';
 import { QuestionMessage } from './QuestionMessage';
@@ -72,7 +71,6 @@ export const ConversationMessages = memo(function ConversationMessages({
       images: input.clips?.map(({ data, mimeType }) => ({ url: `data:${mimeType ?? 'image/png'};base64,${data}` })),
     });
   }
-  const seenArtifacts = new Set<string>();
   const status = snapshot?.run?.status;
   const runId = snapshot?.run?.id;
   const hasRunDelivery = runId !== undefined && deliveries.has(runId);
@@ -142,11 +140,7 @@ export const ConversationMessages = memo(function ConversationMessages({
         <div className="chat-empty"><MessageSquare size={23} aria-hidden="true" /><span>{t('conversations.empty')}</span></div>
       )}
       {blocks.map((message) => {
-        if (Array.isArray(message)) return <div className="workflow-tool-block" key={message[0].id}>
-          <ToolExecutionGroup messages={message} />
-          <DeliverableCards paths={deliverablePaths(message, seenArtifacts)} onOpenDocument={onOpenDocument} onOpenBeside={onOpenBeside} />
-        </div>;
-        if (message.role === 'user') seenArtifacts.clear();
+        if (Array.isArray(message)) return <ToolExecutionGroup key={message[0].id} messages={message} />;
         if (message.role === 'compaction') return <details key={message.id} className="conversation-compaction">
           <summary><span className="conversation-compaction-pill">
             <Minimize2 size={14} aria-hidden="true" />{t('conversations.compacted')}

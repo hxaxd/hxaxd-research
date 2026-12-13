@@ -15,7 +15,7 @@ import { createConversation, deleteConversation, openConversation, renameConvers
 import { savedSubmissionDigest } from './history';
 import { buildReadingContext } from './reading-context';
 import { SessionExecution } from './session-execution';
-import { SubmissionReceipts, queuedMessage, type PendingSubmission } from './session-submissions';
+import { SubmissionReceipts, queueEntryType, queuedMessage, type PendingSubmission } from './session-submissions';
 import { ConversationSubscriptions, type LiveConversation } from './session-subscriptions';
 
 const queueLimit = 8;
@@ -79,13 +79,14 @@ export class PiSessionRegistry {
       throw error;
     }
     // Reading files yields to other requests that can submit, stop, or remove this conversation.
-    const existing = this.receipts.existing(key, input.id, requestDigest, this.subscriptions.get(key));
+    const record = this.subscriptions.record(workspaceId, id);
+    const existing = this.receipts.existing(key, input.id, requestDigest, record);
     if (existing) return existing;
     this.requireSendable(key, queueIfBusy);
-    const record = this.subscriptions.record(workspaceId, id);
     const submission = { input: attachments ? { ...input, attachments } : input, context, requestDigest };
-    if (!record.execution && !record.queue.length) return this.start(conversation, record, submission);
+    if (!record.execution && (!record.queue.length || !record.snapshot.run)) return this.start(conversation, record, submission);
     if (record.queue.length >= queueLimit) throw new ApiError(409, 'queue_full', t('errors.conversationQueueFull'));
+    record.manager.appendCustomEntry(queueEntryType, { id: input.id, submission });
     record.queue.push(submission);
     this.subscriptions.emit(record);
     return queuedMessage(submission);
@@ -93,27 +94,29 @@ export class PiSessionRegistry {
 
   removeQueued(workspaceId: string, id: string, messageId: string) {
     requireConversation(this.config.workspaceDir, workspaceId, id);
-    return this.removeFromQueue(`${workspaceId}/${id}`, messageId);
+    return this.removeFromQueue(this.subscriptions.record(workspaceId, id), messageId);
   }
 
-  private removeFromQueue(key: string, messageId: string) {
-    const record = this.subscriptions.get(key);
-    if (!record) return { removed: false };
+  private removeFromQueue(record: LiveConversation, messageId: string) {
     const index = record.queue.findIndex(item => item.input.id === messageId);
-    if (index < 0) return { removed: false };
-    record.queue.splice(index, 1);
-    this.subscriptions.emit(record);
-    this.subscriptions.release(key, record);
-    return { removed: true };
+    if (index >= 0) {
+      record.manager.appendCustomEntry(queueEntryType, { id: messageId });
+      record.queue.splice(index, 1);
+      this.subscriptions.emit(record);
+    }
+    this.subscriptions.release(`${record.workspaceId}/${record.id}`, record);
+    return { removed: index >= 0 };
   }
 
   resumeQueue(workspaceId: string, id: string) {
     requireConversation(this.config.workspaceDir, workspaceId, id);
     const conversation = { workspaceId, id };
-    const record = this.subscriptions.get(`${workspaceId}/${id}`);
-    if (!record || record.execution || record.removing) return null;
+    const record = this.subscriptions.record(workspaceId, id);
+    if (record.execution) return null;
     const next = record.queue.shift();
-    return next ? this.start(conversation, record, next) : null;
+    if (next) return this.start(conversation, record, next);
+    this.subscriptions.release(`${workspaceId}/${id}`, record);
+    return null;
   }
 
   private ask(record: LiveConversation, question: UserQuestion, toolSignal?: AbortSignal) {
@@ -146,7 +149,7 @@ export class PiSessionRegistry {
   private requireSendable(key: string, queueIfBusy = false) {
     const active = this.subscriptions.get(key);
     if (active?.removing) throw new ApiError(404, 'not_found', t('errors.conversationMissing'));
-    if (active?.snapshot.compacting || (!queueIfBusy && (active?.execution || active?.queue.length)))
+    if (active?.snapshot.compacting || (!queueIfBusy && (active?.execution || (active?.snapshot.run && active.queue.length))))
       throw new ApiError(409, 'busy', t('errors.conversationBusy'));
   }
 
@@ -256,7 +259,7 @@ export class PiSessionRegistry {
   rename(workspaceId: string, id: string, name: string) {
     const record = this.subscriptions.get(`${workspaceId}/${id}`);
     if (record?.removing) throw new ApiError(404, 'not_found', t('errors.conversationMissing'));
-    const manager = record?.session?.agent.sessionManager;
+    const manager = record?.manager;
     return this.subscriptions.changed(renameConversation(this.config.workspaceDir, workspaceId, id, name, manager));
   }
 
@@ -281,7 +284,7 @@ export class PiSessionRegistry {
       const receipt = this.receipts.get(receiptKey);
       if (receipt) return receipt.run;
       this.receipts.remember(receiptKey, null);
-      this.removeFromQueue(key, runId);
+      this.removeQueued(workspaceId, id, runId);
       return null;
     }
     return run ?? this.subscriptions.lastRun(key);

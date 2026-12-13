@@ -2,7 +2,7 @@
 
 import './FileBrowser.css';
 
-import { FilePlus, FolderPlus, RefreshCw, Search, Upload, X } from 'lucide-react';
+import { FilePlus, FolderPlus, RefreshCw, Search, Upload } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
@@ -86,21 +86,14 @@ export const FileBrowser = memo(function FileBrowser({
   const tree = { workspaceId, revisions, activePath, onOpenFile, onOpenBeside, compact, onChanged, onAction,
     move, onAttach, revealRequest: flat || searching ? null : revealRequest, claimReveal };
   return <>
-    <FileBrowserToolbar workspaceId={workspaceId} papersOnly={papersOnly} onPapersOnlyChange={setPapersOnly}
-      onChanged={() => onChanged()} onOpenCommands={onOpenCommands} onAction={onAction}
-      importOpen={action?.kind === 'import'} onImportOpenChange={open => onAction(open ? { kind: 'import' } : null)} onImported={result => {
-        onChanged([result.path]);
-        if (result.main) onOpenFile(result.main);
-      }} />
     <section className="file-browser">
-      <label className="file-search">
-        <Search size={14} aria-hidden="true" />
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)}
-          onKeyDown={event => { if (event.key === 'Escape' && query) { event.stopPropagation(); setQuery(''); } }}
-          aria-label={t('files.search')} placeholder={t('files.search')} maxLength={200} />
-        {query && <button type="button" className="icon-button" aria-label={t('files.clearSearch')} title={t('files.clearSearch')}
-          onClick={() => setQuery('')}><X size={13} aria-hidden="true" /></button>}
-      </label>
+      <FileBrowserToolbar workspaceId={workspaceId} query={query} onQueryChange={setQuery}
+        papersOnly={papersOnly} onPapersOnlyChange={setPapersOnly}
+        onChanged={() => onChanged()} onOpenCommands={onOpenCommands} onAction={onAction}
+        importOpen={action?.kind === 'import'} onImportOpenChange={open => onAction(open ? { kind: 'import' } : null)} onImported={result => {
+          onChanged([result.path]);
+          if (result.main) onOpenFile(result.main);
+        }} />
       <ContextMenu trigger={<div className="file-browser-tree" data-drop-root={rootDrop.target || undefined} onKeyDown={navigateTree} {...rootDrop.handlers}>
       {!flat && !searching && <FileTree {...tree} directory="" />}
       {(flat || searching) && <>

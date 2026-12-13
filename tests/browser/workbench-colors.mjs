@@ -69,7 +69,7 @@ async function checkWorkbenchColors(page) {
         }
         const contrasts = [
           ['.workspace-name button', '.materials-header'],
-          ['.materials-heading', '.materials-panel'],
+          ['.file-browser-toolbar .icon-button', '.materials-panel'],
           ['.file-search input', '.file-search', '::placeholder'],
           ['.settings-nav button.is-active', '.settings-nav button.is-active'],
           ['.settings-nav button:not(.is-active)', '.settings-nav'],

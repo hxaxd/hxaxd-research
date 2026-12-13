@@ -20,6 +20,17 @@ export async function checkSkillSettings(browser, url) {
     const refresh = () => page.waitForResponse(response => response.url().includes('/api/settings/skills?workspaceId=')
       && response.request().method() === 'GET' && response.ok());
     const installer = page.getByRole('option', { name: /\/skill:skill-installer/ });
+    await draft.fill('/办公');
+    const office = page.getByRole('option', { name: '/skill:document-workbench', exact: true });
+    await office.waitFor();
+    await draft.fill('/PPT');
+    await office.click();
+    assert.equal(await draft.inputValue(), '/skill:document-workbench ');
+    for (const query of ['/轻量评审', '/查新']) {
+      await draft.fill(query);
+      await page.getByRole('option', { name: '/skill:research', exact: true }).click();
+      assert.equal(await draft.inputValue(), '/skill:research ');
+    }
     await draft.fill('/');
     await installer.waitFor();
     await openSkills();

@@ -1,27 +1,27 @@
 import 'server-only';
 
-import type { AgentSession, AgentSessionEvent } from '@earendil-works/pi-coding-agent';
+import type { AgentSession, AgentSessionEvent, SessionManager } from '@earendil-works/pi-coding-agent';
 
 import type { AppConfig } from '@/app/config.mjs';
 import type { ReaderController } from '@/app/reader/server/reader';
 import { text as t } from '@/app/i18n/server.mjs';
 import type { ModelProviders } from '@/app/models/server/providers';
 import { readAssistantPrompt } from '@/app/settings/server/assistant-prompt';
-import { readWorkspaceMemory } from '@/app/workspaces/server/memory';
 import { ApiError, isApiError } from '@/shared/http/api-error';
 
 import type { CompactConversation, ConversationRun, ConversationSnapshot, UserQuestion } from '../schema';
 import { skillCommandPrefix } from '@/app/skills/commands';
-import { openConversation } from './conversations';
-import { readConversationHistory, submissionEntryType } from './history';
-import { mapPiEvent } from './pi-events';
-import { createPiSession, readSessionPrompts } from './session';
+import { readConversationHistory, submissionEntryType, webSearchEntryType } from './history';
+import { mapNativeWebSearchEvent, mapPiEvent } from './pi-events';
+import type { NativeWebSearchEvent } from './native-web-search';
+import { createPiSession, readSessionPrompts, readWorkspaceAgentsFile } from './session';
 import type { PendingSubmission } from './session-submissions';
 import { activeSkills } from '@/app/skills/server/catalog';
 
 export type SessionExecutionState = {
+  manager: SessionManager;
   snapshot: ConversationSnapshot;
-  session?: { agent: AgentSession; signature: string };
+  session?: { agent: AgentSession; signature: string; onSearch?: (event: NativeWebSearchEvent) => void };
 };
 
 type ConversationKey = { workspaceId: string; id: string };
@@ -61,17 +61,19 @@ export class SessionExecution {
     if (input.clips?.length && !selection.model.input.includes('image'))
       throw new ApiError(400, 'image_not_supported', t('models.noImages'));
     const prompts = readSessionPrompts(this.config.templateDir);
-    const additionalPrompt = readAssistantPrompt(this.config.dataDir);
-    const { memory } = readWorkspaceMemory(this.config.workspaceDir, conversation.workspaceId);
+    const additionalPrompt = readAssistantPrompt(this.config.dataDir, this.config.templateDir);
+    const agentsFile = readWorkspaceAgentsFile(this.config.workspaceDir, conversation.workspaceId);
+    const agentsFiles = agentsFile ? [agentsFile] : [];
     const skills = activeSkills(this.config, conversation.workspaceId);
     const fingerprint = skills.map(({ entry, mtimeMs }) => [entry.id, entry.path, mtimeMs]);
-    const sessionSignature = JSON.stringify([prompts, additionalPrompt, memory, fingerprint]);
+    const sessionSignature = JSON.stringify([prompts, additionalPrompt, agentsFiles, fingerprint]);
     if (record.session?.signature !== sessionSignature) {
       const agent = await createPiSession(
         this.config, selection, conversation.workspaceId, conversation.id, this.reader,
-        { prompts, additionalPrompt, memory, skills: skills.map(({ skill }) => skill) },
+        { prompts, additionalPrompt, agentsFiles, skills: skills.map(({ skill }) => skill) },
         ask,
-        record.session?.agent.sessionManager,
+        event => record.session?.onSearch?.(event),
+        record.manager,
       );
       record.session?.agent.dispose();
       record.session = { agent, signature: sessionSignature };
@@ -90,6 +92,15 @@ export class SessionExecution {
     let unsubscribe: (() => void) | undefined;
     try {
       const session = await this.sessionFor(record, conversation, input, callbacks);
+      if (record.session) record.session.onSearch = event => {
+        if (event.type === 'end') {
+          session.sessionManager.appendCustomEntry(webSearchEntryType, {
+            id: event.id, query: event.query, queries: event.queries, failed: Boolean(event.failed),
+          });
+        }
+        record.snapshot = { ...record.snapshot, messages: mapNativeWebSearchEvent(event, record.snapshot.messages) };
+        emit(run);
+      };
       let liveId = '';
       let sequence = 0;
       unsubscribe = session.subscribe((event) => {
@@ -135,6 +146,7 @@ export class SessionExecution {
       record.snapshot = { ...record.snapshot, error: message };
       if (!signal.aborted) console.error('Pi run failed', run.id, error);
     } finally {
+      if (record.session) record.session.onSearch = undefined;
       unsubscribe?.();
       finish();
     }
@@ -143,7 +155,7 @@ export class SessionExecution {
   refreshHistory(record: SessionExecutionState, { workspaceId, id }: ConversationKey) {
     record.snapshot = {
       ...record.snapshot,
-      messages: readConversationHistory(record.session?.agent.sessionManager ?? openConversation(this.config.workspaceDir, workspaceId, id), workspaceId, id),
+      messages: readConversationHistory(record.manager, workspaceId, id),
       compacting: false,
       contextUsage: record.session ? sessionUsage(record.session.agent) : record.snapshot.contextUsage,
     };
@@ -168,6 +180,7 @@ export class SessionExecution {
         throw new ApiError(400, 'nothing_to_compact', t('errors.nothingToCompact'));
       throw error;
     } finally {
+      if (record.session) record.session.onSearch = undefined;
       unsubscribe?.();
       finish();
     }

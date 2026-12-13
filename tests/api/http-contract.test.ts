@@ -22,7 +22,7 @@ test('the HTTP interface publishes its OpenAPI document at the documented addres
   expect(document.paths['/api/workspaces/{workspaceId}/file']).toHaveProperty('get.responses.200.content.application/json.schema.properties.mtimeMs');
   expect(document.paths['/api/workspaces/{workspaceId}/files']).toHaveProperty('post.requestBody.content.application/json.schema.properties.kind.default', 'directory');
   expect(Object.keys(document.paths['/api/settings/skills']).sort()).toEqual(['delete', 'get', 'patch']);
-  expect(Object.keys(document.paths['/api/workspaces/{workspaceId}/memory']).sort()).toEqual(['delete', 'get']);
+  expect(document.paths['/api/workspaces/{workspaceId}/memory']).toBeUndefined();
   const conversation = '/api/workspaces/{workspaceId}/conversations/{conversationId}';
   expect(document.paths[conversation]).toHaveProperty('delete.responses.200.content.application/json.schema.properties.id');
   expect(document.paths[conversation]).toHaveProperty('get.responses.200.content.application/json.schema.properties.contextUsage.properties.percent');

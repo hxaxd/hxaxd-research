@@ -41,9 +41,10 @@
 }
 
 .materials-header .workspace-name,
-.conversation-header .conversation-name { flex: 1; }
+.conversation-header .conversation-name,
+.conversation-header .task-list-title { flex: 1; }
 
-.task-list-toggle[aria-pressed='true'] { color: var(--accent); background: var(--soft); }
+.conversation-header .task-list-title { padding-inline-start: 14px; }
 
 .conversation-header-actions {
   display: flex;

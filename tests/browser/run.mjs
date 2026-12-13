@@ -12,7 +12,7 @@ import { checkColors } from './workbench-colors.mjs';
 import { checkConversationComposer, checkConversationStreamRecovery, checkSkillSettings } from './interactions/composer-conversations.mjs';
 import { checkComposerActions, checkComposerInputModes, checkComposerVoice } from './interactions/composer-ergonomics.mjs';
 import { checkConversationContextMenus, checkEditorTabContextMenus, checkMaterialsContextMenus, checkSwitcherContextMenus } from './interactions/context-menus.mjs';
-import { checkExpandedDirectoryEvent, checkReaderSurvivesDirectoryChanges, checkTextEditingAndFileManagement } from './interactions/editor-files.mjs';
+import { checkExpandedDirectoryEvent, checkReaderSurvivesDirectoryChanges, checkTablePreview, checkTextEditingAndFileManagement } from './interactions/editor-files.mjs';
 import { checkModelRefreshRaces } from './interactions/model-settings.mjs';
 import { checkConcurrentFirstQuotes, checkFirstConversationAfterGoingBack, checkHtmlTrustDialog, checkReadingWorkflow } from './interactions/quotes.mjs';
 import { checkSpatialEditor, checkSpatialMaterials, checkSpatialTouch } from './interactions/spatial-interactions.mjs';
@@ -45,8 +45,8 @@ before(async () => {
 after(async () => {
   streamReply.end();
   await browser?.close();
-  await server?.close();
   await model?.close();
+  await server?.close();
 });
 
 test('layout changes preserve the draft and keep settings usable', () => checkLayout(browser, url));
@@ -63,6 +63,7 @@ if (!layoutOnly) {
   test('creating a folder preserves the current reader and editing the document reloads it', () =>
     checkReaderSurvivesDirectoryChanges(browser, server));
   test('reader tabs and independent split panes persist and adapt to compact windows', () => checkEditorTabsAndSplit(browser, server));
+  test('table previews preserve delimited records, source edits, quotes and independent worksheets', () => checkTablePreview(browser, server));
   test('text editing preserves drafts through disk changes and material actions update open tabs', () =>
     checkTextEditingAndFileManagement(browser, server));
   test('floating voice sends directly with the active reading and reveals the reply', () => checkFloatingVoice(browser, server, model));
@@ -77,7 +78,7 @@ if (!layoutOnly) {
   test('composer actions attach workspace materials, cancel one upload, fold pastes and show context usage', () => checkComposerActions(browser, server));
   test('composer sends, switches models, edits its queue and stops by keyboard', () => checkComposerInputModes(browser, server, false));
   test('composer sends, switches models, edits its queue and stops by touch', () => checkComposerInputModes(browser, server, true));
-  test('the task workbench tracks live background runs, exposes steps and hands off deliverables', () => checkTaskWorkbench(browser, server));
+  test('the task workbench tracks live runs and opens files linked in replies', () => checkTaskWorkbench(browser, server));
   test('tasks follow another client and reconcile after reconnect without disturbing drafts or reading', () => checkTaskSync(browser, server));
   test('the compact task list is operable by touch', () => checkTouchTaskList(browser, url));
   test('the command palette searches tasks and previews, cancels, and commits themes', () => checkCommandThemes(browser, server));

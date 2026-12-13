@@ -103,6 +103,39 @@ export async function checkLayout(browser, url) {
       assert.ok(Math.abs(height - (hasTouch ? 46 : 38)) <= 1, 'Unexpected pane header height');
       if (hasTouch) assert.ok(buttons.every(size => size >= 44), 'Pane header button is too small for touch');
     }
+    const toolbarMetrics = await desktop.locator('.file-browser-toolbar').evaluate((el, touch) => {
+      const panel = el.closest('.materials-panel').getBoundingClientRect();
+      const search = el.querySelector('.file-search').getBoundingClientRect();
+      const buttons = Array.from(el.querySelectorAll('.file-browser-actions button'), b => b.getBoundingClientRect());
+      return {
+        overflow: el.scrollWidth - el.clientWidth,
+        searchWidth: search.width,
+        sameRow: buttons.every(b => Math.abs((b.top + b.height / 2) - (search.top + search.height / 2)) <= 2),
+        insidePanel: buttons.every(b => b.right <= panel.right + 1),
+        minButton: Math.min(...buttons.map(b => Math.min(b.width, b.height))),
+        touch,
+      };
+    }, hasTouch);
+    assert.ok(toolbarMetrics.overflow <= 1, 'File toolbar overflows: ' + JSON.stringify(toolbarMetrics));
+    assert.ok(toolbarMetrics.insidePanel, 'File toolbar clips outside materials panel');
+    assert.ok(toolbarMetrics.searchWidth >= 100, 'File search is too narrow: ' + toolbarMetrics.searchWidth);
+    if (!hasTouch) assert.ok(toolbarMetrics.sameRow, 'File search and actions should share one row on desktop');
+    else assert.ok(toolbarMetrics.minButton >= 44, 'File toolbar button is too small for touch');
+
+    const beforeTaskXs = await chatActionXs();
+    const taskToggle = desktop.locator('.conversation-header .task-list-toggle');
+    const toggleBox = await taskToggle.boundingBox();
+    await taskToggle.click();
+    await desktop.locator('.task-list-view').waitFor();
+    assert.equal(await desktop.locator('.task-list-view header').count(), 0);
+    const backButton = desktop.locator('.conversation-header').getByRole('button', { name: '返回对话', exact: true });
+    await backButton.waitFor();
+    const backBox = await backButton.boundingBox();
+    assert.ok(Math.abs(backBox.x - toggleBox.x) <= 1 && Math.abs(backBox.y - toggleBox.y) <= 1, 'Task back button shifted from toggle');
+    assert.ok((await chatActionXs()).every((x, i) => Math.abs(x - beforeTaskXs[i]) <= 1), 'Chat actions moved in task list view');
+    await backButton.click();
+    await desktop.locator('.task-list-view').waitFor({ state: 'hidden' });
+
     await desktop.locator('.materials-header button[aria-controls="materials-panel"]').click();
     const expandMaterials = desktop.locator('.editor-pane-leading button[aria-controls="materials-panel"][aria-expanded="false"]');
     await expandMaterials.click();

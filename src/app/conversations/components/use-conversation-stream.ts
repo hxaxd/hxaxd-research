@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { useEffect, useState } from 'react';
 
+import { connectEvents } from '@/shared/http/connect-events';
 import { requestJson } from '@/shared/http/request-json';
 
 import { conversationEventSchema, type ConversationEvent, type ConversationSnapshot } from '../schema';
@@ -16,11 +17,10 @@ export function useConversationStream(url: string) {
   useEffect(() => {
     let fallback: AbortController | undefined;
     let recovering = false;
-    function connect() {
+    function listen(connection: EventSource) {
       let current: ConversationSnapshot | undefined;
-      const connection = new EventSource(`${url}/events`);
       function disconnect() {
-        connection.close();
+        close();
         fallback?.abort();
         setConnected(false);
       }
@@ -46,7 +46,7 @@ export function useConversationStream(url: string) {
             if (recovering) setError(t('errors.conversationData'));
             else {
               recovering = true;
-              stream = connect();
+              close = connectEvents(`${url}/events`, listen);
             }
             return;
           }
@@ -69,12 +69,11 @@ export function useConversationStream(url: string) {
             if (!controller.signal.aborted) setError(error.message);
           });
       };
-      return connection;
     }
-    let stream = connect();
+    let close = connectEvents(`${url}/events`, listen);
     return () => {
       fallback?.abort();
-      stream.close();
+      close();
     };
   }, [url, t]);
   return { snapshot, connected, error };
