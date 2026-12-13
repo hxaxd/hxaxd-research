@@ -1,3 +1,4 @@
 *.sh text eol=lf
+*.service text eol=lf
 /src/skills/** -text
 /src/app/reader/skills/document-workbench/documents/fixtures/** -text

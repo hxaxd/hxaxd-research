@@ -63,34 +63,39 @@
 
 ## 快速开始
 
-智能体接到安装、配置或维护请求时，请先阅读[维护技能](src/maintenance/skills/workbench-maintenance/SKILL.md)。
+### Windows 安装包
 
-在运行工作台的电脑上准备 **Node.js 24+** 和 Git。
+[下载在线安装包](https://github.com/hxaxd/hxaxd-research/releases/latest/download/hxaxd-research-windows-x64-online.exe) · [下载离线安装包](https://github.com/hxaxd/hxaxd-research/releases/latest/download/hxaxd-research-windows-x64.exe) · [SHA-256 校验值](https://github.com/hxaxd/hxaxd-research/releases/latest/download/SHA256SUMS.txt)
+
+适用于 64 位 Windows。在线版会下载并校验同一版本的离线包。离线版已包含运行环境和工作台，双击安装即可，无需预装 Node.js、Git 或智能体。
+
+从开始菜单打开 **hxaxd-research**。登录时默认自动启动，可在安装时取消，也可以右键托盘图标随时切换。关闭浏览器后工作台继续运行，从托盘选择「退出工作台」即可停止。升级前先退出，再运行新版安装包。配置和数据默认放在 `%LOCALAPPDATA%\hxaxd-research\.runtime`，卸载时保留。
+
+### 让智能体安装
+
+把下面这段发给能操作目标电脑的智能体。
+
+> 帮我安装并启动 https://github.com/hxaxd/hxaxd-research 。先读仓库根目录的 AGENTS.md 和工作台维护技能，保留已有数据。完成后告诉我访问地址、数据位置和启停方法。
+
+Linux 默认使用当前用户的 systemd 服务。已有 Remote Everything 等进程管理器时，复用原来的启动入口。具体步骤见[维护技能](src/maintenance/skills/workbench-maintenance/SKILL.md)。
+
+### 第一次使用
+
+在运行工作台的电脑打开 **<http://127.0.0.1:8642>**，进入「设置 → 模型」登录 ChatGPT 或配置模型供应商。模型连接和云端推理需要相应的网络与账号。翻译、OCR 和 TeX 编译环境按需安装。
+
+<details>
+<summary>从源码运行与开发</summary>
+
+准备 Git 和 Node.js 24+，在仓库根目录执行。
 
 ```sh
-git clone https://github.com/hxaxd/hxaxd-research.git
-cd hxaxd-research
+npm run setup
+npm start
 ```
 
-**Windows（PowerShell）**
+`npm run setup` 按锁文件安装依赖、更新模板并构建生产版本。配置见 `config.default.jsonc`，实际运行使用 `.runtime/config.jsonc`。开发使用 `npm run dev`，检查使用 `npm run typecheck`、`npm run lint` 和 `npm test`。[测试准备和 Windows 打包](src/maintenance/skills/workbench-maintenance/SKILL.md#开发与发布)。
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-```
-
-**macOS / Linux（Shell）**
-
-```sh
-sh ./install.sh
-```
-
-安装完成后，启动工作台：
-
-```sh
-npm start -- --hostname 127.0.0.1 --port 8642
-```
-
-在浏览器中打开 **<http://127.0.0.1:8642>**。
+</details>
 
 ## 从一个研究问题开始
 

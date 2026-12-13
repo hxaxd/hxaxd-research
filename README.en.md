@@ -63,34 +63,39 @@ Read, ask questions, and make decisions on your mobile device. AI handles files 
 
 ## Quick start
 
-Agents asked to install, configure, or maintain this workbench should read the [maintenance skill](src/maintenance/skills/workbench-maintenance/SKILL.md) first.
+### Windows installers
 
-Install **Node.js 24+** and Git on the computer that will run the workbench.
+[Online installer](https://github.com/hxaxd/hxaxd-research/releases/latest/download/hxaxd-research-windows-x64-online.exe) · [Offline installer](https://github.com/hxaxd/hxaxd-research/releases/latest/download/hxaxd-research-windows-x64.exe) · [SHA-256 checksums](https://github.com/hxaxd/hxaxd-research/releases/latest/download/SHA256SUMS.txt)
+
+For Windows x64. The online installer downloads and verifies the matching offline package. The offline package includes the runtime and the built workbench. You can install it without Node.js, Git or an agent.
+
+Open **hxaxd-research** from the Start menu. The workbench starts at sign-in by default. Change this during setup or from the system tray. Closing the browser keeps the workbench running. Choose **Quit workbench** in the tray before upgrading. Run the new installer to update. Uninstalling preserves configuration and data under `%LOCALAPPDATA%\hxaxd-research\.runtime`.
+
+### Install with an agent
+
+Send this request to an agent with access to the target computer.
+
+> Install and start https://github.com/hxaxd/hxaxd-research . Read AGENTS.md and the workbench maintenance skill first. Keep existing data. Tell me where to open the workbench, where it stores my data and how to start and stop it.
+
+On Linux the default is a systemd user service. Reuse an existing process manager such as Remote Everything if it already manages the workbench. See the [maintenance skill](src/maintenance/skills/workbench-maintenance/SKILL.md).
+
+### First launch
+
+Open **<http://127.0.0.1:8642>** on the host computer. In **Settings → Model**, sign in to ChatGPT or configure a model provider. Cloud inference requires network access and provider credentials. Install translation, OCR and TeX tools when needed.
+
+<details>
+<summary>Run from source and develop</summary>
+
+With Git and Node.js 24+ installed, run these commands from the repository root.
 
 ```sh
-git clone https://github.com/hxaxd/hxaxd-research.git
-cd hxaxd-research
+npm run setup
+npm start
 ```
 
-**Windows (PowerShell)**
+Setup installs locked dependencies, refreshes templates and builds the production app. See `config.default.jsonc` for defaults and `.runtime/config.jsonc` for active settings. Use `npm run dev` for development. Run `npm run typecheck`, `npm run lint` and `npm test` for local checks. See [test prerequisites and Windows packaging](src/maintenance/skills/workbench-maintenance/SKILL.md#开发与发布).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1
-```
-
-**macOS / Linux (Shell)**
-
-```sh
-sh ./install.sh
-```
-
-After installation, start the workbench:
-
-```sh
-npm start -- --hostname 127.0.0.1 --port 8642
-```
-
-Open **<http://127.0.0.1:8642>** in your browser.
+</details>
 
 ## Start with a research question
 

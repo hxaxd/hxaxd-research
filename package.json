@@ -7,6 +7,8 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "setup": "npm ci --engine-strict && npm run build",
+    "package:windows": "node src/maintenance/windows/package.mjs",
     "postinstall": "patch-package --error-on-fail && node src/app/install.mjs",
     "translation:setup": "node src/app/translation/setup.mjs",
     "ocr:setup": "node src/app/ocr/setup.mjs",

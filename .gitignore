@@ -1,6 +1,7 @@
 /node_modules/
 /.next/
 /.runtime/
+/dist/
 /public/pdf-assets/
 /next-env.d.ts
 __pycache__/

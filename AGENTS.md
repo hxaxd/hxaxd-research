@@ -1,5 +1,9 @@
 # 仓库开发约定
 
+## 安装与维护
+
+收到安装、升级、启动、排障或卸载工作台的请求时，先读 [工作台维护技能](src/maintenance/skills/workbench-maintenance/SKILL.md)。在目标机器执行，交付前确认服务可用并告知数据位置。
+
 ## 项目背景
 
 - 项目采用 Next.js、TypeScript 和 Pi，是面向单用户的本地科研工作台。

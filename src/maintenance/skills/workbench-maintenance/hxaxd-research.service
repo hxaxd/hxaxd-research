@@ -1,0 +1,13 @@
+[Unit]
+Description=hxaxd-research
+
+[Service]
+WorkingDirectory=@PROJECT@
+Environment="PATH=@NODE_BIN@:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart="@NODE_BIN@/npm" start
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
