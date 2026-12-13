@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
-import { paletteTokens, type ThemeSettings } from '../appearance';
+import { ChoiceSelect } from '@/shared/ui/ChoiceSelect';
+import { paletteTokens, styleOptions, type ThemeSettings } from '../appearance';
 import { colorModes, paletteGroups, palettesByMode, type ColorMode, type Palette } from '../palettes';
 import { ThemeSwatch } from './ThemeSwatch';
 import { useAppearance } from './use-appearance';
@@ -230,6 +231,22 @@ export function AppearanceSettings() {
           ))}
         </div>
       </fieldset>
+      <div className="appearance-layout">
+        {(['spacing', 'corners'] as const).map(key => (
+          <div className="settings-row" key={key}>
+            <span>{t(`settings.${key}`)}</span>
+            <ChoiceSelect label={t(`settings.${key}`)} value={appearance[key]}
+              items={styleOptions[key].map(id => ({ id, name: t(`settings.${id}`) }))}
+              onChange={value => appearance.setPreference(key, value)} />
+          </div>
+        ))}
+        <label className="settings-row switch-control">
+          {t('settings.reduceMotion')}
+          <input type="checkbox" role="switch" checked={appearance.reduceMotion}
+            onChange={event => appearance.setPreference('reduce-motion', event.target.checked)} />
+          <span className="switch-track" aria-hidden="true" />
+        </label>
+      </div>
       {colorModes.map((mode) => (
         <ThemeOptions
           key={mode}

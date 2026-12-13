@@ -54,19 +54,23 @@
   padding: clamp(24px, 5cqi, 48px) clamp(18px, 5%, 42px) 64px;
   background: var(--paper);
   color: var(--ink);
-  font: 1.0625rem/1.8 var(--font-reading);
+  font: var(--reading-size)/var(--reading-leading, 1.8) var(--font-reading);
 }
 
+:root[data-reading-width='narrow'] { --reading-width: 34rem; }
+:root[data-reading-width='wide'] { --reading-width: 58rem; }
+:root[data-reading-width='full'] { --reading-width: none; }
+
 .document-markdown > * {
-  max-width: 44rem;
+  max-width: var(--reading-width, 44rem);
   margin-inline: auto;
 }
 
 .document-markdown h1 {
-  margin: 0 0 1.1em;
+  margin-block: 0 1.1em;
   padding-block-end: .55em;
   border-block-end: 1px solid var(--pane-divider);
-  font-size: clamp(1.5rem, 3.2cqi, 1.95rem);
+  font-size: clamp(1.41em, 3.2cqi, 1.84em);
   font-weight: 650;
   letter-spacing: -0.025em;
   line-height: 1.3;
@@ -79,15 +83,15 @@
 }
 
 .document-markdown h2 {
-  margin: 1.85em 0 .55em;
-  font-size: 1.285rem;
+  margin-block: 1.85em .55em;
+  font-size: 1.21em;
   font-weight: 620;
   letter-spacing: -0.018em;
 }
 
 .document-markdown h3 {
-  margin: 1.45em 0 .45em;
-  font-size: 1.075rem;
+  margin-block: 1.45em .45em;
+  font-size: 1.05em;
   font-weight: 600;
 }
 
@@ -120,8 +124,13 @@
 .text-preview pre {
   margin: 0;
   padding: 28px;
-  font: .928571rem/1.75 var(--font-mono);
-  tab-size: 2;
+  font: var(--code-size)/1.75 var(--font-mono);
+  tab-size: var(--tab-size);
+}
+
+:root[data-wrap-code] .text-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .preview-notice {

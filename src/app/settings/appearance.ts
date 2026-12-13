@@ -2,12 +2,29 @@ import { readPreference } from './browser-preferences';
 import { colorModes, palettes, palettesByMode, type ColorMode, type Palette, type PaletteRadii } from './palettes';
 
 export type ThemeSettings = { palette: string; custom: boolean; css: string };
-type AppearancePreferences = {
-  mode: 'system' | ColorMode;
-  readingFont: 'sans' | 'serif';
-  fontSize: number;
-  interfaceScale: number;
+export const sizeOptions = {
+  'font-size': { min: 12, max: 22, step: 1, defaultValue: 14 },
+  'ui-scale': { min: 75, max: 150, step: 5, defaultValue: 100 },
+  'reading-scale': { min: 80, max: 180, step: 5, defaultValue: 100 },
+  'chat-scale': { min: 80, max: 160, step: 5, defaultValue: 100 },
+  'code-scale': { min: 80, max: 160, step: 5, defaultValue: 100 },
+  'reading-leading': { min: 130, max: 240, step: 5, defaultValue: 180 },
+  'chat-leading': { min: 130, max: 220, step: 5, defaultValue: 170 },
 };
+
+const fontChoices = ['sans', 'serif', 'kai', 'rounded', 'mono', 'custom'] as const;
+export const styleOptions = {
+  'ui-font': fontChoices,
+  'reading-font': fontChoices,
+  'chat-font': ['reading', ...fontChoices],
+  'code-font': ['mono', 'custom'],
+  'reading-width': ['standard', 'narrow', 'wide', 'full'],
+  'tab-size': ['2', '4', '8'],
+  'corners': ['theme', 'sharp', 'editorial', 'soft'],
+  'spacing': ['standard', 'compact', 'relaxed'],
+} as const;
+
+export type FontArea = 'ui' | 'reading' | 'chat' | 'code';
 
 const paletteRadii = {
   sharp: ['3px', '4px', '6px', '8px', '8px'],
@@ -15,14 +32,20 @@ const paletteRadii = {
   soft: ['7px', '9px', '12px', '16px', '20px'],
 } as const satisfies Record<PaletteRadii, readonly [string, string, string, string, string]>;
 
-export function paletteTokens(palette: Palette) {
-  const [item, control, surface, dialog, composer] = paletteRadii[palette.radii ?? 'soft'];
+function radiusTokens(shape: PaletteRadii) {
+  const [item, control, surface, dialog, composer] = paletteRadii[shape];
   return {
     '--radius-item': item,
     '--radius-control': control,
     '--radius-surface': surface,
     '--radius-dialog': dialog,
     '--radius-composer': composer,
+  };
+}
+
+export function paletteTokens(palette: Palette) {
+  return {
+    ...radiusTokens(palette.radii ?? 'soft'),
     '--ink': palette.text,
     '--muted': palette.muted,
     '--line': palette.line,
@@ -77,12 +100,17 @@ export const paletteStyles = `@layer research-theme {${[
   paletteRule(':root', palettesByMode.light[0]),
   ...colorModes.map(mode => paletteRule(`:root[data-theme='${mode}']`, palettesByMode[mode][0])),
   ...palettes.map(palette => paletteRule(`:root[data-theme='${palette.mode}'][data-palette='${palette.id}']`, palette)),
+  ...Object.keys(paletteRadii).map(name => {
+    const tokens = Object.entries(radiusTokens(name as PaletteRadii)).map(([key, value]) => `${key}:${value}`);
+    return `:root[data-theme][data-corners='${name}']{${tokens.join(';')}}`;
+  }),
 ].join('\n')}}`;
 
 export const colorSchemeQuery = '(prefers-color-scheme: dark)';
+export const motionQuery = '(prefers-reduced-motion: reduce)';
 export const themeStoragePrefix = { light: 'research-light', dark: 'research' };
 const appearanceOptions = {
-  defaults: { mode: 'system', readingFont: 'sans', fontSize: 14, interfaceScale: 100 } as AppearancePreferences,
+  sizeOptions, styleOptions,
   palettes: {
     light: palettesByMode.light.map(({ id, base }) => ({ id, base })),
     dark: palettesByMode.dark.map(({ id, base }) => ({ id, base })),
@@ -91,16 +119,25 @@ const appearanceOptions = {
 };
 
 // The page embeds these functions as text, without the variables in this file.
-function readAppearance(options: typeof appearanceOptions, getItem: (key: string) => string | null = () => null, prefersDark = false) {
-  const { defaults, palettes, themeStoragePrefix } = options;
+function readAppearance(options: typeof appearanceOptions, getItem: (key: string) => string | null = () => null,
+  prefersDark = false, prefersReducedMotion = false) {
+  const { sizeOptions, styleOptions, palettes, themeStoragePrefix } = options;
   const savedMode = getItem('research-theme');
-  const mode = savedMode === 'light' || savedMode === 'dark' ? savedMode : defaults.mode;
+  const mode: 'system' | ColorMode = savedMode === 'light' || savedMode === 'dark' ? savedMode : 'system';
   const resolvedMode: ColorMode = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
 
-  function boundedNumber(key: string, fallback: number, min: number, max: number) {
-    const saved = getItem(key);
+  function size(key: keyof typeof sizeOptions) {
+    const { min, max, defaultValue } = sizeOptions[key];
+    const saved = getItem('research-' + key);
     const value = saved?.trim() ? Number(saved) : NaN;
-    return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+    return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : defaultValue;
+  }
+  function choice<K extends keyof typeof styleOptions>(key: K): typeof styleOptions[K][number] {
+    const saved = getItem('research-' + key);
+    return styleOptions[key].find(option => option === saved) ?? styleOptions[key][0];
+  }
+  function font(area: FontArea) {
+    return { family: choice(`${area}-font`), name: getItem(`research-${area}-font-name`) ?? '' };
   }
   function theme(mode: ColorMode): ThemeSettings & { base: string } {
     const prefix = themeStoragePrefix[mode];
@@ -112,12 +149,17 @@ function readAppearance(options: typeof appearanceOptions, getItem: (key: string
       css: getItem(`${prefix}-custom-css`) ?? '',
     };
   }
-  const font = getItem('research-reading-font');
-  const readingFont = font === 'serif' || font === 'sans' ? font : defaults.readingFont;
+  const reduceMotion = getItem('research-reduce-motion') === 'true';
   return {
-    mode, resolvedMode, readingFont,
-    fontSize: boundedNumber('research-font-size', defaults.fontSize, 12, 22),
-    interfaceScale: boundedNumber('research-ui-scale', defaults.interfaceScale, 75, 150),
+    mode, resolvedMode,
+    fonts: { ui: font('ui'), reading: font('reading'), chat: font('chat'), code: font('code') },
+    sizes: Object.fromEntries(Object.keys(sizeOptions).map(key => [key, size(key as keyof typeof sizeOptions)])),
+    readingWidth: choice('reading-width'),
+    tabSize: choice('tab-size'),
+    corners: choice('corners'),
+    spacing: choice('spacing'),
+    reduceMotion, motionReduced: reduceMotion || prefersReducedMotion,
+    wrapCode: getItem('research-wrap-code') === 'true',
     light: theme('light'),
     dark: theme('dark'),
   };
@@ -127,17 +169,30 @@ export type Appearance = ReturnType<typeof readAppearance>;
 export const defaultAppearance = readAppearance(appearanceOptions);
 
 export function readBrowserAppearance() {
-  return readAppearance(appearanceOptions, readPreference, matchMedia(colorSchemeQuery).matches);
+  return readAppearance(appearanceOptions, readPreference, matchMedia(colorSchemeQuery).matches, matchMedia(motionQuery).matches);
 }
 
 export function applyAppearance(appearance: Appearance) {
   const root = document.documentElement;
   const theme = appearance[appearance.resolvedMode];
-  root.dataset.readingFont = appearance.readingFont;
+  root.dataset.corners = appearance.corners;
+  root.dataset.spacing = appearance.spacing;
+  root.dataset.readingWidth = appearance.readingWidth;
+  root.toggleAttribute('data-reduce-motion', appearance.motionReduced);
+  root.toggleAttribute('data-wrap-code', appearance.wrapCode);
   root.dataset.theme = appearance.resolvedMode;
   root.dataset.palette = theme.palette;
-  root.style.setProperty('--font-size', `${appearance.fontSize}px`);
-  root.style.setProperty('--ui-scale', String(appearance.interfaceScale / 100));
+  for (const [area, { family, name }] of Object.entries(appearance.fonts)) {
+    const fallback = area === 'code' ? 'mono' : 'sans';
+    const font = family === 'custom'
+      ? (name.trim() ? `"${CSS.escape(name.trim())}", var(--family-${fallback})` : '')
+      : family === 'reading' ? 'var(--font-reading)' : `var(--family-${family})`;
+    root.style.setProperty(`--${area}-family`, font);
+  }
+  for (const [key, value] of Object.entries(appearance.sizes)) {
+    root.style.setProperty('--' + key, key === 'font-size' ? value + 'px' : String(value / 100));
+  }
+  root.style.setProperty('--tab-size', appearance.tabSize);
   let style = document.getElementById('research-custom-css');
   if (!style) {
     style = document.createElement('style');
@@ -155,4 +210,5 @@ export function applyAppearance(appearance: Appearance) {
 }
 
 export const appearanceScript = `(${applyAppearance.toString()})((${readAppearance.toString()})(` +
-  `${JSON.stringify(appearanceOptions)}, (${readPreference.toString()}), matchMedia(${JSON.stringify(colorSchemeQuery)}).matches));`;
+  `${JSON.stringify(appearanceOptions)}, (${readPreference.toString()}), matchMedia(${JSON.stringify(colorSchemeQuery)}).matches,` +
+  `matchMedia(${JSON.stringify(motionQuery)}).matches));`;

@@ -75,12 +75,12 @@
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  gap: 14px;
+  gap: var(--message-gap, 14px);
 }
 
 .chat-message {
   min-width: 0;
-  font-size: 1rem;
+  font-size: var(--chat-size);
 }
 
 .conversation-message-list > .chat-message.user {
@@ -88,7 +88,7 @@
   width: 100%;
   margin-inline: 0;
   border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--pane-divider));
-  border-radius: 10px;
+  border-radius: var(--radius-surface);
   padding: 9px 12px;
   background: var(--user-message);
 }
@@ -192,10 +192,7 @@
   contain: layout;
 }
 
-.chat-message.assistant .markdown {
-  font-family: var(--font-reading);
-}
-
-.desktop-workbench .chat-message .markdown {
-  line-height: 1.68;
+.chat-message .markdown {
+  font-family: var(--font-chat);
+  line-height: var(--chat-leading, 1.7);
 }

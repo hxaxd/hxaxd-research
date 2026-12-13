@@ -6,7 +6,7 @@ import './SettingsDialog.css';
 import { useTranslations } from 'use-intl';
 
 import * as Dialog from '@radix-ui/react-dialog';
-import { BookOpen, Bot, Cpu, Moon, Palette, Settings, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { BookOpen, Bot, Cpu, Moon, Palette, Settings, SlidersHorizontal, Sun, Type, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useWorkbenchViewport } from '@/app/workspaces/WorkbenchViewport';
@@ -14,6 +14,7 @@ import { ModelSettings } from '@/app/models/components/ModelSettings';
 import { notifyModelsChanged } from '@/app/models/components/model-events';
 import { AppearanceSettings } from './AppearanceSettings';
 import { AssistantSettings } from './AssistantSettings';
+import { FontSettings } from './FontSettings';
 import { GeneralSettings } from './GeneralSettings';
 import { SkillsSettings } from './SkillsSettings';
 import { settingsEvent, type SettingsTab } from './open-settings';
@@ -61,6 +62,14 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
   const [{ tab, visited }, setPage] = useState<{ tab: SettingsTab; visited: ReadonlySet<SettingsTab> }>(
     () => ({ tab: 'general', visited: new Set(['general']) }),
   );
+  const sections = [
+    { id: 'general', icon: SlidersHorizontal, label: t('settings.general') },
+    { id: 'fonts', icon: Type, label: t('settings.fonts') },
+    { id: 'appearance', icon: Palette, label: t('settings.appearance') },
+    { id: 'models', icon: Cpu, label: t('models.model') },
+    { id: 'skills', icon: BookOpen, label: t('settings.skills') },
+    { id: 'assistant', icon: Bot, label: t('settings.assistant') },
+  ] as const;
   function selectTab(tab: SettingsTab) {
     setPage(current => ({ tab, visited: current.visited.has(tab) ? current.visited : new Set([...current.visited, tab]) }));
   }
@@ -101,56 +110,29 @@ export function SettingsDialog({ children }: { children: ReactNode }) {
           }}>
           <div className="dialog-heading">
             <Dialog.Title>{t('settings.title')}</Dialog.Title>
+            <select className="settings-section-select" aria-label={t('settings.categories')} value={tab}
+              onChange={event => selectTab(event.target.value as SettingsTab)}>
+              {sections.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            </select>
             <Dialog.Close className="icon-button" aria-label={t('settings.close')}>
               <X size={18} aria-hidden="true" />
             </Dialog.Close>
           </div>
           <div className="settings-layout">
             <nav className="settings-nav" aria-label={t('settings.categories')}>
-              <button
-                type="button"
-                className={tab === 'general' ? 'is-active' : undefined}
-                aria-current={tab === 'general' ? 'page' : undefined}
-                onClick={() => selectTab('general')}
-              >
-                <SlidersHorizontal size={16} aria-hidden="true" />{t('settings.general')}
-              </button>
-              <button
-                type="button"
-                className={tab === 'appearance' ? 'is-active' : undefined}
-                aria-current={tab === 'appearance' ? 'page' : undefined}
-                onClick={() => selectTab('appearance')}
-              >
-                <Palette size={16} aria-hidden="true" />{t('settings.appearance')}
-              </button>
-              <button
-                type="button"
-                className={tab === 'models' ? 'is-active' : undefined}
-                aria-current={tab === 'models' ? 'page' : undefined}
-                onClick={() => selectTab('models')}
-              >
-                <Cpu size={16} aria-hidden="true" />{t('models.model')}
-              </button>
-              <button
-                type="button"
-                className={tab === 'skills' ? 'is-active' : undefined}
-                aria-current={tab === 'skills' ? 'page' : undefined}
-                onClick={() => selectTab('skills')}
-              >
-                <BookOpen size={16} aria-hidden="true" />{t('settings.skills')}
-              </button>
-              <button
-                type="button"
-                className={tab === 'assistant' ? 'is-active' : undefined}
-                aria-current={tab === 'assistant' ? 'page' : undefined}
-                onClick={() => selectTab('assistant')}
-              >
-                <Bot size={16} aria-hidden="true" />{t('settings.assistant')}
-              </button>
+              {sections.map(({ id, icon: Icon, label }) => (
+                <button key={id} type="button" className={tab === id ? 'is-active' : undefined}
+                  aria-current={tab === id ? 'page' : undefined} onClick={() => selectTab(id)}>
+                  <Icon size={16} aria-hidden="true" />{label}
+                </button>
+              ))}
             </nav>
             <div className="settings-body">
               {visited.has('general') && <div className="settings-page" hidden={tab !== 'general'}>
                 <GeneralSettings />
+              </div>}
+              {visited.has('fonts') && <div className="settings-page" hidden={tab !== 'fonts'}>
+                <FontSettings />
               </div>}
               {visited.has('appearance') && <div className="settings-page" hidden={tab !== 'appearance'}>
                 <AppearanceSettings />

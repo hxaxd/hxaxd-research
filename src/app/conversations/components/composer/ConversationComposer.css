@@ -12,7 +12,8 @@
 .composer-anchor { position: relative; }
 
 .composer {
-  --entry-line-height: 1.55rem;
+  --entry-font-size: var(--chat-size);
+  --entry-line-height: calc(var(--entry-font-size) * 1.55);
   --entry-padding-block: 14px;
   --entry-min-height: calc(var(--entry-line-height) + var(--entry-padding-block));
   --entry-gap: 4px;
@@ -46,7 +47,8 @@
   min-width: 0;
   align-self: center;
   max-height: var(--field-limit);
-  font-size: 1rem;
+  font-size: var(--entry-font-size);
+  font-family: var(--font-chat);
   line-height: var(--entry-line-height);
 }
 
@@ -158,11 +160,9 @@
     --composer-chip-action-size: var(--touch-size);
   }
   .composer {
-    --entry-font-size: max(1rem, calc(16px / var(--ui-scale, 1)));
-    --entry-line-height: calc(var(--entry-font-size) * 1.55);
+    --entry-font-size: max(var(--chat-size), calc(16px / var(--ui-scale, 1)));
     --entry-min-height: max(44px, calc(var(--entry-line-height) + var(--entry-padding-block)));
   }
-  .composer-field { font-size: var(--entry-font-size); }
   .composer-field textarea { min-height: 44px; }
 }
 

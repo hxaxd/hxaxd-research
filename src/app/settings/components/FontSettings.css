@@ -1,0 +1,65 @@
+.font-settings {
+  container: font-settings / inline-size;
+}
+
+.font-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.font-heading h3 {
+  font-size: var(--type-section);
+  font-weight: 600;
+}
+
+.font-heading .button { min-height: var(--control-size); }
+
+.appearance-modes.font-areas {
+  width: 100%;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.font-preview {
+  display: grid;
+  align-content: center;
+  margin-block: 16px 4px;
+  min-height: 7rem;
+  padding: 14px clamp(12px, 5cqi, 24px);
+  border: 1px solid var(--pane-divider);
+  border-radius: var(--radius-surface);
+  background: var(--ground);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.font-preview[data-area='reading'] { font: var(--reading-size)/var(--reading-leading) var(--font-reading); }
+.font-preview[data-area='chat'] { font: var(--chat-size)/var(--chat-leading) var(--font-chat); }
+.font-preview[data-area='code'] { font: var(--code-size)/1.75 var(--font-mono); }
+
+.local-font {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 0 100%;
+  gap: 8px;
+  min-width: 0;
+}
+
+.local-font :is(input, select) {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: var(--control-size);
+}
+
+.local-font [role='status'] { flex-basis: 100%; font-size: var(--type-label); }
+
+@container font-settings (width < 16rem) {
+  .appearance-modes.font-areas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container font-settings (width < 25rem) {
+  .font-areas:lang(en) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

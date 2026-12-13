@@ -5,6 +5,12 @@
   min-width: 0;
 }
 
+.appearance-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 24px;
+}
+
 .appearance-section legend {
   font-size: var(--type-section);
   font-weight: 600;
@@ -179,8 +185,12 @@
   padding: 13px;
   background: var(--ground);
   color: var(--ink);
-  font: .928571rem/1.65 var(--font-mono);
-  tab-size: 2;
+  font: var(--code-size)/1.65 var(--font-mono);
+  tab-size: var(--tab-size);
+}
+
+@media (pointer: coarse) {
+  .css-editor { font-size: max(var(--code-size), calc(16px / var(--ui-scale, 1))); }
 }
 
 .css-editor::placeholder {

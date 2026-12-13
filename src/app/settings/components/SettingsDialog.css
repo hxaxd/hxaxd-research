@@ -1,5 +1,5 @@
 .settings-dialog {
-  container: settings-dialog / inline-size;
+  container: settings-dialog / size;
   width: min(920px, calc(var(--viewport-width) - 48px));
   height: min(760px, calc(var(--viewport-height) - 48px));
   max-height: none;
@@ -46,6 +46,7 @@
   color: var(--muted);
   font-size: var(--type-label);
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -77,13 +78,15 @@
 }
 
 .settings-dialog[data-compact='true'] {
-  width: calc(var(--viewport-width) - max(24px, 2 * max(var(--safe-left), var(--safe-right))));
-  height: calc(var(--viewport-height) - max(24px, 2 * max(var(--safe-top), var(--safe-bottom))));
-  padding: 0;
+  width: var(--viewport-width);
+  height: var(--viewport-height);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  border: 0;
+  border-radius: 0;
 }
 
 .settings-dialog[data-compact='true'] .dialog-heading {
-  padding: 8px 12px 8px 16px;
+  padding: 3px 8px 3px 16px;
 }
 
 .settings-dialog[data-compact='true'] .settings-layout {
@@ -94,7 +97,7 @@
 
 .settings-dialog[data-compact='true'] .settings-nav {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 5px;
   border: 0;
   border-bottom: 1px solid var(--pane-divider);
@@ -106,24 +109,52 @@
   justify-content: center;
   gap: 4px;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 
-.settings-dialog[data-compact='true'] .settings-nav svg { flex: none; }
+.settings-dialog .settings-section-select {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+}
 
 .settings-dialog[data-compact='true'] .settings-page {
-  padding: 14px;
+  padding: 16px;
+  scroll-padding-block: 12px;
   scrollbar-gutter: auto;
 }
 
-@container settings-dialog (max-width: 18rem) {
-  .settings-dialog[data-compact='true'] .settings-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@container settings-dialog (width < 42rem) {
+  .settings-dialog[data-compact='true'] .settings-nav svg { display: none; }
+
+  .settings-dialog[data-compact='true']:lang(en) .settings-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@container settings-dialog (max-width: 34rem) {
-  .settings-dialog[data-compact='true'] .settings-nav svg { display: none; }
+@container settings-dialog (height < 360px) or (width < 290px) or (width < 20rem) {
+  .settings-dialog[data-compact='true'] :is(.settings-nav, .dialog-heading h2) { display: none; }
+  .settings-dialog[data-compact='true'] .settings-section-select { display: block; }
+  .settings-dialog[data-compact='true'] .settings-layout { grid-template-rows: minmax(0, 1fr); }
+}
+
+@container settings-dialog (width < 26rem) {
+  .settings-dialog[data-compact='true']:lang(en) .settings-nav button {
+    font-size: min(var(--type-label), 4.6cqi);
+  }
+}
+
+@media (max-height: 480px) {
+  .settings-dialog[data-compact='false'] {
+    height: calc(var(--viewport-height) - 2 * max(8px, var(--safe-top), var(--safe-bottom)));
+    width: calc(var(--viewport-width) - 2 * max(8px, var(--safe-left), var(--safe-right)));
+  }
+
+  .settings-dialog .dialog-heading { padding-block: 2px; }
+  .settings-page { padding-block: 12px; }
 }
 
 .settings-page[hidden] {

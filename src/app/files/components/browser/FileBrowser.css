@@ -13,7 +13,7 @@
   text-align: left;
   font-size: var(--type-label);
   line-height: 1.45;
-  padding: 6px 9px;
+  padding: var(--list-padding, 6px) 9px;
 }
 
 .file-open span {

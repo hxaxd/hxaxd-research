@@ -42,9 +42,9 @@
 }
 
 .mobile-header .preview-modes button {
-  min-height: 34px;
+  min-height: 44px;
   min-width: 46px;
-  padding: 5px 11px;
+  padding: 5px 8px;
   font-size: var(--type-caption);
 }
 
@@ -92,41 +92,44 @@
 }
 
 .mobile-workbench .chat-message {
-  font-size: max(1rem, calc(16px / var(--ui-scale, 1)));
+  font-size: calc(max(1rem, 16px / var(--ui-scale, 1)) * var(--chat-scale, 1));
 }
 
-.mobile-workbench .chat-message .markdown {
-  line-height: 1.65;
+.mobile-header .reader-heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
 }
 
-@container mobile-workbench (max-width: 350px) {
-  .mobile-header:has(.reader-heading) {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    gap: 0 4px;
-  }
+.mobile-header .reader-tools {
+  margin-left: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 
-  .mobile-heading:has(.reader-heading),
-  .mobile-heading .reader-heading {
-    display: contents;
-  }
+.mobile-header .reader-tools:empty { display: none; }
 
-  .mobile-heading .reader-title {
-    grid-area: 1 / 2;
-  }
-
-  .mobile-heading .reader-heading > .icon-button {
-    grid-area: 1 / 3;
-  }
-
-  .mobile-heading .preview-modes,
-  .mobile-heading .reader-tools:not(:empty) {
-    grid-area: 2 / 1 / 3 / -1;
-    justify-self: center;
-    margin: 0;
-  }
-
-  .mobile-heading .reader-tools:empty {
+@container mobile-workbench (width < 420px) or (width < 28rem) {
+  .mobile-heading .reader-file-icon,
+  .mobile-heading .reader-heading:has(.preview-modes, .reader-tools:not(:empty)) .reader-title {
     display: none;
   }
+
+  .editor-breadcrumb-segment:last-child .editor-breadcrumb-trigger {
+    max-width: calc(100cqi - 80px);
+    color: var(--ink);
+    font-weight: 600;
+    font-size: var(--type-label);
+  }
+}
+
+@container mobile-workbench (width < 280px) {
+  .mobile-header { gap: 0; padding-inline: 2px; }
+}
+
+.mobile-workbench .text-preview pre { padding: 16px; }
+
+.mobile-workbench .conversation-stage {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }

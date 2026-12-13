@@ -38,7 +38,7 @@
 }
 
 .choice-menu {
-  min-width: max(220px, calc(var(--radix-select-trigger-width) / var(--ui-scale, 1)));
+  min-width: min(calc(var(--viewport-width) - 24px), max(220px, calc(var(--radix-select-trigger-width) / var(--ui-scale, 1))));
   max-width: calc(var(--viewport-width) - 24px);
   max-height: min(340px, calc(var(--radix-select-content-available-height) / var(--ui-scale, 1)));
 }

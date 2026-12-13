@@ -4,22 +4,23 @@ import { ArrowUp, Check, ListEnd, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useAppearance } from '@/app/settings/components/use-appearance';
 import type { useVoiceInput } from './use-voice-input';
 
 const waveWeights = Array.from({ length: 18 }, (_, index) => 0.56 + 0.44 * Math.sin(Math.PI * index / 17));
 
 function VoiceWaveform({ levelRef }: { levelRef: RefObject<number> }) {
   const waveform = useRef<HTMLSpanElement>(null);
+  const { motionReduced } = useAppearance();
   useEffect(() => {
     const node = waveform.current;
-    if (!node) return;
+    if (!node || motionReduced) return;
     const bars = node.querySelectorAll('i');
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const levels = waveWeights.map(() => 0);
     const scales = waveWeights.map(() => 0.16);
     let frame = 0;
     let lastSample = -Infinity;
-    let lastFrame = 0;
+    let lastFrame = performance.now();
     function draw(now: number) {
       if (now - lastSample >= 32) {
         levels.copyWithin(1, 0);
@@ -35,24 +36,12 @@ function VoiceWaveform({ levelRef }: { levelRef: RefObject<number> }) {
       });
       frame = requestAnimationFrame(draw);
     }
-    function syncMotion() {
-      cancelAnimationFrame(frame);
-      levels.fill(0);
-      scales.fill(0.16);
-      bars.forEach(bar => bar.style.removeProperty('transform'));
-      if (!reduced.matches) {
-        lastSample = -Infinity;
-        lastFrame = performance.now();
-        frame = requestAnimationFrame(draw);
-      }
-    }
-    syncMotion();
-    reduced.addEventListener('change', syncMotion);
+    frame = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(frame);
-      reduced.removeEventListener('change', syncMotion);
+      bars.forEach(bar => bar.style.removeProperty('transform'));
     };
-  }, [levelRef]);
+  }, [levelRef, motionReduced]);
 
   return <span className="voice-waveform" ref={waveform} aria-hidden="true">{waveWeights.map((_, i) => <i key={i} />)}</span>;
 }

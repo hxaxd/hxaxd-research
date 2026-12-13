@@ -20,7 +20,7 @@ import { checkTaskSync, checkTaskWorkbench, checkTouchTaskList } from './interac
 import { checkEditorTabsAndSplit } from './interactions/tabs-split.mjs';
 import { checkFloatingVoice } from './interactions/voice.mjs';
 import { checkCommandThemes, checkWorkbenchShortcuts } from './interactions/workbench-ergonomics.mjs';
-import { checkLayout } from './workbench-layout.mjs';
+import { checkLayout, checkTypography } from './workbench-layout.mjs';
 
 const layoutOnly = process.argv[2] === '--layout';
 let url = layoutOnly ? process.argv[3] : undefined;
@@ -51,6 +51,7 @@ after(async () => {
 
 test('layout changes preserve the draft and keep settings usable', () => checkLayout(browser, url));
 if (!layoutOnly) {
+  test('touch settings persist across reloads and reset typography separately from appearance', () => checkTypography(browser, server));
   test('switchers close on a second click, rename without shifting, and confirm deletion', () => checkSwitcherContextMenus(browser, server));
   test('material rows and the tree background open only their own menus', () => checkMaterialsContextMenus(browser, server));
   test('tab context menus close tabs in bulk without losing dirty drafts', () => checkEditorTabContextMenus(browser, server));

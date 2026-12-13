@@ -14,7 +14,7 @@
 .workbench-viewport {
   --frame-margin: 0px;
   --materials-gutter: 10px;
-  --conversation-gutter: 16px;
+  --conversation-gutter: var(--message-gutter, 16px);
   margin-inline: max(var(--frame-margin), var(--safe-left)) max(var(--frame-margin), var(--safe-right));
 }
 
@@ -193,12 +193,9 @@ svg.lucide { stroke-width: 1.65; }
   to { opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    --reduced-animation-duration: 1ms;
-    animation-duration: var(--reduced-animation-duration) !important;
+:root[data-reduce-motion] {
+  &, & *, & *::before, & *::after {
+    animation-duration: var(--reduced-animation-duration, 1ms) !important;
     animation-iteration-count: 1 !important;
     transition: none !important;
     scroll-behavior: auto !important;

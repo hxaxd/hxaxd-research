@@ -127,6 +127,12 @@ The assistant can create an HTML chart. Follow the link in the reply to view it 
 
 </details>
 
+### Fonts and layout
+
+Open **Settings → Fonts** to choose separate fonts for the interface, reading, chat and code. The interface font size sets the base size. Scale each of the other three areas independently. Select **Custom font** and enter an installed font name. In supported browsers, **Browse device fonts** lets you grant access to the font list, which stays on your device.
+
+Reading settings apply to Markdown. PDFs and web pages keep their own layout. **Settings → Appearance** controls list and message spacing, corner radius and motion. **Settings → General** scales the entire interface. Preferences stay in the current browser, so you can use different layouts on your phone and computer.
+
 ### Resuming after a service restart
 
 A restart interrupts the current response. Select **Continue** or send a new message in the same conversation. You can answer an outstanding question in the composer. Queued messages stay on hold until you select **Resume sending** or the next response finishes.

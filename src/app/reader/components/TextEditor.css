@@ -20,9 +20,8 @@
   outline: none;
   color: inherit;
   background: transparent;
-  font: inherit;
-  font-family: var(--font-mono);
-  line-height: 1.65;
+  font: var(--code-size)/1.65 var(--font-mono);
+  tab-size: var(--tab-size);
 }
 
 .text-editor-tools, .text-editor-conflict {
@@ -59,7 +58,7 @@
 
 @media (pointer: coarse) {
   .text-editor textarea {
-    font-size: max(1rem, calc(16px / var(--ui-scale, 1)));
+    font-size: max(var(--code-size), calc(16px / var(--ui-scale, 1)));
   }
 
   .editor-controls .text-editor-tools .button,

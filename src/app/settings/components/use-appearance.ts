@@ -5,9 +5,13 @@ import { useEffect, useSyncExternalStore } from 'react';
 import {
   applyAppearance,
   colorSchemeQuery,
+  motionQuery,
   defaultAppearance,
   readBrowserAppearance,
   themeStoragePrefix,
+  type FontArea,
+  type sizeOptions,
+  type styleOptions,
   type Appearance,
   type ThemeSettings,
 } from '../appearance';
@@ -15,13 +19,16 @@ import type { ColorMode } from '../palettes';
 
 function subscribe(listener: () => void) {
   const media = matchMedia(colorSchemeQuery);
+  const motion = matchMedia(motionQuery);
   window.addEventListener('research-appearance', listener);
   window.addEventListener('storage', listener);
   media.addEventListener('change', listener);
+  motion.addEventListener('change', listener);
   return () => {
     window.removeEventListener('research-appearance', listener);
     window.removeEventListener('storage', listener);
     media.removeEventListener('change', listener);
+    motion.removeEventListener('change', listener);
   };
 }
 
@@ -72,17 +79,24 @@ export function useAppearance() {
       localStorage.setItem(`${prefix}-custom-css`, changes.css);
     notify();
   }
-  function setReadingFont(value: typeof appearance.readingFont) {
-    localStorage.setItem('research-reading-font', value);
+  function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]) {
+    localStorage.setItem('research-' + key, String(value));
     notify();
   }
-  function setFontSize(value: number) {
-    localStorage.setItem('research-font-size', String(value));
+  function resetTypography() {
+    for (const area of Object.keys(appearance.fonts)) {
+      localStorage.removeItem(`research-${area}-font`);
+      localStorage.removeItem(`research-${area}-font-name`);
+    }
+    for (const key of [...Object.keys(appearance.sizes), 'reading-width', 'tab-size', 'wrap-code']) {
+      if (key !== 'ui-scale') localStorage.removeItem('research-' + key);
+    }
     notify();
   }
-  function setInterfaceScale(value: number) {
-    localStorage.setItem('research-ui-scale', String(value));
-    notify();
-  }
-  return { ...appearance, setReadingFont, setMode, setTheme, setFontSize, setInterfaceScale };
+  return { ...appearance, setMode, setTheme, setPreference, resetTypography };
 }
+
+type Preferences = { [K in keyof typeof styleOptions]: typeof styleOptions[K][number] }
+  & Record<keyof typeof sizeOptions, number>
+  & Record<`${FontArea}-font-name`, string>
+  & Record<'wrap-code' | 'reduce-motion', boolean>;

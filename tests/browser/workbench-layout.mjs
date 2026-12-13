@@ -1,4 +1,63 @@
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { emptyWorkspace } from './interactions/helpers.mjs';
+
+export async function checkTypography(browser, server) {
+  const filename = '研究设计与结果的对比分析.md';
+  const { page } = await emptyWorkspace(browser, server, 320, async (_, workspace) => {
+    await writeFile(path.join(workspace.directory, filename), '# 实验记录\n\n' + 'LongText'.repeat(40));
+  }, { hasTouch: true, isMobile: true, viewport: { width: 320, height: 640 } });
+  const tap = name => page.getByRole('button', { name, exact: true }).tap();
+  const choose = async (name, value) => {
+    await page.getByRole('combobox', { name }).tap();
+    await page.getByRole('option', { name: value, exact: true }).tap();
+  };
+  try {
+    await tap('设置');
+    await tap('字体');
+    await page.getByText('阅读', { exact: true }).tap();
+    await choose('阅读字体', '自定义字体');
+    await page.getByRole('textbox', { name: '本机已安装的字体名称' }).fill('Times New Roman');
+    await page.getByRole('slider', { name: '文字缩放' }).fill('140');
+    await page.getByRole('slider', { name: '行高' }).fill('200');
+    await page.getByText('代码', { exact: true }).tap();
+    await page.getByText('代码预览自动换行').tap();
+    await tap('外观');
+    await choose('界面圆角', '小圆角');
+    await tap('关闭设置');
+    await page.reload();
+    await tap('材料');
+    await tap(filename);
+    const text = await page.locator('.document-markdown p').first().evaluate(el => {
+      const { fontSize, fontFamily, lineHeight } = getComputedStyle(el);
+      return { fontSize: parseFloat(fontSize), fontFamily, lineHeight: parseFloat(lineHeight) };
+    });
+    assert.match(text.fontFamily, /Times New Roman/);
+    assert.ok(text.fontSize > 20 && Math.abs(text.lineHeight - 2 * text.fontSize) < 0.1);
+    await page.locator('.mobile-header .text-edit-button').waitFor();
+    const controls = await page.locator('.mobile-header button').evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().toJSON()));
+    for (const [index, rect] of controls.entries()) {
+      assert.ok(rect.left >= 0 && rect.right <= 320 && rect.height >= 44);
+      assert.ok(controls.slice(0, index).every(other => other.right <= rect.left || other.bottom <= rect.top));
+    }
+    await tap('源码');
+    assert.ok(await page.locator('.text-preview pre').evaluate(el => el.scrollWidth <= el.clientWidth));
+    await tap('返回聊天');
+    await tap('设置');
+    await tap('字体');
+    await tap('重置字体与排版');
+    await page.getByText('阅读', { exact: true }).tap();
+    assert.equal(await page.getByRole('slider', { name: '文字缩放' }).inputValue(), '100');
+    assert.equal(await page.getByRole('combobox', { name: '阅读字体' }).innerText(), '无衬线');
+    await tap('外观');
+    assert.equal(await page.getByRole('combobox', { name: '界面圆角' }).innerText(), '小圆角');
+  } finally {
+    await page.close();
+  }
+}
 
 export async function checkLayout(browser, url) {
   for (const hasTouch of [false, true]) {
@@ -8,7 +67,7 @@ export async function checkLayout(browser, url) {
     await draft.fill('布局切换中的草稿');
     await page.getByRole('button', { name: '设置', exact: true }).click();
 
-    for (const [width, split] of [[705, true], [393, false], [1366, true], [619, false], [620, true], [705, true]]) {
+    for (const [width, split] of [[705, true], [320, false], [393, false], [1366, true], [619, false], [620, true], [705, true]]) {
       await page.setViewportSize({ width, height: 780 });
       await page.waitForFunction(split => {
         const dialog = document.querySelector('.settings-dialog');
@@ -18,9 +77,10 @@ export async function checkLayout(browser, url) {
         return split ? nav.right <= body.left : nav.bottom <= body.top;
       }, split);
       const dialog = page.getByRole('dialog');
+      assert.equal(await dialog.getByRole('combobox', { name: '设置分类' }).count(), 0);
       const navOverflow = await dialog.locator('.settings-nav').evaluate(el => el.scrollWidth - el.clientWidth);
       assert.ok(navOverflow <= 1, 'Settings navigation overflows at ' + width + 'px');
-      for (const tab of ['外观', '模型', '技能', '助手', '常规']) {
+      for (const tab of ['字体', '外观', '模型', '技能', '助手', '常规']) {
         await dialog.getByRole('button', { name: tab, exact: true }).click();
         if (tab === '技能') await dialog.getByRole('switch', { name: 'skill-installer（内置）' }).waitFor();
         const overflow = await dialog.locator('.settings-page:visible').evaluate(el => el.scrollWidth - el.clientWidth);
@@ -49,6 +109,10 @@ export async function checkLayout(browser, url) {
     });
     const bounds = await page.getByRole('dialog').boundingBox();
     assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 401, 'Settings extend behind the keyboard');
+    const categories = page.getByRole('combobox', { name: '设置分类' });
+    await categories.selectOption({ label: '字体' });
+    await page.getByRole('combobox', { name: '界面字体' }).waitFor();
+    await categories.selectOption({ label: '常规' });
     await page.evaluate(() => {
       delete visualViewport.height;
       visualViewport.dispatchEvent(new Event('resize'));

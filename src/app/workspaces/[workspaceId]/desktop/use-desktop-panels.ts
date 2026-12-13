@@ -270,7 +270,7 @@ export function useDesktopPanels(ref: RefObject<HTMLElement | null>, width: numb
         // Use the layout's actual clamped destination rather than animating past the available room.
         const from = element.style.gridTemplateColumns;
         save(side, { ...panels[side], width: preferred[side] });
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!document.documentElement.hasAttribute('data-reduce-motion')) {
           resetAnimation.current = element.animate([{ gridTemplateColumns: from }, {}], { duration: 150, easing: 'ease-out' });
         }
       },

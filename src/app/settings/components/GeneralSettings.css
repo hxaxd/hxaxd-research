@@ -1,4 +1,5 @@
 .general-settings {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -14,12 +15,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px 16px;
-  padding-block: 14px;
+  padding-block: 10px;
   border-bottom: 1px solid var(--pane-divider);
   flex-wrap: wrap;
 }
 
 .settings-row:last-child { border-bottom: 0; }
+
+.settings-row.switch-control {
+  min-height: calc(var(--control-size) + 20px);
+}
 
 .settings-row .choice-trigger {
   width: min(100%, 160px);
@@ -88,8 +93,10 @@
   font-size: var(--type-label);
 }
 
-.settings-page:has(.general-settings) { container-type: inline-size; }
-@container (max-width: 220px) {
+@container (max-width: 310px) {
+  .settings-size-control { flex-basis: 100%; max-width: none; }
+}
+@container (max-width: 235px) {
   .settings-row { align-items: start; gap: 4px; }
   .settings-size-control { flex-wrap: wrap; }
   .settings-size-control input[type='range'] { flex: 1 0 100%; order: -1; }

@@ -33,7 +33,7 @@ export function useTreeRow(file: FileEntry, { move, onAction, revealRequest, cla
       const button = row.current?.querySelector<HTMLButtonElement>('.file-open');
       if (!button || !claimReveal(revealId)) return;
       button.focus({ preventScroll: true });
-      row.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      row.current?.scrollIntoView({ block: 'nearest', behavior: document.documentElement.hasAttribute('data-reduce-motion') ? 'instant' : 'smooth' });
       setRevealed(true);
       if (pulse.current !== null) clearTimeout(pulse.current);
       pulse.current = setTimeout(() => setRevealed(false), 1200);

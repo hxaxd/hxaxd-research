@@ -31,7 +31,7 @@
   --color-destructive: var(--danger);
   --radius-control: var(--radius-control);
   --radius-surface: var(--radius-surface);
-  --font-mono: Consolas, 'Cascadia Mono', monospace;
+  --font-mono: var(--code-family);
 }
 
 @layer research-theme {
@@ -122,11 +122,28 @@
 }
 
 :root {
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
-  --font-reading: var(--font-ui);
-  --font-mono: ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace;
+  --family-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif;
+  --family-serif: 'Iowan Old Style', Georgia, 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+  --family-kai: 'Kaiti SC', STKaiti, KaiTi, 'BiauKai', var(--family-serif);
+  --family-rounded: ui-rounded, 'Arial Rounded MT Bold', 'YouYuan', 'Hiragino Maru Gothic ProN', var(--family-sans);
+  --family-mono: ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, monospace;
+  --font-ui: var(--ui-family, var(--family-sans));
+  --font-reading: var(--reading-family, var(--family-sans));
+  --font-chat: var(--chat-family, var(--font-reading));
+  --font-mono: var(--code-family, var(--family-mono));
+  --reading-size: calc(1.0625rem * var(--reading-scale, 1));
+  --chat-size: calc(1rem * var(--chat-scale, 1));
+  --code-size: calc(.928571rem * var(--code-scale, 1));
 }
 
-:root[data-reading-font='serif'] {
-  --font-reading: 'Iowan Old Style', Georgia, 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+:root[data-spacing='compact'] {
+  --list-padding: 3px;
+  --message-gap: 8px;
+  --message-gutter: 10px;
+}
+
+:root[data-spacing='relaxed'] {
+  --list-padding: 10px;
+  --message-gap: 22px;
+  --message-gutter: 22px;
 }
