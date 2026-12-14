@@ -1,4 +1,5 @@
 *.sh text eol=lf
 *.service text eol=lf
 /src/skills/** -text
+/src/skills/research/k-dense/** linguist-vendored -whitespace
 /src/app/reader/skills/document-workbench/documents/fixtures/** -text

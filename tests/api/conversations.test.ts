@@ -520,16 +520,21 @@ test('a skill command sends the installed skill and keeps the command readable i
   const research = skills.find(entry => entry.id === 'builtin:research');
   expect(research).toMatchObject({ enabled: true, removable: false });
   const builtin = skills.filter(entry => entry.scope === 'builtin').map(entry => entry.name);
-  for (const handbook of ['method-transfer-paper', 'review-paper-light', 'paper-writer', 'bestpaper-writing',
-    'academic-research-suite', 'scientific-tools']) {
+  for (const handbook of ['method-transfer-paper', 'scientific-tools', 'research-idea', 'paper-review', 'citation-management', 'database-lookup']) {
     expect(builtin).not.toContain(handbook);
   }
   const command = '/skill:research 这个选题怎么查新？';
   expect((await message(command)).status).toBe(202);
   const finished = await waitForRun();
+  const prompt = model.systemPrompts.at(-1);
+  expect(prompt).toContain('<name>research</name>');
+  expect(prompt).not.toMatch(/research-idea|paper-review|citation-management|database-lookup|k-dense[\\/]/);
   expect(model.userTurns.at(-1)).toContain(research!.path);
-  expect(model.userTurns.at(-1)).toContain('novelty/');
-  expect(model.userTurns.at(-1)).toContain('ai-research-feedback/REFERENCE.md');
+  expect(model.userTurns.at(-1)).toContain('scientific-tools/REFERENCE.md');
+  expect(model.userTurns.at(-1)).not.toContain('k-dense/skills/');
+  expect(model.userTurns.at(-1)).toContain('research-idea/SKILL.md');
+  expect(model.userTurns.at(-1)).toContain('paper-review/SKILL.md');
+  expect(model.userTurns.at(-1)).toContain('literature-survey/SKILL.md');
   expect(model.userTurns.at(-1)).toContain('这个选题怎么查新？');
   expect(finished.messages.find(item => item.role === 'user')?.text).toBe(command);
   await server.restart();
