@@ -3,6 +3,7 @@ import 'server-only';
 import { extendZodWithOpenApi, OpenApiGeneratorV31, OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
+import manifest from '../../../../package.json';
 import { conversationEventSchema } from '@/app/conversations/schema';
 import { readerRequestSchema } from '@/app/files/schema';
 
@@ -28,6 +29,6 @@ export function generateOpenapi() {
   registerConversationEventsPath(registry);
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
     openapi: '3.1.0',
-    info: { title: 'Research Workbench', version: '1.0.0' },
+    info: { title: 'Research Workbench', version: manifest.version },
   });
 }
