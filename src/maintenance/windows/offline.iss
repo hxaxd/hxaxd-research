@@ -20,7 +20,9 @@ Name: "startup"; Description: "{cm:StartAtLogin}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [InstallDelete]
+Type: filesandordirs; Name: "{app}\src\skills\diagram-design"; Check: FileExists(ExpandConstant('{app}\hxaxd-research.exe'))
 Type: filesandordirs; Name: "{app}\src\skills\research"; Check: FileExists(ExpandConstant('{app}\hxaxd-research.exe'))
+Type: filesandordirs; Name: "{app}\src\skills\writing"; Check: FileExists(ExpandConstant('{app}\hxaxd-research.exe'))
 
 [Files]
 Source: "hxaxd-research.exe"; DestDir: "{app}"; Flags: ignoreversion

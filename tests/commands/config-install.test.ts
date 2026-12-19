@@ -56,19 +56,22 @@ test('resource installation updates runtime templates while preserving personal 
     for (const asset of ['app/settings/skills/skill-installer/SKILL.md', 'app/reader/skills/document-workbench/SKILL.md',
       'app/reader/skills/document-workbench/documents/scripts/validate-documents.py',
       'app/conversations/prompts/assistant.md', 'app/conversations/prompts/assistant-prompt.default.md', 'app/conversations/prompts/subagent.md',
-      'skills/research/research-idea/SKILL.md', 'skills/research/paper-review/SKILL.md',
+      'skills/research/research-idea/REFERENCE.md', 'skills/research/paper-review/REFERENCE.md',
+      'skills/research/research-presentation/frontend/REFERENCE.md', 'skills/research/paper-discovery/paper_search.py',
       'skills/research/paper-review/content.md', 'skills/research/paper-review/revision.md',
-      'skills/research/k-dense/docs/skills.md', 'skills/research/k-dense/skills/database-lookup/SKILL.md',
-      'skills/research/k-dense/LICENSE.md', 'skills/research/scientific-tools/scripts/validate_citations.py',
+      'skills/research/resources/k-dense/docs/skills.md', 'skills/research/paper-discovery/database-lookup/REFERENCE.md',
+      'skills/research/resources/k-dense/LICENSE.md', 'skills/research/paper-discovery/scripts/validate_citations.py',
       'app/translation/skills/paper-translation/assets/paper.html']) {
       expect(await readFile(path.join(templateDir, asset), 'utf8')).toBe(await readFile(path.join('src', asset), 'utf8'));
     }
-    const search = path.join(templateDir, 'skills/research/scientific-tools/scripts/skill-search.mjs');
+    const search = path.join(templateDir, 'skills/research/skill-search.mjs');
     const { stdout } = await execute(process.execPath, [search, 'Bayesian', 'NUTS'], { cwd: root });
-    const manual = path.join(templateDir, 'skills/research/k-dense/skills/pymc/SKILL.md');
+    const manual = path.join(templateDir, 'skills/research/resources/k-dense/skills/pymc/REFERENCE.md');
     expect(stdout).toContain(manual);
     expect(await readFile(manual, 'utf8')).toContain('name: pymc');
     expect(stdout).not.toContain('database-lookup');
+    const localized = await execute(process.execPath, [search, '贝叶斯', '采样'], { cwd: root });
+    expect(localized.stdout).toContain(manual);
     const skill = path.join(templateDir, 'app/settings/skills/workbench-guide/SKILL.md');
     const source = path.resolve('src/app/settings/skills/workbench-guide/SKILL.md');
     expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));

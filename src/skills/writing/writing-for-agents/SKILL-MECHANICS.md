@@ -1,22 +1,22 @@
-# 技能机制
+# Skill mechanics
 
-[`writing-for-agents`](REFERENCE.md) 中针对技能的那一支：当文档是一个技能时（frontmatter、调用方式的选择、路由技能）有什么不同。其余关于如何写它的内容，都是 `SKILL.md` 里的通用参考。
+The skill-specific branch of [`writing-for-agents`](REFERENCE.md): what changes when the document is a skill (frontmatter, the invocation choice, and router skills). Everything else about writing it is the universal reference in `REFERENCE.md`.
 
-## 调用方式
+## Invocation
 
-有两种选择，本质是交换两种负载：
+Two choices, trading the two loads:
 
-- **由模型调用**的技能保留 `description`，于是智能体能自主触发它，其他技能也能触达它。你仍然可以输入它的名字：模型调用始终 _包含_ 用户触达；description 只会增加智能体的发现能力，从不减少人的那份。description 是技能的顶层上下文指针，被迫始终加载：以永久的上下文负载换取可发现性。一个内容全是参考资料的模型调用技能，也可以是共享参考的一个落脚点：别的技能可以调用它，于是多个技能都需要的参考只存在一处。机制：省略 `disable-model-invocation`，并写一段面向模型的 description，承载触发分支（`SKILL.md` 中的指针写作规则完整适用）。
-- **由用户调用**的技能把 description 从智能体可及的范围中剥离：只有人输入它的名字才能调用，其他技能都不能。零上下文负载，但它消耗认知负载：你就是那个必须记住它存在的索引。机制：设置 `disable-model-invocation: true`；`description` 变成面向人的：一行摘要，去掉触发列表。
+- A **model-invoked** skill keeps a `description`, so the agent can fire it autonomously, and other skills can reach it. You can still type its name: model-invocation always _includes_ user reach; a description only ever adds agent discovery, never removes the human's. The description is the skill's top-level context pointer, forced to stay loaded at all times: permanent context load in exchange for discoverability. A model-invoked skill whose content is all reference is also one home for shared reference: another skill can invoke it, so reference needed by several skills lives in one place. Mechanics: omit `disable-model-invocation`, and write a model-facing description carrying the trigger branches (the pointer-writing rules in `REFERENCE.md` apply in full).
+- A **user-invoked** skill strips the description from the agent's reach: only the human typing its name can invoke it, and no other skill can. Zero context load, but it spends cognitive load: you are the index that must remember it exists. Mechanics: set `disable-model-invocation: true`; the `description` becomes human-facing: a one-line summary, trigger lists stripped.
 
-只有当智能体必须自行触达该技能、或另一个技能必须触达时，才选模型调用。如果它永远只靠手动触发，就让它由用户调用，不付上下文负载。
+Pick model-invocation only when the agent must reach the skill on its own, or another skill must. If it only ever fires by hand, make it user-invoked and pay no context load.
 
-两个用户调用技能都需要的共享参考，无法存放在其中任何一个里：没有 description，两者都无法触发对方。把它推到一个技能系统之外的普通文件里：任何技能都能指向的外部参考。
+Shared reference that two user-invoked skills both need can live in neither: with no descriptions, neither can fire the other. Push it to a plain file outside the skill system: external reference any skill can point at.
 
-## 按调用方式拆分
+## Splitting by invocation
 
-拆分的"调用"切法（"序列"切法见 `SKILL.md`）：当你有一个独特的引导词、能让技能自行触发时（一个你确实会在提示里用到的触发词），或另一个技能必须触达它时，就把它拆成一个模型调用技能。你为新的常驻 description 付上下文负载，所以那份独立触达必须值得。
+The invocation cut of splitting (the sequence cut lives in `REFERENCE.md`): split off a model-invoked skill when you have a distinct leading word that should trigger it on its own (a trigger word you actually use in your prompts), or another skill must reach it. You pay context load for the new always-loaded description, so that independent reach has to be worth it.
 
-## 路由技能
+## Router skills
 
-当用户调用的技能多到你记不住时，那份堆积的认知负载由一个**路由技能**来治：一个用户调用的技能，点名其他技能以及各自何时该用，于是人只需记住一个技能，而不是许多个。它只能提示，永远无法触发它们：用户调用的技能没有 description，所以除了人，什么也触达不了它们。
+When user-invoked skills multiply past what you can remember, that piled-up cognitive load is cured by a **router skill**: one user-invoked skill that names the others and when to reach for each, so the human has one skill to remember instead of many. It can only hint, never fire them: user-invoked skills have no description, so nothing but the human can reach them.

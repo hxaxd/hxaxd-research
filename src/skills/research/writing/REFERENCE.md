@@ -1,50 +1,25 @@
----
-name: writing
-description: "在用户要求构思、撰写、修改或审阅研究论文，组织技术贡献、方法、实验、相关工作或摘要时使用。基于用户的论文写作笔记与真实研究证据。包含跨领域方法迁移与论文写作小技能，从找可复用方法、验证目标任务收益到论文成稿。论文解读和个人博客写作不触发。"
----
+# 论文写作
 
-# 研究论文写作
+正式动笔前，先研读同一细分领域、贡献类型相近、与目标层次相当的优秀论文。看它们从哪里引出问题，读者到哪一步才需要知道方法细节，哪项证据让结论有说服力。写某一节时，重点对读这一节。
 
-把用户已有研究组织成技术问题、原因、核心认知、方法贡献与实验证据相互支持的论文。先读用户指定的研究材料与当前稿件，沿用既定写作计划、目标读者、篇幅和投稿格式；只澄清真正影响论文主张与交付的未决事项。
+## 从当前稿件进入
 
-正式动笔前，必须先研读同一细分领域、与本文目标层次相当的优秀论文，学习它们在相应章节中如何提出问题、展开论证和呈现证据。
+- **从研究组织成文。** 用[论文写作笔记](references/writing-methods.md)理清问题、观察、直觉和贡献。有了主线，按[章节索引](references/writing-methods.md#按章节选读)看写法和范例。技术流程图、预告图与标题见[论文规划](references/planning-and-figures.md)，主图与组图见[科研绘图](../research-figures/REFERENCE.md)。
+- **主要贡献是数据集、任务或评测基准。** 当读者最关心“原来的评测漏掉了什么，新设计为什么测得到”时，直接读[基准论文结构](../experiments/benchmark-paper-template/references/paper-structure.md)。任务设计、构建和验证共用[基准论文模板](../experiments/benchmark-paper-template/REFERENCE.md)。
+- **把已有方法迁到新场景。** 在[迁移论文写法](method-transfer-paper/REFERENCE.md#从主结果写到完整稿件)中分开写原方法的作用、适配带来的增益，以及新场景揭示的条件。
+- **已有稿件。** 按当前问题读[论证与段落](references/writing-methods.md#检查段落之间的推理)或下面的润色建议。投稿前检查、内容评审、修订和审稿回复见[评审与发表](../paper-review/REFERENCE.md)。
 
-## 主张与证据
+## 需要参照时
 
-辨清论文任务、现有方法在什么条件下失败、失败的技术原因、本文方法如何处理原因，以及证据能支持多强的结论。区分已验证结果、研究假设与待做实验。贡献、数字、引用和实验结论必须来自真实材料；缺少证据时说明缺口，不能用写作补造研究成果。
+[章节写法与示例](references/writing-methods.md#按章节选读)侧重机器学习论文。看结构时，分清某一段要帮读者解决什么疑问，再决定在本文里放在哪。段落数量、顺序和图表布局取决于论证与目标刊会的惯例。
 
-技术流程图用于检验思路，重点呈现相对已有方法的真实创新；整体流程不新时突出创新模块。图中展示必要的数据流与边界，方法文字负责解释具体做法，可按需要拆成模块小图。写作任务本身不授权训练、昂贵实验、外部委派或投稿。
+- **看一篇论文怎样展开。** [从论证到引言](references/examples/paper-outlines.md)把同一篇论文的技术思路和引言逐段对照，可看[引言构思图](references/images/intro_flowchart_board.png)和[逐篇剖析](references/examples/cases)。
+- **找同类论文的不同写法。** 从[获奖论文库](../resources/bestpaper-writing/REFERENCE.md#files)按[贡献类型](../resources/bestpaper-writing/references/routing.md)选读[摘要](../resources/bestpaper-writing/references/abstract.md)、[引言布局](../resources/bestpaper-writing/references/introduction.md#4-route-paragraph-plans)、[方法](../resources/bestpaper-writing/references/method.md)或[实验](../resources/bestpaper-writing/references/experiments.md)的写法。按段落作用或句子用途查[原文范例](../resources/bestpaper-writing/references/exemplars/README.md)。在本目录运行 `python ../resources/bestpaper-writing/scripts/find_exemplars.py --para list` 查看段落分类，`--phrases list` 查看句式分类。用[检索脚本](../resources/bestpaper-writing/scripts/find_exemplars.py)返回的论文类型和出处判断可比性。[语料统计](../resources/bestpaper-writing/references/corpus-profile.md)只描述这些样本。
 
-## 按当前写作任务组织内容
+## 润色与改写
 
-从零组织论文时，可先明确技术流程、引言、方法与实验设计，再据实际结果补充实验、相关工作和结论，最后压缩摘要并推敲标题。修改已有稿件时从实际问题进入，沿用已确定的结构。
+只润色时，沿用原文的术语、符号和论断范围。尤其看清主语是谁、与谁比、在哪些条件下成立，以及原句说的是观察、解释还是猜想。改写、压缩或重组时，按目标调整内容和顺序，把影响结论的限定放在读者第一次遇到这条结论的地方。
 
-按任务读取[规划、标题与图表](references/planning-and-figures.md)、[实验指导](references/experiments.md)和[术语对照](references/terms.md)。需要看具体组织方式时读取 `references/examples/` 中相应章节。示例里的数字、历史最佳结果和引用属于原示例，当前论文需核实自身证据与原始文献。
+术语见[中英对照](references/terms.md)。要区分论断强弱、表达前作局限或比较结果时，可查[中英学术措辞](references/academic-phrasebank.md)和[不同结果怎样措辞](../resources/bestpaper-writing/references/claim-calibration.md)。需要去 AI 味时按[正文语言](../../writing/SKILL.md#去-ai-味)选读。跨语言校对见[论文翻译](../paper-translation/REFERENCE.md)。
 
-把已有方法用小改动迁移到新领域或任务并形成论文时，读[跨领域方法迁移与论文写作](method-transfer-paper/SKILL.md)。
-
-## 章节方法
-
-按当前任务从[论文写作方法](references/writing-methods.md)选读相应章节。先明确论文论证关系，再落到句子。
-
-引言优先引用奠定问题和方法的前序工作。同类方案的细部比较通常放在相关工作中。
-
-写引文前说清这句话借用了前作的哪个判断，回到所引版本的原文，核对研究对象、条件、比较和结论的适用范围。区分原作者证明的部分与本文据此作出的推断。多篇并引时辨清各自支撑哪一环。生成题录、核对正文与文献表时，可从[科研工具](../scientific-tools/REFERENCE.md)选用引文管理手册。
-
-参考主要针对机器学习、计算机视觉与自然语言处理论文。选择适合当前论文类型的组织方式，模板提供信息组织选项，不规定固定段落数或附加交付物。保留真实局限与负结果，写作指导不能把推断变成证据。
-
-## 表达与审稿
-
-整稿投稿前检查、核对目标刊会要求、内容评审、修订和复审时，按[论文评审](../paper-review/SKILL.md)选择手册。逐项汇报检查依据和结果，包括通过项。
-
-改写、压缩或翻译后，比较原稿意图、成稿实际说法和证据能够支持的判断。尤其看研究对象、比较基准、适用条件和语气强弱是否悄悄改变。核对不同语言的题名和摘要能否让读者对同一项工作形成一致预期。
-
-一段承担一个主要信息，首句明确段落关注点，后续句子解释、证明、细化或限制它。术语与符号全文一致，新概念具备读者可理解的基础；先建立真实句间逻辑关系，再选择衔接词。
-
-用反向提纲核对总主张、段落主题和对应证据。发现关键证据缺口时，补充依据或收窄主张，如实说明重要失败情形和局限。
-
-## 交付
-
-按用户要求交付提纲、段落、修改稿、审稿意见或图表。保存到任务约定的路径，修改前读回稿件以保留用户编辑。必要的缺证据项与未完成实验留在工作说明中，不伪装成论文已完成的结果。
-
-独立 LaTeX 文档优先使用当前应用的内置编辑器与编译器；多文件论文项目沿用项目工具链。格式工具只负责排版，编译通过不等于科学主张成立。
+核查某句引文是否支持当前论断时，用[论文检索](../paper-discovery/REFERENCE.md)找到原文，比对研究对象、条件和结论。题录、引用格式与文献表见[引文管理](../paper-discovery/citation-management/REFERENCE.md)。

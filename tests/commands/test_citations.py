@@ -8,7 +8,7 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "src/skills/research/scientific-tools/scripts"
+SCRIPTS = Path(__file__).resolve().parents[2] / "src/skills/research/paper-discovery/scripts"
 
 
 class CitationCommands(unittest.TestCase):

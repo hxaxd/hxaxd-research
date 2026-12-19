@@ -1,6 +1,6 @@
 # 科研方法与创新模式的来源
 
-[创新模式](innovation-patterns.md)以及文献调研、研究构思、方法设计、实验设计与分析中的部分内容，依据 [Microsoft ResearchStudio](https://github.com/microsoft/ResearchStudio) 的 Idea Spark 资料整理改写。使用的版本为 2026-10-31 的 `ResearchStudio-Idea/skills` 快照。以下为该版本随附的许可声明。
+[创新模式](../resources/researchstudio/idea/references/ideation-patterns/overview.md)以及文献调研、研究构思、方法设计、实验设计与分析中的部分内容，依据 [Microsoft ResearchStudio](https://github.com/microsoft/ResearchStudio) 的 Idea Spark 资料整理改写。使用的版本为 2026-10-31 的 `ResearchStudio-Idea/skills` 快照。以下为该版本随附的许可声明。
 
 MIT License
 
