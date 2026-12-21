@@ -3,5 +3,4 @@
 /src/skills/** -text
 /src/skills/software/postgres/** linguist-vendored
 /src/skills/writing/lieflat-less-ai-tone/** linguist-vendored whitespace=cr-at-eol
-/src/skills/research/research-presentation/frontend/** linguist-vendored -whitespace
 /src/app/reader/skills/document-workbench/documents/fixtures/** -text

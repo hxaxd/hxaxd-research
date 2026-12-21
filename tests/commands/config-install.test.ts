@@ -56,26 +56,20 @@ test('resource installation updates runtime templates while preserving personal 
     for (const asset of ['app/settings/skills/skill-installer/SKILL.md', 'app/reader/skills/document-workbench/SKILL.md',
       'app/reader/skills/document-workbench/documents/scripts/validate-documents.py',
       'app/conversations/prompts/assistant.md', 'app/conversations/prompts/assistant-prompt.default.md', 'app/conversations/prompts/subagent.md',
-      'skills/research/research-idea/REFERENCE.md', 'skills/research/paper-review/REFERENCE.md',
-      'skills/research/research-presentation/frontend/REFERENCE.md', 'skills/research/paper-discovery/paper_search.py',
-      'skills/research/paper-review/content.md', 'skills/research/paper-review/revision.md',
-      'skills/research/resources/k-dense/docs/skills.md', 'skills/research/paper-discovery/database-lookup/REFERENCE.md',
-      'skills/research/resources/k-dense/LICENSE.md', 'skills/research/paper-discovery/scripts/validate_citations.py',
+      'skills/research/research-idea/REFERENCE.md', 'skills/research/research-idea/paper-discovery/paper_search.py',
+      'skills/research/research-idea/paper-discovery/scripts/validate_citations.py',
+      'skills/research/exploration/coordinator.md', 'skills/research/exploration/executor.md',
+      'skills/research/formal-research/experiments/design.md', 'skills/research/formal-research/paper-review/content.md',
+      'skills/research/formal-research/writing/introduction.md', 'skills/research/formal-research/writing/corpus/paragraphs.jsonl',
+      'skills/research/formal-research/research-figures/templates/plot_style.py', 'skills/writing/editing.md',
+      'app/translation/skills/paper-translation/references/manuscript.md',
       'app/translation/skills/paper-translation/assets/paper.html']) {
       expect(await readFile(path.join(templateDir, asset), 'utf8')).toBe(await readFile(path.join('src', asset), 'utf8'));
     }
-    const search = path.join(templateDir, 'skills/research/skill-search.mjs');
-    const { stdout } = await execute(process.execPath, [search, 'Bayesian', 'NUTS'], { cwd: root });
-    const manual = path.join(templateDir, 'skills/research/resources/k-dense/skills/pymc/REFERENCE.md');
-    expect(stdout).toContain(manual);
-    expect(await readFile(manual, 'utf8')).toContain('name: pymc');
-    expect(stdout).not.toContain('database-lookup');
-    const localized = await execute(process.execPath, [search, '贝叶斯', '采样'], { cwd: root });
-    expect(localized.stdout).toContain(manual);
     const skill = path.join(templateDir, 'app/settings/skills/workbench-guide/SKILL.md');
     const source = path.resolve('src/app/settings/skills/workbench-guide/SKILL.md');
     expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
-    const obsolete = path.join(path.dirname(skill), 'removed-from-source.md');
+    const obsolete = path.join(templateDir, 'skills/research/skill-search.mjs');
     await writeFile(skill, 'temporary runtime change');
     await writeFile(obsolete, 'stale template');
     await execute(process.execPath, [command], { env });

@@ -520,7 +520,7 @@ test('a skill command sends the installed skill and keeps the command readable i
   const research = skills.find(entry => entry.id === 'builtin:research');
   expect(research).toMatchObject({ enabled: true, removable: false });
   const builtin = skills.filter(entry => entry.scope === 'builtin').map(entry => entry.name);
-  for (const handbook of ['method-transfer-paper', 'research-idea', 'paper-review', 'exploration', 'arbor', 'frontend', 'citation-management', 'database-lookup', 'pymc']) {
+  for (const handbook of ['research-idea', 'exploration', 'formal-research', 'paper-review', 'paper-lookup', 'research-figures']) {
     expect(builtin).not.toContain(handbook);
   }
   const command = '/skill:research 这个选题怎么查新？';
@@ -528,15 +528,14 @@ test('a skill command sends the installed skill and keeps the command readable i
   const finished = await waitForRun();
   const prompt = model.systemPrompts.at(-1);
   expect(prompt).toContain('<name>research</name>');
-  expect(prompt).not.toMatch(/research-idea|paper-review|citation-management|database-lookup|<name>frontend<|<name>pymc<|k-dense[\\/]/);
+  expect(prompt).not.toMatch(/research-idea|paper-review|formal-research|paper-lookup|<name>exploration</);
   expect(model.userTurns.at(-1)).toContain(research!.path);
-  expect(model.userTurns.at(-1)).toContain('paper-discovery/REFERENCE.md');
-  expect(model.userTurns.at(-1)).not.toContain('k-dense/skills/');
+  expect(model.userTurns.at(-1)).toContain('research-idea/paper-discovery/REFERENCE.md');
   expect(model.userTurns.at(-1)).toContain('research-idea/REFERENCE.md');
-  expect(model.userTurns.at(-1)).toContain('paper-review/REFERENCE.md');
-  expect(model.userTurns.at(-1)).toContain('literature-survey/REFERENCE.md');
+  expect(model.userTurns.at(-1)).toContain('formal-research/paper-review/REFERENCE.md');
+  expect(model.userTurns.at(-1)).toContain('research-idea/REFERENCE.md#文献调研');
   expect(model.userTurns.at(-1)).toContain('exploration/REFERENCE.md');
-  expect(model.userTurns.at(-1)).toContain('research-presentation/REFERENCE.md');
+  expect(model.userTurns.at(-1)).toContain('formal-research/writing/REFERENCE.md');
   expect(model.userTurns.at(-1)).toContain('这个选题怎么查新？');
   expect(finished.messages.find(item => item.role === 'user')?.text).toBe(command);
   await server.restart();
