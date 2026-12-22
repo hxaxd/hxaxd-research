@@ -533,7 +533,9 @@ test('a skill command sends the installed skill and keeps the command readable i
   expect(model.userTurns.at(-1)).toContain('research-idea/paper-discovery/REFERENCE.md');
   expect(model.userTurns.at(-1)).toContain('research-idea/REFERENCE.md');
   expect(model.userTurns.at(-1)).toContain('formal-research/paper-review/REFERENCE.md');
-  expect(model.userTurns.at(-1)).toContain('research-idea/REFERENCE.md#文献调研');
+  expect(model.userTurns.at(-1)).toContain('research-idea/literature.md');
+  expect(model.userTurns.at(-1)).toContain('research-idea/ideation.md');
+  expect(model.userTurns.at(-1)).toContain('research-idea/validation.md#查新与比较');
   expect(model.userTurns.at(-1)).toContain('exploration/REFERENCE.md');
   expect(model.userTurns.at(-1)).toContain('formal-research/writing/REFERENCE.md');
   expect(model.userTurns.at(-1)).toContain('这个选题怎么查新？');

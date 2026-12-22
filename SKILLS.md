@@ -25,7 +25,7 @@
 
 | 当前任务 | 从哪里开始 |
 |---|---|
-| 了解领域、构思和查新 | [研究构思](src/skills/research/research-idea/REFERENCE.md)梳理问题的来由、研究直觉和可检验的预测。[论文检索](src/skills/research/research-idea/paper-discovery/REFERENCE.md)介绍如何找前作、公开评审和合适的评测数据 |
+| 了解领域、构思和查新 | [研究构思](src/skills/research/research-idea/REFERENCE.md)按任务指向[文献调研](src/skills/research/research-idea/literature.md)、[生成研究想法](src/skills/research/research-idea/ideation.md)和[静态验证](src/skills/research/research-idea/validation.md)。[论文检索](src/skills/research/research-idea/paper-discovery/REFERENCE.md)介绍如何找前作、公开评审和合适的评测数据 |
 | 用小实验判断想法或改进方案 | [小实验](src/skills/research/exploration/REFERENCE.md)围绕能区分几种解释的现象反复验证。多轮探索可用[统筹说明](src/skills/research/exploration/coordinator.md)记录进度，获得授权后可按[分支说明](src/skills/research/exploration/executor.md)分派任务 |
 | 做正式研究、写成论文 | [正式实验](src/skills/research/formal-research/experiments/REFERENCE.md)从研究主张安排方法、对照和分析。[论文写作](src/skills/research/formal-research/writing/REFERENCE.md)按章节组织写法与范例，配套[科研绘图](src/skills/research/formal-research/research-figures/REFERENCE.md)和[评审与发表](src/skills/research/formal-research/paper-review/REFERENCE.md) |
 

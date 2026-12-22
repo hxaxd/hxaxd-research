@@ -2,7 +2,7 @@
 
 The introduction needs the path that leads to the problem. This section has room to explain why the neighboring paths diverge. Put the closest work where the comparison is easiest to make. A paper that uses the same operation may be answering a different question. Two papers using different terminology may depend on exactly the same assumption.
 
-Begin with the closest alternatives and representative recent baselines. Group them by the technical decision at stake. Useful groups include the mainstream approach to the task, methods closest to the central idea, and techniques on which the design depends. Use a group only when it helps readers understand a relationship they would otherwise miss. For discovery and comparison, see [prior work](../../research-idea/REFERENCE.md#查新与比较).
+Begin with the closest alternatives and representative recent baselines. Group them by the technical decision at stake. Useful groups include the mainstream approach to the task, methods closest to the central idea, and techniques on which the design depends. Use a group only when it helps readers understand a relationship they would otherwise miss. For discovery and comparison, see [prior work](../../research-idea/validation.md#查新与比较).
 
 ## Inside a comparison
 
