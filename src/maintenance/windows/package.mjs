@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { readAppConfig } from '../../app/config.mjs';
 
 if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('Run with x64 Node.js on Windows.');
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-const tools = import.meta.dirname;
 const output = path.resolve('dist');
 const inno = [process.env.LOCALAPPDATA + '/Programs', process.env.ProgramFiles, process.env['ProgramFiles(x86)']]
   .map(dir => path.join(dir, 'Inno Setup 7', 'ISCC.exe')).find(existsSync);
@@ -15,6 +15,7 @@ const csc = path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30
 const offline = 'hxaxd-research-windows-x64.exe';
 const online = 'hxaxd-research-windows-x64-online.exe';
 const stage = mkdtempSync(path.join(tmpdir(), 'hx-'));
+const tools = path.join(stage, 'src/maintenance/windows');
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: '1' };
 delete env.APP_CONFIG_FILE;
 delete env.NODE_ENV;
@@ -33,7 +34,7 @@ function hash(name) {
 }
 
 function buildTray() {
-  const png = readFileSync('public/icons/icon-192.png');
+  const png = readFileSync(path.join(stage, 'public/icons/icon-192.png'));
   const header = Buffer.from([0,0,1,0,1,0,192,192,0,0,1,0,32,0,0,0,0,0,22,0,0,0]);
   header.writeUInt32LE(png.length, 14);
   writeFileSync(path.join(stage, 'workbench.ico'), Buffer.concat([header, png]));
@@ -42,8 +43,9 @@ function buildTray() {
 }
 
 try {
-  const tracked = execFileSync('git', ['ls-files', '-z', '--', 'src', 'patches', 'public', 'LICENSE',
-    'package*.json', 'config.default.jsonc', 'tsconfig.json', 'next.config.ts', 'postcss.config.mjs'],
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', 'src', 'tests', 'patches', 'public', 'LICENSE',
+    'package*.json', 'config.default.jsonc', 'tsconfig.json', 'next.config.ts', 'postcss.config.mjs',
+    '.gitignore', 'eslint.config.mjs', 'vitest.config.ts'],
   { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   for (const file of tracked.split('\0').filter(Boolean)) {
     const target = path.join(stage, file);
@@ -51,8 +53,10 @@ try {
     copyFileSync(file, target);
   }
 
+  run(process.execPath, [env.npm_execpath, 'ci', '--engine-strict']);
+  writeFileSync(path.join(stage, '.runtime/config.jsonc'), JSON.stringify({ envDir: readAppConfig().envDir }));
+  run(process.execPath, [env.npm_execpath, 'run', 'check']);
   buildTray();
-  run(process.execPath, [env.npm_execpath, 'run', 'setup']);
   run(process.execPath, [env.npm_execpath, 'prune', '--omit=dev', '--ignore-scripts', '--no-save']);
   // The server runs from the install directory. Keep the builder's profile path out of the release.
   for (const ext of ['js', 'json']) {

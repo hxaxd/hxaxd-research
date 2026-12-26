@@ -1,11 +1,11 @@
-import { readFile, rename, rm, mkdir, stat, writeFile } from 'node:fs/promises';
+import { rename, rm, mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { text as t } from '@/app/i18n/server.mjs';
 import { handleApiRequest, parseInput, parseJsonInput, validatedIds } from '@/app/api/handle-request';
 import { materialPathSchema, moveMaterialSchema, saveTextSchema } from '@/app/files/schema';
 import { resolveMaterialPath } from '@/app/files/server/paths';
-import { checkTextContent, decodeTextFile } from '@/app/files/server/read-file';
+import { checkTextContent, readTextBytes } from '@/app/files/server/read-file';
 import { ApiError } from '@/shared/http/api-error';
 import { serveWorkspaceFile } from '../serve-file';
 import { getWorkspace } from '@/app/workspaces/workspaces';
@@ -39,9 +39,7 @@ export function PUT(request: Request, context: Context) {
     const nonText = /\.(?:pdf|png|jpe?g|gif|webp|svg|bmp|avif|ico|tiff?)$/i;
     if (nonText.test(relative) || nonText.test(canonical))
       throw new ApiError(400, 'binary_file', t('errors.binaryFile'));
-    if (info.size > Math.min(config.files.previewBytes, config.files.textBytes))
-      throw new ApiError(413, 'too_large', t('errors.textSize'));
-    decodeTextFile(await readFile(absolute));
+    await readTextBytes(absolute, info.size, config.files.textBytes);
     await writeFile(absolute, text, 'utf8');
     const next = await stat(absolute);
     return { path: relative, size: next.size, mtimeMs: next.mtimeMs };

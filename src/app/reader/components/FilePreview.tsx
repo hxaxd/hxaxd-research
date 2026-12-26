@@ -2,7 +2,6 @@
 
 import './FilePreview.css';
 
-
 import { useTranslations } from 'use-intl';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 
@@ -13,7 +12,8 @@ import {
   FileText,
   Pencil,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useState, type ReactNode, type Ref } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useState, type ReactNode, type Ref } from 'react';
+import { toast } from 'sonner';
 import { requestJson } from '@/shared/http/request-json';
 import type { ImageClip, PdfPageRequest, ReadingContext, ViewMode, TextQuote, TextFile } from '@/app/files/schema';
 
@@ -28,7 +28,7 @@ import { EditorLaunchpad, type EditorLaunchActions } from './EditorLaunchpad';
 import { FileMenuItems } from './FileMenuItems';
 import { FileTypeIcon } from '@/app/files/file-icon';
 import { ReaderToolbar } from './ReaderToolbar';
-import { TextEditor, type TextEditHandle } from './TextEditor';
+import { readEditorFile, TextEditor, type TextEditHandle } from './TextEditor';
 
 const textExtensions = new Set([
   'tex',
@@ -153,16 +153,37 @@ function ReadableText({ url, html, editable, onEdit, render }: {
   const t = useTranslations();
   const [file, setFile] = useState<TextFile | null>(null);
   const [error, setError] = useState('');
+  const [opening, setOpening] = useState(false);
+  const openEditor = useEffectEvent(onEdit);
+  const preview = !html && !file;
   useEffect(() => {
+    if (!preview && !opening) return;
     const controller = new AbortController();
-    void requestJson<TextFile>(`${url}&format=text`, { cache: 'no-store', signal: controller.signal })
-      .then(file => { if (!controller.signal.aborted) setFile(file); })
-      .catch(error => { if (!controller.signal.aborted) setError(error.message); });
+    const { signal } = controller;
+    const request = opening
+      ? readEditorFile(url, signal)
+      : requestJson<TextFile>(`${url}&format=text`, { cache: 'no-store', signal });
+    void request.then(result => {
+      if (signal.aborted) return;
+      if (opening) openEditor(result);
+      else setFile(result);
+    }).catch(error => {
+      if (signal.aborted) return;
+      if (opening) {
+        toast.error(error.message);
+        setOpening(false);
+      } else setError(error.message);
+    });
     return () => controller.abort();
-  }, [url]);
+  }, [url, preview, opening]);
+
+  function edit() {
+    if (file && !file.truncated) onEdit(file);
+    else setOpening(true);
+  }
   return <>
-    {editable && file && !file.truncated && <ReaderToolbar>
-      <button type="button" className="button secondary text-edit-button" onClick={() => onEdit(file)}>
+    {editable && (html || file) && <ReaderToolbar>
+      <button type="button" className="button secondary text-edit-button" disabled={opening} onClick={edit}>
         <Pencil size={15} aria-hidden="true" />{t('files.edit')}
       </button>
     </ReaderToolbar>}

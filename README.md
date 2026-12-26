@@ -93,7 +93,7 @@ npm run setup
 npm start
 ```
 
-`npm run setup` 按锁文件安装依赖、更新模板并构建生产版本。配置见 `config.default.jsonc`，实际运行使用 `.runtime/config.jsonc`。开发使用 `npm run dev`，检查使用 `npm run typecheck`、`npm run lint` 和 `npm test`。[测试准备和 Windows 打包](src/maintenance/skills/workbench-maintenance/SKILL.md#开发与发布)。
+`npm run setup` 按锁文件安装依赖、更新模板并构建生产版本。配置见 `config.default.jsonc`，实际运行使用 `.runtime/config.jsonc`。开发用 `npm run dev`。按[开发与发布](src/maintenance/skills/workbench-maintenance/SKILL.md#开发与发布)准备好翻译环境和浏览器后，运行 `npm run check` 构建并完整检查工作台。Windows 打包会自动执行这一步。
 
 </details>
 
@@ -160,6 +160,8 @@ npm start
 ## 参与项目
 
 欢迎在 [Issues](https://github.com/hxaxd/hxaxd-research/issues) 分享科研使用场景或反馈问题，也欢迎贡献代码。
+
+[界面设计](DESIGN.md)说明各窗格怎样配合。[浏览器测试](tests/browser/run.mjs)按用户操作列出预期行为。[接口测试](tests/api)覆盖工作区、材料、对话、模型和语音，[命令行测试](tests/commands)覆盖安装、配置、模型调用、引文和论文翻译。可以只跑一组，例如 `npm run test:node -- tests/api/conversations`。
 
 <p align="center">
   <a href="LICENSE">MIT License</a> &nbsp;·&nbsp; © 2026 hxaxd

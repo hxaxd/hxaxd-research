@@ -12,6 +12,10 @@ import { ReaderToolbar } from './ReaderToolbar';
 
 export type TextEditHandle = { dirty: boolean; save: () => Promise<boolean>; exit: () => void };
 
+export function readEditorFile(url: string, signal?: AbortSignal) {
+  return requestJson<TextFile>(`${url}&format=text&full=1`, { signal, cache: 'no-store' });
+}
+
 export function TextEditor({ url, initial, initialRevision, revision, editRef, onDirtyChange, onExit, onRequestExit }: {
   url: string;
   initial: TextFile;
@@ -33,7 +37,6 @@ export function TextEditor({ url, initial, initialRevision, revision, editRef, o
   const dirty = draft !== base.text;
 
   function applyFile(file: TextFile) {
-    if (file.truncated) throw new Error(t('files.truncated'));
     setBase({ text: file.text, mtimeMs: file.mtimeMs });
     setDraft(file.text);
     setConflict(false);
@@ -41,14 +44,14 @@ export function TextEditor({ url, initial, initialRevision, revision, editRef, o
   }
 
   const acceptRevision = useEffectEvent((file: TextFile) => {
-    if (!file.truncated && file.text === base.text && file.mtimeMs === base.mtimeMs) return;
-    if (dirty || file.truncated) setConflict(true);
+    if (file.text === base.text && file.mtimeMs === base.mtimeMs) return;
+    if (dirty) setConflict(true);
     else applyFile(file);
   });
   useEffect(() => {
     if (busy || checkedRevision === revision) return;
     const controller = new AbortController();
-    void requestJson<TextFile>(`${url}&format=text`, { signal: controller.signal, cache: 'no-store' })
+    void readEditorFile(url, controller.signal)
       .then(file => { if (!controller.signal.aborted) acceptRevision(file); })
       .catch(error => {
         if (controller.signal.aborted) return;
@@ -101,7 +104,7 @@ export function TextEditor({ url, initial, initialRevision, revision, editRef, o
     setBusy(true);
     setError('');
     try {
-      applyFile(await requestJson<TextFile>(`${url}&format=text`, { cache: 'no-store' }));
+      applyFile(await readEditorFile(url));
       setCheckedRevision(revision);
     } catch (error) {
       setError((error as Error).message);

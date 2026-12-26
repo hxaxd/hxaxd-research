@@ -75,7 +75,7 @@
     "pathExternal": "文件位于工作区外",
     "pathMissing": "文件或目录不存在",
     "textRequired": "目标不是文本文件",
-    "textSize": "文本超过预览上限",
+    "textSize": "文本文件超过大小上限",
     "binaryFile": "二进制文件不支持文本操作",
     "piDirectory": "缺少 --pi-dir",
     "modelArguments": "缺少模型调用参数",

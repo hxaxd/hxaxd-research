@@ -5,7 +5,6 @@ import { emptyWorkspace, json, listenOnLoopback } from './helpers.mjs';
 
 export function mockMicrophone(page) {
   return page.addInitScript(() => {
-    // Exercise MediaRecorder without a physical microphone.
     navigator.mediaDevices.getUserMedia = async () => {
       const context = new AudioContext();
       const source = context.createOscillator();

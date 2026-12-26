@@ -67,12 +67,13 @@ export async function saveModelConnection(config: AppConfig, runtime: ModelRunti
   const current = Object.hasOwn(document.providers, connectionId) ? document.providers[connectionId] : undefined;
   if (id && !current) throw new ApiError(404, 'model_connection_missing', t('errors.connectionMissing'));
   const savedUrl = current?.baseUrl ?? runtime.getModels(connectionId)[0]?.baseUrl;
-  const savedKey = savedUrl && URL.parse(savedUrl)?.origin === new URL(input.baseUrl).origin ? current?.apiKey : undefined;
+  const url = new URL(input.baseUrl);
+  const savedKey = savedUrl && URL.parse(savedUrl)?.origin === url.origin ? current?.apiKey : undefined;
   document.providers[connectionId] = {
-    ...current, name: input.name || new URL(input.baseUrl).hostname,
+    ...current, name: input.name || url.hostname,
     baseUrl: input.baseUrl.replace(/\/+$/, ''), api: input.api,
     // Pi needs a key value to list models even for services that accept anonymous requests.
-    apiKey: input.clearKey ? 'local' : input.key?.trim() || savedKey || 'local',
+    apiKey: input.clearKey ? 'local' : input.key || savedKey || 'local',
     models: input.models.map(model => {
       const known = knownModel(runtime, model.id, input.api, connectionId);
       const previous = { ...current?.models?.find(item => item.id === model.id) };
@@ -102,7 +103,7 @@ export async function removeModelConnection(config: AppConfig, runtime: ModelRun
 }
 
 export async function discoverModels(config: AppConfig, runtime: ModelRuntime, input: ModelDiscoveryInput, signal: AbortSignal) {
-  let key = input.clearKey ? '' : input.key?.trim();
+  let key = input.clearKey ? '' : input.key;
   const origin = new URL(input.baseUrl).origin;
   if (!key && !input.clearKey && input.connectionId) {
     const { providers } = read(config);

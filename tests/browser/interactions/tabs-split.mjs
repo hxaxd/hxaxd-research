@@ -70,7 +70,6 @@ export async function checkEditorTabsAndSplit(browser, server) {
     assert.equal(await markdown.getAttribute('data-retained'), 'true');
     assert.equal(await markdown.evaluate(node => node.scrollTop), 350);
 
-    // Keep a second left tab open while the right tab is focused and persisted.
     await primary.getByRole('tab', { name: 'paper.md' }).click();
     await material('first.txt').click();
     await primary.getByRole('tab', { name: 'paper.md' }).click();

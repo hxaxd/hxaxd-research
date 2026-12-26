@@ -45,6 +45,7 @@ systemctl --user status hxaxd-research.service
 
 ## 开发与发布
 
-- `npm run typecheck`、`npm run lint`、`npm run analyze` 分别检查类型、代码和依赖。首次 `npm test` 前运行 `npm run translation:setup`。`npm run test:node` 仅运行 TypeScript 测试。首次运行 `npm run test:browser` 或 `npm run test:layout` 前执行 `npx playwright-core install chromium`。
-- 在 Windows x64 上使用官方 Node.js 24+、Git、系统自带的 .NET Framework 编译器和 Inno Setup 7。确认版本号、Git 跟踪的文件和工作区内容，运行 `npm run package:windows`。打包使用独立构建目录，输出在 `dist/`。
+- 首次运行完整检查或打包前，用 `npm run translation:setup` 准备翻译测试环境，用 `npx playwright-core install chromium` 安装测试浏览器。
+- `npm run check` 检查类型、代码和依赖，再构建生产版本，运行接口、命令行、翻译和浏览器测试。检查会重建 `.next/`，工作台运行期间请用独立副本。开发时可单跑 `npm run test:node`、`npm test`（含翻译）或 `npm run test:browser`（含布局）。
+- 在 Windows x64 上使用官方 Node.js 24+、Git、系统自带的 .NET Framework 编译器和 Inno Setup 7。确认版本号、Git 跟踪的文件和工作区内容，运行 `npm run package:windows`。打包脚本在独立目录中自动运行 `npm run check`，通过后把受测版本打包到 `dist/`。
 - 发布标签为 `v` 加 `package.json` 的版本号。在线版内含此标签对应的下载地址和离线包摘要。每次发布都使用新标签，从同一次构建上传两个安装包和 `SHA256SUMS.txt`，核对下载内容和校验值。

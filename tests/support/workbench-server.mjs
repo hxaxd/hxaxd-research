@@ -4,14 +4,16 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-export async function startWorkbenchServer(settings = {}, { pdfAssets = false } = {}) {
+export async function startWorkbenchServer(settings = {}, { pdfAssets = false, upstream = '', environment = {} } = {}) {
   const root = path.resolve('.runtime/dev');
   await mkdir(root, { recursive: true });
   const project = await mkdtemp(path.join(root, 'workbench-test-'));
   const dataDir = path.join(project, 'data');
   const templateDir = path.join(project, '.runtime/templates');
   const configFile = path.join(project, 'config.jsonc');
-  const env = { ...process.env, APP_CONFIG_FILE: configFile, NODE_ENV: 'development', NEXT_TELEMETRY_DISABLED: '1' };
+  const build = process.env.WORKBENCH_TEST_BUILD;
+  const env = { ...process.env, ...environment, APP_CONFIG_FILE: configFile,
+    NODE_ENV: build ? 'production' : 'development', NEXT_TELEMETRY_DISABLED: '1' };
   let child, closed, origin;
   let output = '';
 
@@ -22,7 +24,7 @@ export async function startWorkbenchServer(settings = {}, { pdfAssets = false } 
     child = undefined;
   }
   async function start() {
-    child = fork(new URL('./next-server.mjs', import.meta.url), [project], {
+    child = fork(new URL('./next-server.mjs', import.meta.url), [build || project, upstream], {
       cwd: project, silent: true, execArgv: [], env,
     });
     closed = once(child, 'close');
@@ -54,12 +56,14 @@ export async function startWorkbenchServer(settings = {}, { pdfAssets = false } 
     return { id, name, directory: path.join(dataDir, 'workspaces', id), resource: '/workspaces/' + id };
   }
   try {
-    const files = ['src', 'public/icons', 'config.default.jsonc', 'package.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json'];
-    await Promise.all(files.map(name => cp(path.resolve(name), path.join(project, name), { recursive: true })));
-    await writeFile(configFile, JSON.stringify({ ...settings, dataDir }));
-    const run = script => promisify(execFile)(process.execPath, [script], { cwd: project, env });
+    if (!build) {
+      const files = ['src', 'public/icons', 'config.default.jsonc', 'package.json', 'next.config.ts', 'postcss.config.mjs', 'tsconfig.json'];
+      await Promise.all(files.map(name => cp(path.resolve(name), path.join(project, name), { recursive: true })));
+    }
+    await writeFile(configFile, JSON.stringify({ ...settings, dataDir, templateDir, tempDir: path.join(project, 'temp') }));
+    const run = script => promisify(execFile)(process.execPath, [path.join(build || project, script)], { cwd: project, env });
     await run('src/app/install.mjs');
-    if (pdfAssets) await run('src/app/files/copy-pdf-assets.mjs');
+    if (pdfAssets && !build) await run('src/app/files/copy-pdf-assets.mjs');
     await start();
     return {
       api, createWorkspace, dataDir, templateDir, get origin() { return origin; }, get output() { return output; },

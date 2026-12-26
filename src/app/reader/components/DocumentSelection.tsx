@@ -52,6 +52,7 @@ export function DocumentSelection({ reading, onQuote, children }: {
       };
       doc.addEventListener('selectionchange', update);
       doc.addEventListener('pointerup', update);
+      update();
       return () => {
         doc.removeEventListener('selectionchange', update);
         doc.removeEventListener('pointerup', update);

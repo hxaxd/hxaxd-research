@@ -15,6 +15,7 @@
     "tex:setup": "node src/app/latex/setup.mjs",
     "dev": "next dev --hostname 127.0.0.1 --port 8642",
     "build": "next build",
+    "check": "npm run typecheck && npm run lint && npm run analyze && npm run build && node tests/run.mjs --release",
     "start": "next start --hostname 127.0.0.1 --port 8642",
     "typecheck": "next typegen && tsc",
     "lint": "eslint .",
@@ -71,16 +72,18 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.5",
+    "github-slugger": "^2.0.0",
     "knip": "^6.43.0",
     "mdast-util-from-markdown": "^2.0.3",
+    "mdast-util-to-string": "^4.0.0",
     "micromark-util-types": "^2.0.3",
     "remark-parse": "^11.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
     "unified": "^11.0.5",
+    "unist-util-visit": "^5.2.0",
     "vitest": "^5.1.0"
   },
   "overrides": {
@@ -98,7 +101,6 @@
     "entry": [
       "src/app/models/invoke.mjs"
     ],
-    "ignore": ["src/skills/**"],
     "ignoreBinaries": [
       "uv",
       "wsl.exe"

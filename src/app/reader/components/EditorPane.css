@@ -24,7 +24,7 @@
   border: 1px dashed var(--accent);
 }
 .editor-drop-zone[data-zone='split-right'] { inset-inline-start: 50%; }
-:root[data-workspace-drag='editor'] .editor-pane iframe { pointer-events: none; }
+:root[data-workspace-drag='editor'] .editor-document { pointer-events: none; }
 .editor-tab[data-drop-edge]::after {
   content: '';
   position: absolute;

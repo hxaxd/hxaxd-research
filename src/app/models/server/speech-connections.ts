@@ -50,10 +50,17 @@ export type FileSpeechTarget = { kind: 'registered'; protocol: 'file'; provider:
   | CustomSpeechTarget<'file'>;
 export type SpeechTarget = RealtimeSpeechTarget | FileSpeechTarget;
 
-function normalizeBaseUrl(value: string) {
-  const url = new URL(value);
-  url.pathname = url.pathname.replace(/\/+$/, '');
-  return url.toString().replace(/\/$/, '');
+function storedConnection(input: SpeechConnectionInput, current?: StoredConnection): StoredConnection {
+  const url = new URL(input.baseUrl);
+  const savedKey = current && new URL(current.baseUrl).origin === url.origin ? current.key : undefined;
+  return {
+    id: current?.id ?? randomUUID(),
+    name: input.name || url.hostname,
+    protocol: input.protocol,
+    baseUrl: url.href.replace(/\/+$/, ''),
+    model: input.model,
+    key: input.clearKey ? undefined : input.key || savedKey,
+  };
 }
 
 function publicConnection(connection: StoredConnection): SpeechConnection {
@@ -138,14 +145,7 @@ export class SpeechConnections {
 
   create(input: SpeechConnectionInput) {
     const data = this.read();
-    const connection: StoredConnection = {
-      id: randomUUID(),
-      name: input.name || new URL(input.baseUrl).hostname,
-      protocol: input.protocol,
-      baseUrl: normalizeBaseUrl(input.baseUrl),
-      model: input.model,
-      ...(input.key?.trim() ? { key: input.key.trim() } : {}),
-    };
+    const connection = storedConnection(input);
     this.write({
       ...data,
       activeId: connection.id,
@@ -158,16 +158,7 @@ export class SpeechConnections {
     const current = data.connections.find((item) => item.id === id);
     if (!current)
       throw new ApiError(404, 'speech_connection_missing', t('errors.speechMissing'));
-    const savedKey = new URL(current.baseUrl).origin === new URL(input.baseUrl).origin ? current.key : undefined;
-    const key = input.clearKey ? undefined : input.key?.trim() || savedKey;
-    const connection: StoredConnection = {
-      id,
-      name: input.name || new URL(input.baseUrl).hostname,
-      protocol: input.protocol,
-      baseUrl: normalizeBaseUrl(input.baseUrl),
-      model: input.model,
-      ...(key ? { key } : {}),
-    };
+    const connection = storedConnection(input, current);
     this.write({
       ...data,
       connections: data.connections.map((item) => (item.id === id ? connection : item)),

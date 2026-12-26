@@ -75,7 +75,7 @@
     "pathExternal": "File is outside the workspace",
     "pathMissing": "File or folder not found",
     "textRequired": "Target is not a text file",
-    "textSize": "Text exceeds the preview limit",
+    "textSize": "Text file exceeds the size limit",
     "binaryFile": "Text operations are unavailable for binary files",
     "piDirectory": "Missing --pi-dir",
     "modelArguments": "Missing model invocation arguments",

@@ -236,8 +236,11 @@ export async function checkSpatialMaterials(browser, server) {
     await external.dispose();
     const transfers = [];
     page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/imports')) transfers.push(request.url()); });
-    await drag(page, second, primary.locator('.editor-document'), { x: 0.9,
-      during: () => primary.locator('.editor-drop-zone[data-zone="split-right"]').waitFor() });
+    await drag(page, second, primary.locator('.editor-document'), { x: 0.9, during: async () => {
+      await primary.locator('.editor-drop-zone[data-zone="split-right"]').waitFor();
+      await writeFile(path.join(workspace.directory, 'renamed.txt'), 'Updated while dragging.');
+      await primary.getByText('Updated while dragging.', { exact: true }).waitFor();
+    } });
     await selected(secondary, 'second.txt').waitFor();
     const composer = page.locator('.composer-area');
     const chip = composer.locator('.composer-file');

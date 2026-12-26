@@ -70,7 +70,6 @@ export async function checkTaskWorkbench(browser, server) {
     await page.locator('.conversation-header').getByRole('button', { name: '返回对话' }).click();
     await pill('running').waitFor({ state: 'hidden' });
 
-    // Complete a held question while the task is still in the background.
     await start(ids.background, '[ASK]');
     await pill('waiting').getByText('待确认').waitFor();
     const live = await (await server.api(`${base}/${ids.background}`)).json();

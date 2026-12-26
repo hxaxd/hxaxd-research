@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { appendFile, readFile } from 'node:fs/promises';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { request } from 'undici';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -17,6 +17,7 @@ test('the HTTP interface publishes its OpenAPI document at the documented addres
   const response = await request(`${base}/api/openapi`, { signal: AbortSignal.timeout(15_000) });
   expect(response.statusCode).toBe(200);
   const document = await response.body.json() as { paths: Record<string, object> };
+  if (process.env.WORKBENCH_TEST_PATHS) await writeFile(process.env.WORKBENCH_TEST_PATHS, JSON.stringify(document.paths));
   expect(document.paths['/api/workspaces']).toHaveProperty('post');
   expect(Object.keys(document.paths['/api/workspaces/{workspaceId}/file']).sort()).toEqual(['delete', 'get', 'patch', 'put']);
   expect(document.paths['/api/workspaces/{workspaceId}/file']).toHaveProperty('get.responses.200.content.application/json.schema.properties.mtimeMs');

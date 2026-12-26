@@ -101,6 +101,36 @@ export async function checkReaderSurvivesDirectoryChanges(browser, server) {
   }
 }
 
+export async function checkLongDraft(browser, server) {
+  const original = '例'.repeat(33_333);
+  const { page, workspace } = await emptyWorkspace(browser, server, 1366, async (_, workspace) => {
+    await writeFile(path.join(workspace.directory, 'notes.txt'), original);
+  });
+  try {
+    const editor = page.getByRole('textbox', { name: '文本内容' });
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('notes.txt').click();
+    await button('编辑').click();
+    for (const suffix of ['甲', '甲乙']) {
+      await editor.fill(original + suffix);
+      await button('保存').click();
+      await page.getByRole('img', { name: '未保存的更改' }).waitFor({ state: 'detached' });
+      assert.equal(await readFile(path.join(workspace.directory, 'notes.txt'), 'utf8'), original + suffix);
+    }
+    await button('退出编辑').click();
+    await page.getByText('文本预览已截断').waitFor();
+    await button('编辑').click();
+    assert.equal(await editor.inputValue(), original + '甲乙');
+    await editor.fill('我的草稿');
+    await writeFile(path.join(workspace.directory, 'notes.txt'), original + '丙');
+    await button('重新加载').waitFor();
+    assert.equal(await editor.inputValue(), '我的草稿');
+    await button('重新加载').click();
+    await button('重新加载').waitFor({ state: 'hidden' });
+    assert.equal(await editor.inputValue(), original + '丙');
+  } finally { await page.close(); }
+}
+
 export async function checkTextEditingAndFileManagement(browser, server) {
   const { page, workspace } = await emptyWorkspace(browser, server, 1366);
   const filename = path.join(workspace.directory, 'draft.md');
@@ -152,11 +182,11 @@ export async function checkTextEditingAndFileManagement(browser, server) {
 
     // Hold only the SSE-triggered read so the actual PUT detects the next disk change first.
     const releaseRead = Promise.withResolvers();
-    const textRoute = `${fileRoute}?path=draft.md&format=text`;
+    const textRoute = url => url.pathname === new URL(fileRoute).pathname && url.searchParams.get('path') === 'draft.md';
     await page.route(textRoute, async route => { await releaseRead.promise; await route.continue().catch(() => {}); });
     try {
       await editor.fill('# Another local draft');
-      const checking = page.waitForRequest(textRoute);
+      const checking = page.waitForRequest(request => textRoute(new URL(request.url())));
       await externalWrite('# Latest disk version', 90);
       await checking;
       const conflict = page.waitForResponse(response => response.url() === fileRoute && response.request().method() === 'PUT');

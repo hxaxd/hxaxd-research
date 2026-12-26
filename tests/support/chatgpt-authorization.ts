@@ -1,13 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { get } from 'node:http';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { expect, vi } from 'vitest';
-
-import { GET as settings } from '@/app/api/model-providers/route';
-import { POST as connectRoute, DELETE as cancelRoute } from '@/app/api/model-providers/[providerId]/authorization/route';
-import { POST as submitRoute } from '@/app/api/model-providers/[providerId]/authorization/callback/route';
-import { DELETE as disconnectRoute } from '@/app/api/model-providers/[providerId]/route';
-import { request } from './app';
+import { expect } from 'vitest';
+import type { ProviderWorkbench } from './provider-workbench';
+import { json } from './workbench-server.mjs';
 
 const signing = await generateKeyPair('RS256');
 const publicKey = { ...(await exportJWK(signing.publicKey)), kid: 'test-key' };
@@ -24,29 +20,28 @@ export function openCallback(url: URL) {
 }
 
 const provider = '/model-providers/openai';
-const context = (providerId = 'openai') => ({ params: Promise.resolve({ providerId }) });
-export function connect(body: object, providerId = 'openai') {
-  return connectRoute(request('/model-providers/' + providerId + '/authorization', 'POST', body), context(providerId));
+export function connect(app: ProviderWorkbench, body: object, providerId = 'openai') {
+  return app.api('/model-providers/' + providerId + '/authorization', json('POST', body));
 }
-export function cancel(id: string) {
-  return cancelRoute(request(provider + '/authorization', 'DELETE', { id }), context());
+export function cancel(app: ProviderWorkbench, id: string) {
+  return app.api(provider + '/authorization', json('DELETE', { id }));
 }
-export function submit(id: string, url: URL | string) {
-  return submitRoute(request(provider + '/authorization/callback', 'POST', { id, url: String(url) }), context());
+export function submit(app: ProviderWorkbench, id: string, url: URL | string) {
+  return app.api(provider + '/authorization/callback', json('POST', { id, url: String(url) }));
 }
-export function disconnect() { return disconnectRoute(request(provider, 'DELETE'), context()); }
-export async function state() { return (await settings(request('/model-providers'))).json(); }
-export async function login(options: { invalidNonce?: boolean; catalog?: () => Response | Promise<Response>; tokenStatus?: number; tokenError?: string; networkFailure?: boolean; scope?: string } = {}) {
+export function disconnect(app: ProviderWorkbench) { return app.api(provider, { method: 'DELETE' }); }
+export async function state(app: ProviderWorkbench) { return (await app.api('/model-providers')).json(); }
+export async function login(app: ProviderWorkbench, options: { invalidNonce?: boolean; catalog?: () => Response | Promise<Response>; tokenStatus?: number; tokenError?: string; networkFailure?: boolean; scope?: string } = {}) {
   const id = randomUUID();
-  expect((await connect({ id })).status).toBe(200);
-  await expect.poll(async () => (await state()).authorization?.url).toBeTruthy();
-  const authorization = new URL((await state()).authorization.url);
+  expect((await connect(app, { id })).status).toBe(200);
+  await expect.poll(async () => (await state(app)).authorization?.url).toBeTruthy();
+  const authorization = new URL((await state(app)).authorization.url);
   const callback = new URL(authorization.searchParams.get('redirect_uri')!);
   callback.search = new URLSearchParams({
     code: 'test-code', state: authorization.searchParams.get('state')!, client_id: 'oaiapp_test',
   }).toString();
-  vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
-    const url = String(input);
+  app.upstream.respond = async request => {
+    const { url } = request;
     if (url === 'https://auth.openai.com/.well-known/jwks.json') return Response.json({ keys: [publicKey] });
     if (url === 'https://api.openai.com/v1/models') {
       if (options.catalog) return options.catalog();
@@ -56,16 +51,16 @@ export async function login(options: { invalidNonce?: boolean; catalog?: () => R
       ] });
     }
     expect(url).toBe('https://auth.openai.com/api/accounts/oauth/token');
-    const body = new URLSearchParams(init!.body as URLSearchParams);
+    const body = new URLSearchParams(await request.text());
     expect(body.get('redirect_uri')).toBe(authorization.searchParams.get('redirect_uri'));
     expect(createHash('sha256').update(body.get('code_verifier')!).digest('base64url')).toBe(authorization.searchParams.get('code_challenge'));
-    if (options.networkFailure) throw new TypeError('fetch failed');
+    if (options.networkFailure) return null;
     if (options.tokenStatus) return Response.json({ error: { code: options.tokenError } }, { status: options.tokenStatus });
     const identity = await new SignJWT({ nonce: options.invalidNonce ? 'wrong' : authorization.searchParams.get('nonce') })
       .setProtectedHeader({ alg: 'RS256', kid: publicKey.kid }).setIssuer('https://auth.openai.com')
       .setAudience('oaiapp_test').setSubject('test-account').setExpirationTime('1h').sign(signing.privateKey);
     return Response.json({ access_token: 'private-access', refresh_token: 'private-refresh', id_token: identity,
       expires_in: 3600, scope: options.scope ?? 'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct' });
-  });
+  };
   return { id, callback };
 }

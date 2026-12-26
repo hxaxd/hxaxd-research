@@ -90,12 +90,13 @@ export function registerWorkspaceAssetPaths(registry: OpenAPIRegistry) {
       query: z.object({
         path: z.string(),
         format: z.literal('text').optional(),
+        full: z.literal('1').optional().describe('With format=text, read the complete text within the text file limit.'),
         download: z.string().optional(),
       }),
     },
     responses: {
       200: {
-        description: 'File or text preview',
+        description: 'File, text preview or complete text',
         content: {
           'application/octet-stream': { schema: z.string() },
           'application/json': { schema: textFileSchema },

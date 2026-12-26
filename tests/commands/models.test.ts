@@ -1,19 +1,28 @@
 import { execFile } from 'node:child_process';
 import { createServer, request as httpRequest } from 'node:http';
-import { cp, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
-import { createTestApp } from '../support/app';
+import { providerWorkbench } from '../support/provider-workbench';
 import { listenOnLoopback } from '../support/loopback.mjs';
 import { startModelServer } from '../support/model-server';
-import { cancel, login, state, submit } from '../support/chatgpt-authorization';
+import { login, state, submit } from '../support/chatgpt-authorization';
 
 const execute = promisify(execFile);
+const commandEnv = { ...process.env, APP_CONFIG_FILE: path.resolve('config.default.jsonc') };
+
+async function commandDirectory() {
+  await mkdir('.runtime/dev', { recursive: true });
+  const dataDir = await mkdtemp(path.resolve('.runtime/dev/model-command-'));
+  const piDir = path.join(dataDir, 'pi');
+  await mkdir(piDir);
+  return { dataDir, piDir, cleanup: () => rm(dataDir, { recursive: true, force: true }) };
+}
 
 test.each(['configuration', 'environment'])('native model requests use the %s proxy and bypass loopback hosts', async source => {
-  const app = await createTestApp();
+  const app = await commandDirectory();
   const server = await startModelServer();
   const upstream = new URL(server.config.providers.test.baseUrl);
   const forwarded: string[] = [];
@@ -69,7 +78,7 @@ test.each(['configuration', 'environment'])('native model requests use the %s pr
 });
 
 test('ChatGPT account requests use the HTTPS proxy and report upstream failure without exposing credentials', async () => {
-  const app = await createTestApp();
+  const app = await commandDirectory();
   const destinations: string[] = [];
   const proxy = createServer();
   proxy.on('connect', (request, socket) => {
@@ -83,7 +92,7 @@ test('ChatGPT account requests use the HTTPS proxy and report upstream failure w
       expires: Date.now() + 3600000, scopes: ['chatgpt.tokens.use.direct'],
     } }));
     const result = await execute(process.execPath, [path.resolve('src/app/models/invoke.mjs'), '--pi-dir', app.piDir, '--list'], {
-      env: { ...process.env, HTTP_PROXY: 'http://127.0.0.1:1', http_proxy: 'http://127.0.0.1:1',
+      env: { ...commandEnv, HTTP_PROXY: 'http://127.0.0.1:1', http_proxy: 'http://127.0.0.1:1',
         HTTPS_PROXY: proxyUrl, https_proxy: proxyUrl, NO_PROXY: '', no_proxy: '' },
     });
     const catalog = JSON.parse(result.stdout);
@@ -98,12 +107,12 @@ test('ChatGPT account requests use the HTTPS proxy and report upstream failure w
 });
 
 test('native model command uses registered providers without exposing credentials and submits all blocks together', async () => {
-  const app = await createTestApp();
+  const app = await commandDirectory();
   const server = await startModelServer();
   try {
     await writeFile(path.join(app.piDir, 'models.json'), JSON.stringify(server.config));
     const command = [path.resolve('src/app/models/invoke.mjs'), '--pi-dir', app.piDir];
-    const env = { ...process.env, OPENROUTER_API_KEY: 'host-only', PI_PACKAGE_DIR: 'missing-host-pi',
+    const env = { ...commandEnv, OPENROUTER_API_KEY: 'host-only', PI_PACKAGE_DIR: 'missing-host-pi',
       PI_CODING_AGENT_DIR: path.join(app.dataDir, 'foreign-pi') };
     const catalog = JSON.parse((await execute(process.execPath, [...command, '--list'], { env })).stdout);
     expect(catalog.models.some((model: { id: string }) => model.id.startsWith('openrouter/'))).toBe(false);
@@ -111,9 +120,9 @@ test('native model command uses registered providers without exposing credential
       .rejects.toThrow('模型不可用');
     expect(catalog.models.some((model: { id: string }) => model.id === 'test/test-model')).toBe(true);
     expect(JSON.stringify(catalog)).not.toContain('test-only-key');
-    const selected = JSON.parse((await execute(process.execPath, [...command, '--list', '--model', 'test/test-model'])).stdout);
+    const selected = JSON.parse((await execute(process.execPath, [...command, '--list', '--model', 'test/test-model'], { env })).stdout);
     expect(selected.models).toEqual([expect.objectContaining({ id: 'test/test-model', thinkingLevels: ['off'] })]);
-    await expect(execute(process.execPath, [...command, '--list', '--model', 'test/missing'])).rejects.toThrow('模型不可用');
+    await expect(execute(process.execPath, [...command, '--list', '--model', 'test/missing'], { env })).rejects.toThrow('模型不可用');
     const input = path.join(app.dataDir, 'request.json');
     const output = path.join(app.dataDir, 'response.json');
     const system = 'Translate all blocks into Chinese.';
@@ -121,7 +130,7 @@ test('native model command uses registered providers without exposing credential
       id: `b${index}`, text: `Paragraph ${index}`, preserve: false,
     })) });
     await writeFile(input, JSON.stringify({ system, prompt }));
-    await execute(process.execPath, [...command, '--model', 'test/test-model', '--input', input, '--output', output]);
+    await execute(process.execPath, [...command, '--model', 'test/test-model', '--input', input, '--output', output], { env });
     const response = JSON.parse(await readFile(output, 'utf8'));
     expect(server.userPrompts).toEqual([prompt]);
     expect(server.systemPrompts).toEqual([system]);
@@ -134,24 +143,18 @@ test('native model command uses registered providers without exposing credential
 });
 
 test('the model command can read credentials saved by web authorization', async () => {
-  const app = await createTestApp();
-  try {
-    const { id, callback } = await login();
-    expect((await submit(id, callback)).status).toBe(200);
-    await expect.poll(async () => (await state()).authorization?.status).toBe('connected');
-    const upstream = `globalThis.fetch = async input => {
-      if (String(input) !== 'https://api.openai.com/v1/models') throw new Error('Unexpected external request');
-      return Response.json({ models: [{ slug: 'gpt-6-luna', display_name: '账号可用模型', visibility: 'list' }] });
-    };`;
-    const args = ['--import', 'data:text/javascript,' + encodeURIComponent(upstream),
-      path.resolve('src/app/models/invoke.mjs'), '--pi-dir', app.piDir, '--list'];
-    const native = JSON.parse((await execute(process.execPath, args)).stdout);
-    expect(native.models).toEqual([expect.objectContaining({ id: 'openai/gpt-6-luna', name: '账号可用模型' })]);
-    expect(JSON.stringify(native)).not.toContain('private-');
-    await expect(execute(process.execPath, [...args, '--model', 'openai/gpt-4.1'])).rejects.toThrow('模型不可用');
-  } finally {
-    const { authorization } = await state();
-    if (authorization) await cancel(authorization.id);
-    await app.cleanup();
-  }
+  const app = await providerWorkbench();
+  const { id, callback } = await login(app);
+  expect((await submit(app, id, callback)).status).toBe(200);
+  await expect.poll(async () => (await state(app)).authorization?.status).toBe('connected');
+  const upstream = `globalThis.fetch = async input => {
+    if (String(input) !== 'https://api.openai.com/v1/models') throw new Error('Unexpected external request');
+    return Response.json({ models: [{ slug: 'gpt-6-luna', display_name: '账号可用模型', visibility: 'list' }] });
+  };`;
+  const args = ['--import', 'data:text/javascript,' + encodeURIComponent(upstream),
+    path.resolve('src/app/models/invoke.mjs'), '--pi-dir', app.piDir, '--list'];
+  const native = JSON.parse((await execute(process.execPath, args, { env: commandEnv })).stdout);
+  expect(native.models).toEqual([expect.objectContaining({ id: 'openai/gpt-6-luna', name: '账号可用模型' })]);
+  expect(JSON.stringify(native)).not.toContain('private-');
+  await expect(execute(process.execPath, [...args, '--model', 'openai/gpt-4.1'], { env: commandEnv })).rejects.toThrow('模型不可用');
 });

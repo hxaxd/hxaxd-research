@@ -15,7 +15,6 @@ extendZodWithOpenApi(z);
 
 export function generateOpenapi() {
   const registry = new OpenAPIRegistry();
-  // Registration order determines the order of paths and methods in the published JSON.
   registerConnectionJsonPaths(registry);
   registerWorkspaceJsonPaths(registry);
   registerConversationJsonPaths(registry);

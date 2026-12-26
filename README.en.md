@@ -93,7 +93,7 @@ npm run setup
 npm start
 ```
 
-Setup installs locked dependencies, refreshes templates and builds the production app. See `config.default.jsonc` for defaults and `.runtime/config.jsonc` for active settings. Use `npm run dev` for development. Run `npm run typecheck`, `npm run lint` and `npm test` for local checks. See [test prerequisites and Windows packaging](src/maintenance/skills/workbench-maintenance/SKILL.md#开发与发布).
+Setup installs locked dependencies, refreshes templates and builds the production app. See `config.default.jsonc` for defaults and `.runtime/config.jsonc` for active settings. Use `npm run dev` for development. After [setting up the translation environment and browser](src/maintenance/skills/workbench-maintenance/SKILL.md#开发与发布), run `npm run check` to build and test the production app. Windows packaging runs this check automatically.
 
 </details>
 
@@ -159,7 +159,9 @@ Type `/` in the composer to find skills. Use `/skill:research` for literature se
 
 ## Contributing
 
-Share your research workflows or report problems in [Issues](https://github.com/hxaxd/hxaxd-research/issues); code contributions are welcome too.
+Share your research workflows or report problems in [Issues](https://github.com/hxaxd/hxaxd-research/issues). Code contributions are welcome too.
+
+The [interface design guide](DESIGN.md) (in Chinese) explains how the panes work together. The [browser tests](tests/browser/run.mjs) describe what users can do. The [API tests](tests/api) cover workspaces, files, conversations, models and speech. The [command-line tests](tests/commands) cover installation, configuration, model calls, citations and translation. To run just the conversation tests, use `npm run test:node -- tests/api/conversations`.
 
 <p align="center">
   <a href="LICENSE">MIT License</a> &nbsp;·&nbsp; © 2026 hxaxd

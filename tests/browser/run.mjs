@@ -12,7 +12,7 @@ import { checkColors } from './workbench-colors.mjs';
 import { checkConversationComposer, checkConversationStreamRecovery, checkSkillSettings } from './interactions/composer-conversations.mjs';
 import { checkComposerActions, checkComposerInputModes, checkComposerVoice } from './interactions/composer-ergonomics.mjs';
 import { checkConversationContextMenus, checkEditorTabContextMenus, checkMaterialsContextMenus, checkSwitcherContextMenus } from './interactions/context-menus.mjs';
-import { checkExpandedDirectoryEvent, checkReaderSurvivesDirectoryChanges, checkTablePreview, checkTextEditingAndFileManagement } from './interactions/editor-files.mjs';
+import { checkExpandedDirectoryEvent, checkLongDraft, checkReaderSurvivesDirectoryChanges, checkTablePreview, checkTextEditingAndFileManagement } from './interactions/editor-files.mjs';
 import { checkModelRefreshRaces } from './interactions/model-settings.mjs';
 import { checkConcurrentFirstQuotes, checkFirstConversationAfterGoingBack, checkHtmlTrustDialog, checkReadingWorkflow } from './interactions/quotes.mjs';
 import { checkSpatialEditor, checkSpatialMaterials, checkSpatialTouch } from './interactions/spatial-interactions.mjs';
@@ -65,6 +65,7 @@ if (!layoutOnly) {
     checkReaderSurvivesDirectoryChanges(browser, server));
   test('reader tabs and independent split panes persist and adapt to compact windows', () => checkEditorTabsAndSplit(browser, server));
   test('table previews preserve delimited records, source edits, quotes and independent worksheets', () => checkTablePreview(browser, server));
+  test('drafts beyond the preview limit can be saved twice, reopened and reloaded after a disk conflict', () => checkLongDraft(browser, server));
   test('text editing preserves drafts through disk changes and material actions update open tabs', () =>
     checkTextEditingAndFileManagement(browser, server));
   test('floating voice sends directly with the active reading and reveals the reply', () => checkFloatingVoice(browser, server, model));

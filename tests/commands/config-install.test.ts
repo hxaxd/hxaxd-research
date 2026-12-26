@@ -1,7 +1,11 @@
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, glob, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import GithubSlugger from 'github-slugger';
+import { fromMarkdown } from 'mdast-util-from-markdown';
+import { toString } from 'mdast-util-to-string';
+import { visit } from 'unist-util-visit';
 import { expect, test } from 'vitest';
 
 const execute = promisify(execFile);
@@ -38,6 +42,46 @@ test('installation creates the annotated runtime configuration and preserves exi
   }
 });
 
+test('installed skills and prompts match their sources and local handbook links reach their files and sections', async () => {
+  await mkdir(path.resolve('.runtime/dev'), { recursive: true });
+  const root = await mkdtemp(path.resolve('.runtime/dev/installed-skills-'));
+  const templateDir = path.join(root, 'templates');
+  const config = path.join(root, 'config.jsonc');
+  try {
+    await writeFile(config, JSON.stringify({ templateDir, dataDir: path.join(root, 'data') }));
+    await execute(process.execPath, ['src/app/install.mjs'], { env: { ...process.env, APP_CONFIG_FILE: config } });
+    const files = new Set(await readdir(templateDir, { recursive: true }));
+    const sections = new Map<string, Set<string>>();
+    const links: { source: string; url: string; target: string; anchor: string }[] = [];
+    for await (const entry of glob(['skills/**', 'app/*/skills/**', 'app/*/prompts/**'], { cwd: 'src', withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const source = path.join(entry.parentPath, entry.name);
+      const file = path.relative('src', source);
+      const installed = await readFile(path.join(templateDir, file));
+      expect(installed.equals(await readFile(source)), file).toBe(true);
+      if (!file.endsWith('.md') || !file.split(path.sep).includes('skills')) continue;
+      const slugs = new GithubSlugger();
+      const headings = new Set<string>();
+      sections.set(file, headings);
+      visit(fromMarkdown(installed), node => {
+        if (node.type === 'heading') headings.add(slugs.slug(toString(node)));
+        if (node.type !== 'link' && node.type !== 'image' && node.type !== 'definition') return;
+        if (/^(?:[a-z][\w+.-]*:|\/)/i.test(node.url)) return;
+        const [href, anchor = ''] = node.url.split('#');
+        const target = href ? path.join(path.dirname(file), decodeURIComponent(href)).replace(/[\\/]$/, '') : file;
+        links.push({ source: file + ':' + node.position!.start.line, url: node.url, target, anchor: decodeURIComponent(anchor) });
+      });
+    }
+    for (const { source, url, target, anchor } of links) {
+      const location = source + ' → ' + url;
+      expect(files.has(target), location).toBe(true);
+      if (anchor && target.endsWith('.md')) expect(sections.get(target), location).toContain(anchor);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('resource installation updates runtime templates while preserving personal configuration', async () => {
   await mkdir(path.resolve('.runtime/dev'), { recursive: true });
   const root = await mkdtemp(path.resolve('.runtime/dev/template-install-'));
@@ -53,37 +97,22 @@ test('resource installation updates runtime templates while preserving personal 
     await mkdir(path.dirname(customSkill), { recursive: true });
     await writeFile(customSkill, 'Personal skill');
     await execute(process.execPath, [command], { env });
-    for (const asset of ['app/settings/skills/skill-installer/SKILL.md', 'app/reader/skills/document-workbench/SKILL.md',
-      'app/reader/skills/document-workbench/documents/scripts/validate-documents.py',
-      'app/conversations/prompts/assistant.md', 'app/conversations/prompts/assistant-prompt.default.md', 'app/conversations/prompts/subagent.md',
-      'skills/research/research-idea/REFERENCE.md', 'skills/research/research-idea/literature.md',
-      'skills/research/research-idea/ideation.md', 'skills/research/research-idea/validation.md',
-      'skills/research/research-idea/paper-discovery/paper_search.py',
-      'skills/research/research-idea/paper-discovery/scripts/validate_citations.py',
-      'skills/research/exploration/coordinator.md', 'skills/research/exploration/executor.md',
-      'skills/research/formal-research/experiments/design.md', 'skills/research/formal-research/paper-review/content.md',
-      'skills/research/formal-research/writing/introduction.md', 'skills/research/formal-research/writing/corpus/paragraphs.jsonl',
-      'skills/research/formal-research/research-figures/templates/plot_style.py', 'skills/writing/editing.md',
-      'app/translation/skills/paper-translation/references/manuscript.md',
-      'app/translation/skills/paper-translation/assets/paper.html']) {
-      expect(await readFile(path.join(templateDir, asset), 'utf8')).toBe(await readFile(path.join('src', asset), 'utf8'));
-    }
-    const skill = path.join(templateDir, 'app/settings/skills/workbench-guide/SKILL.md');
-    const source = path.resolve('src/app/settings/skills/workbench-guide/SKILL.md');
-    expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
-    const obsolete = path.join(templateDir, 'skills/research/skill-search.mjs');
+    const files = await readdir(templateDir, { recursive: true });
+    const skill = path.join(templateDir, files.find(file => path.basename(file) === 'SKILL.md')!);
+    const original = await readFile(skill, 'utf8');
+    const obsolete = path.join(path.dirname(skill), 'obsolete.md');
     await writeFile(skill, 'temporary runtime change');
     await writeFile(obsolete, 'stale template');
     await execute(process.execPath, [command], { env });
-    expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
+    expect(await readFile(skill, 'utf8')).toBe(original);
     await expect(readFile(obsolete, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     expect(await readFile(customSkill, 'utf8')).toBe('Personal skill');
     expect(await readFile(file, 'utf8')).toBe(personal);
 
-    const overlappingData = path.join(templateDir, 'app/settings');
-    await writeFile(file, JSON.stringify({ templateDir, dataDir: overlappingData }));
+    await writeFile(skill, 'Personal edits');
+    await writeFile(file, JSON.stringify({ templateDir, dataDir: templateDir }));
     await expect(execute(process.execPath, [command], { env })).rejects.toThrow('Template directory would overwrite user skills');
-    expect(await readFile(skill, 'utf8')).toBe(await readFile(source, 'utf8'));
+    expect(await readFile(skill, 'utf8')).toBe('Personal edits');
   } finally {
     await rm(root, { recursive: true, force: true });
   }

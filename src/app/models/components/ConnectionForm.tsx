@@ -65,11 +65,11 @@ export function ConnectionForm(props: Props) {
     setBusy(true);
     setError('');
     try {
-      const common = { name: name.trim() || new URL(baseUrl).hostname, baseUrl: baseUrl.trim(), key, clearKey };
+      const common = { name, baseUrl: baseUrl.trim(), key, clearKey };
       if (props.kind === 'text') await props.onSave({ ...common, api: api as ModelConnectionInput['api'], models: models.map(item => ({ id: item.id, reset: true,
         ...(item.customized ? { contextWindow: item.contextWindow, maxTokens: item.maxTokens, vision: item.vision, reasoning: item.reasoning } : {}),
       })) });
-      else await props.onSave({ ...common, protocol, model: model.trim() });
+      else await props.onSave({ ...common, protocol, model });
     } catch (error) { setError((error as Error).message); }
     finally { setBusy(false); }
   }

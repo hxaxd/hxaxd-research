@@ -84,12 +84,25 @@ export async function checkConcurrentFirstQuotes(browser, server) {
 }
 
 export async function checkHtmlTrustDialog(browser, server) {
-  const { page, workspace } = await emptyWorkspace(browser, server, 1366);
-  try {
+  const source = '<p id="content">Static HTML</p><img src="chart.svg"><a href="../first.txt">Notes</a>' +
+    '<script>document.querySelector("#content").textContent = "Interactive HTML"</script>';
+  const { page } = await emptyWorkspace(browser, server, 1366, async (_, workspace) => {
     const directory = path.join(workspace.directory, 'web');
     await mkdir(directory);
-    await writeFile(path.join(directory, 'demo.html'), '<p id="content">Static HTML</p>' +
-      '<script>document.querySelector("#content").textContent = "Interactive HTML"</script>');
+    await writeFile(path.join(directory, 'demo.html'), source);
+    await writeFile(path.join(directory, 'chart.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"/>');
+  });
+  const image = Promise.withResolvers();
+  try {
+    await page.route('**/preview/web/chart.svg', async route => {
+      await image.promise;
+      await route.continue();
+    }, { times: 1 });
+    let sourceReads = 0;
+    page.on('request', request => {
+      const url = new URL(request.url());
+      if (url.searchParams.get('path') === 'web/demo.html' && url.searchParams.get('format') === 'text') sourceReads++;
+    });
     await page.getByRole('button', { name: 'web', exact: true }).click();
     await page.getByRole('button', { name: 'demo.html', exact: true }).click();
     const frame = page.frameLocator('iframe.html-preview');
@@ -98,6 +111,7 @@ export async function checkHtmlTrustDialog(browser, server) {
     const content = frame.getByText('Static HTML', { exact: true });
     const quote = page.getByRole('button', { name: '引用选段', exact: true });
     await selectText(content);
+    image.resolve();
     await quote.waitFor();
     await page.getByRole('button', { name: '取消选段', exact: true }).click();
     await quote.waitFor({ state: 'hidden' });
@@ -116,9 +130,18 @@ export async function checkHtmlTrustDialog(browser, server) {
     await run.click();
     await dialog.getByRole('button', { name: '运行脚本', exact: true }).click();
     await frame.getByText('Interactive HTML').waitFor();
+    assert.equal(await frame.locator('img').evaluate(image => image.decode().then(() => image.naturalWidth)), 48);
     await page.getByRole('button', { name: '停止 HTML 脚本' }).click();
     await frame.getByText('Static HTML').waitFor();
+    assert.equal(sourceReads, 0);
+    await page.getByRole('button', { name: '编辑', exact: true }).click();
+    assert.equal(await page.getByRole('textbox', { name: '文本内容' }).inputValue(), source);
+    assert.equal(sourceReads, 1);
+    await page.getByRole('button', { name: '退出编辑' }).click();
+    await frame.getByRole('link', { name: 'Notes' }).click();
+    await page.getByText('First excerpt.', { exact: true }).waitFor();
   } finally {
+    image.resolve();
     await page.close();
   }
 }

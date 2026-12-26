@@ -46,7 +46,7 @@ export async function serveWorkspaceFile(request: Request, config: AppConfig, wo
   const url = new URL(request.url);
   const relative = previewPath ?? url.searchParams.get('path') ?? '';
   if (!previewPath && url.searchParams.get('format') === 'text')
-    return Response.json(await readWorkspaceText(config, workspaceId, relative));
+    return Response.json(await readWorkspaceText(config, workspaceId, relative, url.searchParams.get('full') === '1'));
   const target = await resolveWorkspacePath(config.workspaceDir, workspaceId, relative);
   const info = await stat(target);
   if (!info.isFile()) throw new ApiError(400, 'invalid_file', t('errors.fileRequired'));

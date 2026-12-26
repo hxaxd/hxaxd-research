@@ -34,14 +34,14 @@ const connectionModelSchema = z.object({
   vision: z.boolean().optional(),
   reasoning: z.boolean().optional(),
 });
-const connectionBaseUrlSchema = z.url().max(2048).refine(value => {
+const connectionBaseUrlSchema = z.url({ abort: true }).max(2048).refine(value => {
   const url = new URL(value);
   return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash;
 });
 const connectionInputSchema = z.object({
   name: z.string().trim().max(160).default(''),
   baseUrl: connectionBaseUrlSchema,
-  key: z.string().max(4096).optional(),
+  key: z.string().max(4096).trim().optional(),
   clearKey: z.boolean().optional(),
 });
 export const modelDiscoverySchema = connectionInputSchema.omit({ name: true }).extend({
