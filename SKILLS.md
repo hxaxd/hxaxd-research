@@ -8,7 +8,8 @@
 
 | 命令名 | 适用任务 |
 |---|---|
-| [research](src/skills/research/SKILL.md) | 文献调研、研究构思、查新、小实验、正式实验、论文写作、绘图、评审和投稿 |
+| [research](src/skills/research/SKILL.md) | 文献调研、研究构思、查新、论文预写、正式实验、论文写作、绘图、评审和投稿 |
+| [exploration-and-optimization](src/skills/exploration-and-optimization/SKILL.md) | 从实际现象和小实验找突破口，优化可测的方案，比较竞赛路线和提交版本 |
 | [paper-discovery](src/app/conversations/skills/paper-discovery/SKILL.md) | 论文检索、版本核实、引文追踪、获取原文与配套资料，在工作区标记论文。可输入 `/论文检索`、`/找论文` 或 `/论文查询` |
 | [paper-translation](src/app/translation/skills/paper-translation/SKILL.md) | 论文翻译 |
 | [document-workbench](src/app/reader/skills/document-workbench/SKILL.md) | [办公文档与 PDF](src/app/reader/skills/document-workbench/documents/REFERENCE.md)、TeX 工程、Markdown、CSV／TSV 与 Excel 阅读、HTML 可视化与实时实验看板 |
@@ -21,12 +22,13 @@
 
 ## 科研手册
 
-对话中输入 `/小实验`、`/查新` 或 `/形态审查` 可以选中[科研入口](src/skills/research/SKILL.md)。Pi 在初始提示里只列出启用的顶层入口，子手册、范文和工具按任务读取。
+对话中输入 `/查新` 或 `/形态审查` 可选择[科研入口](src/skills/research/SKILL.md)，输入 `/小实验` 或 `/迭代优化` 可选择[探索与优化](src/skills/exploration-and-optimization/SKILL.md)。Pi 在初始提示里只列出启用的顶层入口，子手册、范文和工具按任务读取。
 
 | 当前任务 | 从哪里开始 |
 |---|---|
 | 了解领域、构思和查新 | [研究构思](src/skills/research/research-idea/REFERENCE.md)按任务指向[文献调研](src/skills/research/research-idea/literature.md)、[生成研究想法](src/skills/research/research-idea/ideation.md)和[静态验证](src/skills/research/research-idea/validation.md)。[论文检索](src/skills/research/research-idea/paper-discovery/REFERENCE.md)介绍如何找前作、公开评审和合适的评测数据 |
-| 用小实验判断想法或改进方案 | [小实验](src/skills/research/exploration/REFERENCE.md)围绕能区分几种解释的现象反复验证。多轮探索可用[统筹说明](src/skills/research/exploration/coordinator.md)记录进度，获得授权后可按[分支说明](src/skills/research/exploration/executor.md)分派任务 |
+| 只有研究方向，想寻找线索 | [小实验](src/skills/exploration-and-optimization/trials.md)从真实任务中的差异提出可能的解释。研究主张需要另取独立证据。多轮探索可用[假设图](src/skills/exploration-and-optimization/coordinator.md)组织分支 |
+| 已有评测目标，想改进方案 | [迭代优化](src/skills/exploration-and-optimization/optimization.md)定位瓶颈，比较同一起点和预算下的实际收益。选赛、跟榜和终选见[竞赛](src/skills/exploration-and-optimization/competition.md) |
 | 做正式研究、写成论文 | [正式实验](src/skills/research/formal-research/experiments/REFERENCE.md)从研究主张安排方法、对照和分析。[论文写作](src/skills/research/formal-research/writing/REFERENCE.md)按章节组织写法与范例，配套[科研绘图](src/skills/research/formal-research/research-figures/REFERENCE.md)和[评审与发表](src/skills/research/formal-research/paper-review/REFERENCE.md) |
 
 工作区的下载与标记见[查找与获取论文](src/app/conversations/skills/paper-discovery/SKILL.md)。翻译任务由[论文翻译](src/app/translation/skills/paper-translation/SKILL.md)执行，见[译稿组织与校对](src/app/translation/skills/paper-translation/references/manuscript.md)。给读者讲解论文、组织报告或改稿时可查[写作与修订](src/skills/writing/editing.md)。
@@ -68,7 +70,7 @@ python -m venv .runtime/env/research
 
 ## 来源与维护
 
-共享库提供科研、写作、图表和通用软件开发手册。工作台维护浏览器连接、论文下载与标记、翻译执行、实验代码验证和[题录与引文脚本](src/skills/research/research-idea/paper-discovery/scripts)。更新同名技能时，先比对各自负责的文件。工作台的配置、命令、工具调用和安装路径以本项目为准。安装时只读取项目内的预设。
+共享库提供科研、探索与优化、写作、图表和通用软件开发手册。工作台维护浏览器连接、论文下载与标记、翻译执行、实验代码验证和[题录与引文脚本](src/skills/research/research-idea/paper-discovery/scripts)。更新同名技能时，先比对各自负责的文件。工作台的配置、命令、工具调用和安装路径以本项目为准。安装时只读取项目内的预设。
 
 - [K-Dense 科研工具集](https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0)提供论文查询、题录提取和解析脚本，按工作台目录调整了导入路径。见[许可](src/skills/research/research-idea/paper-discovery/paper-lookup/LICENSE.md)和[引用信息](src/skills/research/research-idea/paper-discovery/paper-lookup/CITATION.cff)。
 - [创新模式](src/skills/research/research-idea/researchstudio/idea/references/ideation-patterns/overview.md)及部分研究方法来自 Microsoft ResearchStudio 的 Idea Spark，见[来源与许可](src/skills/research/research-idea/THIRD_PARTY_NOTICES.md)。

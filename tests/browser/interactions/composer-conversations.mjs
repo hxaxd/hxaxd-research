@@ -26,15 +26,18 @@ export async function checkSkillSettings(browser, url) {
     await draft.fill('/PPT');
     await office.click();
     assert.equal(await draft.inputValue(), '/skill:document-workbench ');
-    for (const query of ['/轻量评审', '/查新', '/形态审查', '/参考文献数量', '/代码核查', '/复审', '/文献筛选']) {
-      await draft.fill(query);
-      await page.getByRole('option', { name: '/skill:research', exact: true }).click();
-      assert.equal(await draft.inputValue(), '/skill:research ');
-    }
-    for (const query of ['/找论文', '/论文查询', '/论文检索', '/引文管理']) {
-      await draft.fill(query);
-      await page.getByRole('option', { name: '/skill:paper-discovery', exact: true }).click();
-      assert.equal(await draft.inputValue(), '/skill:paper-discovery ');
+    const shortcuts = {
+      research: ['/轻量评审', '/查新', '/形态审查', '/参考文献数量', '/代码核查', '/复审', '/文献筛选'],
+      'exploration-and-optimization': ['/小实验', '/假设图', '/迭代优化'],
+      'paper-discovery': ['/找论文', '/论文查询', '/论文检索', '/引文管理'],
+    };
+    for (const [skill, queries] of Object.entries(shortcuts)) {
+      const command = `/skill:${skill}`;
+      for (const query of queries) {
+        await draft.fill(query);
+        await page.getByRole('option', { name: command, exact: true }).click();
+        assert.equal(await draft.inputValue(), `${command} `);
+      }
     }
     await draft.fill('/');
     await installer.waitFor();
