@@ -39,6 +39,7 @@ description: 实验与科研代码编写、修改与验证。写或改实验脚�
 
 ## 按需参考
 
+- 启动或续跑正式实验、调整设备、提速和复用中间结果：[计算与复用](../exploration-and-optimization/trials.md#计算与复用)
 - 编写或审阅数据处理、指标与模块验证测试：[验证与测试手册](testing/REFERENCE.md)
 - 整理实验说明、技术文档或汇报：[写作入口](../writing/SKILL.md)
 - 绘制实验结果图、方法流程图或结构图：[图表与可视化设计](../diagram-design/SKILL.md)
