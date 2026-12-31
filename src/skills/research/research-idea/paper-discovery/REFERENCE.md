@@ -31,9 +31,9 @@ description: 论文检索与原文获取，版本核对、引文追踪和公开�
 
 ## 追踪引文和整理题录
 
-追溯主张的来源时，沿参考文献找到提出该主张的原作。追踪后续验证、修正和反例时，查引用这篇原作的工作。判定具体想法是否已有前作，见[构思与查新](../validation.md#查新与比较)。
+追溯主张的来源时，沿参考文献找到提出该主张的原作。追踪后续验证、修正和反例时，查引用这篇原作的工作。判定具体想法是否已有前作，见[构思与查新](../formulation.md#查新与比较)。
 
-从 DOI、arXiv 编号等标识符取回题录，优先用对应出版页或数据库导出的 BibTeX。合并多来源记录时见[引文与题录](../../formal-research/writing/REFERENCE.md#引文与题录)。检查目标刊会的参考文献数量、分布和体例时读[论文形态审查](../../formal-research/paper-review/form.md)。
+从 DOI、arXiv 编号等标识符取回题录，优先用对应出版页或数据库导出的 BibTeX。合并多来源记录时见[引文与题录](../../paper-writing/survey.md#引文与题录)。检查目标刊会的参考文献数量、分布和体例时读[论文形态审查](../../paper-writing/review.md)。
 
 ## 工作台题录与引文脚本
 
@@ -46,7 +46,7 @@ description: 论文检索与原文获取，版本核对、引文追踪和公开�
 | 文献库去重 | [deduplicate_bibtex.py](scripts/deduplicate_bibtex.py) 只合并引用键、类型和字段都相同的条目。保留同键冲突和同一文献的不同引用键。用 `-o` 另存，核对正文再决定是否改键 |
 | 稿件引用核对 | [validate_citations.py](scripts/validate_citations.py) 接收 BibTeX 文件。`--manuscript` 指定 LaTeX 主稿或 Markdown 稿件，按正文实际引用且在库中找到的不同键统计，区分缺失和未使用条目。`--report` 保存明细，`--check-dois` 联网核对注册记录与题录字段 |
 
-源码扫描可能遗漏自定义宏和条件编译，最终以编译稿为准。`--min-count` 和 `--max-count` 用于明文限制，`--venue` 仅给出粗略估计。按[论文形态审查](../../formal-research/paper-review/form.md)核实目标刊会要求和同类论文的实际分布。区分标识符可解析、题录相符和原文支持论断。
+源码扫描可能遗漏自定义宏和条件编译，最终以编译稿为准。`--min-count` 和 `--max-count` 用于明文限制，`--venue` 仅给出粗略估计。按[论文形态审查](../../paper-writing/review.md)核实目标刊会要求和同类论文的实际分布。区分标识符可解析、题录相符和原文支持论断。
 
 ## 获取原文
 

@@ -8,8 +8,8 @@
 
 | 命令名 | 适用任务 |
 |---|---|
-| [research](src/skills/research/SKILL.md) | 文献调研、研究构思、查新、论文预写、正式实验、论文写作、绘图、评审和投稿 |
-| [exploration-and-optimization](src/skills/exploration-and-optimization/SKILL.md) | 从实际现象和小实验找突破口，优化可测的方案，比较竞赛路线和提交版本 |
+| [research](src/skills/research/SKILL.md) | 文献调研、研究构思、查新、科研小实验、论文结果预测出题、论文预写、正式实验、论文写作、绘图、评审和投稿 |
+| [exploration-and-optimization](src/skills/exploration-and-optimization/SKILL.md) | 校准评测，寻找优化方向，比较实际收益，选赛、跟榜与终选 |
 | [paper-discovery](src/app/conversations/skills/paper-discovery/SKILL.md) | 论文检索、版本核实、引文追踪、获取原文与配套资料，在工作区标记论文。可输入 `/论文检索`、`/找论文` 或 `/论文查询` |
 | [paper-translation](src/app/translation/skills/paper-translation/SKILL.md) | 论文翻译 |
 | [document-workbench](src/app/reader/skills/document-workbench/SKILL.md) | [办公文档与 PDF](src/app/reader/skills/document-workbench/documents/REFERENCE.md)、TeX 工程、Markdown、CSV／TSV 与 Excel 阅读、HTML 可视化与实时实验看板 |
@@ -26,17 +26,18 @@
 
 | 当前任务 | 从哪里开始 |
 |---|---|
-| 了解领域、构思和查新 | [研究构思](src/skills/research/research-idea/REFERENCE.md)按任务指向[文献调研](src/skills/research/research-idea/literature.md)、[生成研究想法](src/skills/research/research-idea/ideation.md)和[静态验证](src/skills/research/research-idea/validation.md)。[论文检索](src/skills/research/research-idea/paper-discovery/REFERENCE.md)介绍如何找前作、公开评审和合适的评测数据 |
-| 只有研究方向，想寻找线索 | [小实验](src/skills/exploration-and-optimization/trials.md)从真实任务中的差异提出可能的解释。研究主张需要另取独立证据。多轮探索可用[假设图](src/skills/exploration-and-optimization/coordinator.md)组织分支 |
-| 已有评测目标，想改进方案 | [迭代优化](src/skills/exploration-and-optimization/optimization.md)定位瓶颈，比较同一起点和预算下的实际收益。选赛、跟榜和终选见[竞赛](src/skills/exploration-and-optimization/competition.md) |
-| 做正式研究、写成论文 | [正式实验](src/skills/research/formal-research/experiments/REFERENCE.md)从研究主张安排方法、对照和分析。[论文写作](src/skills/research/formal-research/writing/REFERENCE.md)按章节组织写法与范例，配套[科研绘图](src/skills/research/formal-research/research-figures/REFERENCE.md)和[评审与发表](src/skills/research/formal-research/paper-review/REFERENCE.md) |
+| 了解领域、构思和查新 | [研究构思](src/skills/research/research-idea/REFERENCE.md)从[领域中的问题](src/skills/research/research-idea/literature.md)出发，[产生直觉](src/skills/research/research-idea/ideation.md)，对照前作与反例[推导完整构思](src/skills/research/research-idea/formulation.md)。找前作、公开评审与数据集见[论文检索](src/skills/research/research-idea/paper-discovery/REFERENCE.md) |
+| 从现象找线索，区分几种解释 | 按需用[科研小实验](src/skills/research/research-idea/exploration.md)决定接下来查什么，研究主张另取独立证据 |
+| 提高交付效果 | [评测](src/skills/exploration-and-optimization/evaluation.md)判断环境能测出什么，[搜索](src/skills/exploration-and-optimization/search.md)决定下一步试什么，[执行](src/skills/exploration-and-optimization/execution.md)安排算力、成本与分工。选赛、跟榜和终选见[竞赛](src/skills/exploration-and-optimization/competition.md) |
+| 从构思到论文 | 用[摘要和引言](src/skills/research/paper-writing/REFERENCE.md)推演整篇论文，按论证需要安排[实验设计](src/skills/research/paper-writing/experiment-design.md)和[绘图](src/skills/research/paper-writing/figures.md)。投稿前见[审阅](src/skills/research/paper-writing/review.md) |
+| 根据论文设计结果预测题 | [论文实验结果预测出题](src/skills/research/paper-result-bench.md)从报告值追到实验条件，组织题包与答题表 |
 
-工作区的下载与标记见[查找与获取论文](src/app/conversations/skills/paper-discovery/SKILL.md)。翻译任务由[论文翻译](src/app/translation/skills/paper-translation/SKILL.md)执行，见[译稿组织与校对](src/app/translation/skills/paper-translation/references/manuscript.md)。给读者讲解论文、组织报告或改稿时可查[写作与修订](src/skills/writing/editing.md)。
+工作区的下载与标记见[查找与获取论文](src/app/conversations/skills/paper-discovery/SKILL.md)。翻译任务由[论文翻译](src/app/translation/skills/paper-translation/SKILL.md)执行，见[译稿组织与校对](src/app/translation/skills/paper-translation/references/manuscript.md)。给读者讲解论文、组织报告或改稿时可查[写作与修订](src/skills/writing/SKILL.md)。
 
-[获奖论文语料](src/skills/research/formal-research/writing/corpus/README.md)可以按段落或句子在论文里起的作用检索。在项目根目录运行以下命令，可查看作者在引言中怎样说明现有研究的不足。
+[获奖论文语料](src/skills/research/paper-writing/corpus/README.md)可以按段落或句子在论文里起的作用检索。在项目根目录运行以下命令，可查看作者在引言中怎样说明现有研究的不足。
 
 ```sh
-python src/skills/research/formal-research/writing/corpus/find_exemplars.py intro.gap
+python src/skills/research/paper-writing/corpus/find_exemplars.py intro.gap
 ```
 
 ## 安装与运行
@@ -74,10 +75,10 @@ python -m venv .runtime/env/research
 
 - [K-Dense 科研工具集](https://github.com/K-Dense-AI/scientific-agent-skills/tree/157fc7be3a4b6784821be0b58fa19d69b26990e0)提供论文查询、题录提取和解析脚本，按工作台目录调整了导入路径。见[许可](src/skills/research/research-idea/paper-discovery/paper-lookup/LICENSE.md)和[引用信息](src/skills/research/research-idea/paper-discovery/paper-lookup/CITATION.cff)。
 - [创新模式](src/skills/research/research-idea/researchstudio/idea/references/ideation-patterns/overview.md)及部分研究方法来自 Microsoft ResearchStudio 的 Idea Spark，见[来源与许可](src/skills/research/research-idea/THIRD_PARTY_NOTICES.md)。
-- [论文剖析](src/skills/research/formal-research/writing/examples/paper-outlines.md)、绘图示例和部分研究方法取自 Yuyu Luo 与贡献者的 [Supervisor-Skills](https://github.com/HKUSTDial/Supervisor-Skills/tree/364d96236dab51eacbeb45bcfb56ebd7e3938d5c)。按研究任务选编、改写并调整了图片位置与引用。相关材料沿用[署名、非商业性使用、相同方式共享 4.0 许可](src/skills/research/formal-research/experiments/LICENSE)。
-- [论文写作笔记](src/skills/research/formal-research/writing/REFERENCE.md)结合了 [Master-cai 的论文写作手册](https://github.com/Master-cai/Research-Paper-Writing-Skills)，见[许可](src/skills/research/formal-research/writing/LICENSE)。[获奖论文写作资料](src/skills/research/formal-research/writing/corpus/README.md)选自 [Best-Paper-Writing-Skill](https://github.com/gulucaptain/Best-Paper-Writing-Skill/tree/f10ba78efb1f9b6c79799acd884e73ef4d4e1145/skills/bestpaper-writing)，按章节整理写作指导、英文范文和检索工具。见[署名和引文说明](src/skills/research/formal-research/writing/corpus/NOTICE.md)及[许可](src/skills/research/formal-research/writing/corpus/LICENSE)。
-- [论文评审](src/skills/research/formal-research/paper-review/REFERENCE.md)中的部分方法整理自 Claes Bäckman 的科研评审工具，见[来源与许可](src/skills/research/formal-research/paper-review/THIRD_PARTY_NOTICES.md)。
+- [论文剖析](src/skills/research/paper-writing/examples/paper-outlines.md)、绘图示例和部分研究方法取自 Yuyu Luo 与贡献者的 [Supervisor-Skills](https://github.com/HKUSTDial/Supervisor-Skills/tree/364d96236dab51eacbeb45bcfb56ebd7e3938d5c)。按研究任务选编、改写并调整了图片位置与引用。相关材料沿用[署名、非商业性使用、相同方式共享 4.0 许可](src/skills/research/paper-writing/LICENSE-Supervisor)。
+- [论文写作笔记](src/skills/research/paper-writing/REFERENCE.md)结合了 [Master-cai 的论文写作手册](https://github.com/Master-cai/Research-Paper-Writing-Skills)，见[许可](src/skills/research/paper-writing/LICENSE)。[获奖论文写作资料](src/skills/research/paper-writing/corpus/README.md)选自 [Best-Paper-Writing-Skill](https://github.com/gulucaptain/Best-Paper-Writing-Skill/tree/f10ba78efb1f9b6c79799acd884e73ef4d4e1145/skills/bestpaper-writing)，按章节整理写作指导、英文范文和检索工具。见[署名和引文说明](src/skills/research/paper-writing/corpus/NOTICE.md)及[许可](src/skills/research/paper-writing/corpus/LICENSE)。
+- [论文评审](src/skills/research/paper-writing/review.md)中的部分方法整理自 Claes Bäckman 的科研评审工具，见[来源与许可](src/skills/research/paper-writing/THIRD_PARTY_NOTICES.md)。
 - 文献筛选、复现判断、改稿与复审参考了 Cheng-I Wu 的 [Academic Research Skills](https://github.com/Imbad0202/academic-research-skills-codex/tree/82725acb393c4410ac6f47634a7f51b40a162fa4/skills/academic-research-suite)，按工作台的科研任务重新编写。原作采用 [CC BY-NC 4.0 许可](https://creativecommons.org/licenses/by-nc/4.0/)。
 - [documents](https://github.com/magnus919/agent-skills/tree/40d68483ff04e9f34487df1f06927aa717593cda/documents) 来自 Magnus Hedemark 的开源技能库，作为[文档与阅读区](src/app/reader/skills/document-workbench/SKILL.md)的办公文档手册随附[上游 MIT 许可证](src/app/reader/skills/document-workbench/documents/LICENSE.md)。
-- [图表设计](src/skills/diagram-design/SKILL.md)选用 [diagram-design](https://github.com/cathrynlavery/diagram-design/tree/bddddb607f0416815084b7db25255ee646076ca9/skills/diagram-design) 的图形手册，见[许可](src/skills/diagram-design/LICENSE)。[英文去 AI 味](src/skills/writing/english-humanizer/REFERENCE.md)来自 [Humanizer](https://github.com/blader/humanizer/blob/b48c832f0f809c1b5658edbb838c2521b72f2413/SKILL.md)，见[许可](src/skills/writing/english-humanizer/LICENSE)。
-- [PostgreSQL 手册](src/skills/software/postgres/REFERENCE.md)来自 Supabase，见[许可](src/skills/software/postgres/LICENSE)。浏览器和写作资料的许可随各手册保留。
+- [图表设计](src/skills/diagram-design/SKILL.md)选用 [diagram-design](https://github.com/cathrynlavery/diagram-design/tree/bddddb607f0416815084b7db25255ee646076ca9/skills/diagram-design) 的图形手册，见[许可](src/skills/diagram-design/LICENSE)。[英文去 AI 味](src/skills/writing/humanizing/en.md)来自 [Humanizer](https://github.com/blader/humanizer/blob/b48c832f0f809c1b5658edbb838c2521b72f2413/SKILL.md)，见[许可](src/skills/writing/humanizing/LICENSE-en)。
+- [中文去 AI 味](src/skills/writing/humanizing/zh.md)保留了语言特有的判断依据与例句，见[许可](src/skills/writing/humanizing/LICENSE-zh)。浏览器资料的许可随手册保留。

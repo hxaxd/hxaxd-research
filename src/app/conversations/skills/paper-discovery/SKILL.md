@@ -19,7 +19,7 @@ description: 论文检索、论文查询与原文获取。按主题、标题、�
 
 ## 整理参考文献
 
-从标识符或检索结果生成、核对和整理参考文献时，按[工作台题录与引文脚本](../../../../skills/research/research-idea/paper-discovery/REFERENCE.md#工作台题录与引文脚本)提取题录、去重和核对引用。保留正文正在使用的引用键。按目标期刊判断参考文献数量、检查整稿引文与投稿体例时，读[论文形态审查](../../../../skills/research/formal-research/paper-review/form.md)。
+从标识符或检索结果生成、核对和整理参考文献时，按[工作台题录与引文脚本](../../../../skills/research/research-idea/paper-discovery/REFERENCE.md#工作台题录与引文脚本)提取题录、去重和核对引用。保留正文正在使用的引用键。按目标期刊判断参考文献数量、检查整稿引文与投稿体例时，读[论文形态审查](../../../../skills/research/paper-writing/review.md)。
 
 ## 获取原文并接入阅读区
 

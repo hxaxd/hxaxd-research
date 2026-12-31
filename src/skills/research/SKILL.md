@@ -1,59 +1,57 @@
 ---
 name: research
-description: 科研讨论与成果发表。介绍研究领域和背景，解读论文贡献、实验设计与结果，从真实问题找选题、解释异常现象、提出或推敲研究想法（idea），跨领域迁移已有方法，讲清研究直觉（sense）和洞见（insight）。找前作、查新、判断是否撞题、是否值得做、下一步怎么推进。论文检索、文献调研与综述，科研工具与数据库查询，数据集和评测基准的选择与设计。论文推演与预写，正式实验设计、方法实现、消融与机制分析、实验执行与统计分析，论文写作与润色、科研绘图、论文评审、代码核对、选刊选会、投稿协作、修订与审稿回复。
+description: 科研讨论与成果发表。介绍研究领域和背景，解读论文贡献、实验设计与结果，从真实问题找选题、解释异常现象、提出或推敲研究想法（idea），为找线索、产生或检验研究直觉而采集记录、设计和解读探索性小实验，跨领域迁移已有方法，讲清研究直觉（sense）和洞见（insight）。找前作、查新、判断是否撞题、是否值得做、下一步怎么推进。论文检索、全文或选段翻译、续译与校对、双语对照与原版式 PDF 译稿、论文实验结果预测出题、文献调研与综述，科研工具与数据库查询，数据集和评测基准的选择与设计。论文推演与预写，正式实验设计、方法实现、消融与机制分析、实验执行与统计分析，论文写作与润色、科研绘图、论文评审、代码核对、选刊选会、投稿协作、修订与审稿回复。
 ---
 
 # 科学研究
+
+## 论文工具
+
+- [论文翻译](../../app/translation/skills/paper-translation/SKILL.md)适用于 TeX、网页、PDF 和文本，涵盖全文、选段、续译、校对、双语对照、原版式回填和重排阅读稿。
+- [论文实验结果预测出题](paper-result-bench.md)从论文、附件和实验代码反推各次运行与汇总值，制作供独立会话作答的题包，支持后补真值。
 
 ## 科研哲学
 
 **研究的来路。** 读论文和构思自己的工作，都从研究者当时面对的处境出发。这个领域想解决什么大问题？前人为什么选择这条路，靠什么解决了哪些困难？沿着这条路走到今天，哪一步仍然做不好，原因可能在哪里？
 
-**研究直觉（sense）是对突破口的具体判断。** 哪条观察让你对困难的成因有了不同理解？据此改变什么条件，为什么事情就可能好转？好的直觉能让人对还没看过的情形作出有根据的预测，或在几种都说得通的做法之间作出选择。
+**工程迁移本身就可以是研究想法。** 看出一项成熟办法能解决另一个领域的困难，找到它在那里一直用不起来的原因，让它真正可用，就是有价值的工作。改动很小也可能切中要害。写成论文时，[分清直接迁入的收益和适配的作用](paper-writing/REFERENCE.md#从问题到贡献)。
 
-**研究想法（idea）从这一直觉推演出来。** 弄清它依赖的假设，推导出可行的做法，考虑实现中的障碍和解决办法。想清楚哪些观察能检验这些假设，怎样判断效果是否来自预想的原因。
-
-**工程迁移本身就可以是研究想法。** 看出一项成熟办法能解决另一个领域的困难，找到它在那里一直用不起来的原因，让它真正可用，就是有价值的工作。改动很小也可能切中要害。能否写成论文，再看这次迁移让读者多知道了什么。
-
-**研究传递的洞见（insight）。** 证据怎样支持或修正了最初的直觉？把这层认识讲清楚，让读者换一个问题也能看出哪些条件值得注意、哪些做法值得尝试。
+**直觉与洞见。** 直觉让人预期改动某个条件会有效。研究可能修正这个预期，甚至发现真正起作用的是另一个条件。知道了这层关系，换个问题也能判断何时值得试、何时会失效。
 
 **把首创性和研究价值分开。** 相同的操作和实验可以用来证明不同的事，换了实现也可能沿用同一直觉。前人明确提出过的想法要注明出处。判断原问题解决了多少，看[前作的质量](research-idea/literature.md#哪些论文值得精读)和直接证据。即使直觉完全相同，把猜想变成可行的方法、弄清它为什么成立或推翻它，都可能是原题最有价值的贡献。
 
-**沿原问题分别判断各条路线。** 一条路线已有答案或走不通时，把它拿掉，原来的哪些困难依然存在？其他路线依赖的前提受到了什么影响？深入发掘选题、边构思边查新或接着上轮打磨想法时，按[研究构思与迭代](research-idea/iteration.md)继续查证自己提出的新判断。
+一条路线已有答案或走不通时，分别看原问题还剩哪些困难、其他路线依赖的前提是否也受影响。
 
 ## 从当前任务进入
 
-**构思选题时，先推演论文。** 按[研究构思](research-idea/REFERENCE.md)分清用户已经有的判断和还想探索的问题。把一个具体想法发展成选题时，[假定正式结果十分理想](research-idea/iteration.md#推演整篇论文)，看整篇论证能否成立，读者会因此改变什么认识。
+**找选题、发掘或推敲想法，先读[研究构思](research-idea/REFERENCE.md)。** 继续旧题时，先[找回原问题和取舍依据](research-idea/formulation.md#接着已有判断推进)。
 
-**正式开展一项研究时，先[预写完整论文](formal-research/writing/REFERENCE.md#预写完整论文)。** 从论文要传达的洞见倒推需要什么证据，按实验要区分的解释决定方法怎样实现、哪些条件要能单独改变。已有研究或稿件从尚未解决的那一步接着做。
+**正式开展一项研究时，先[预写完整论文](paper-writing/REFERENCE.md#预写完整论文)。** 已有研究从尚未解决的那一步接着做。
 
-只有方向、还缺突破口时，可以用小实验找线索。设计小实验或判断已有试跑的成败意味着什么时，先读[科研探索](../exploration-and-optimization/SKILL.md#科研探索)。
+**想从数据中找线索或分辨几种解释**，可选用[研究构思中的小实验](research-idea/exploration.md)。目标是提高实际交付效果、挑选版本，进入[探索与优化](../exploration-and-optimization/SKILL.md)。判断构想能否成篇，见[推演整篇论文](paper-writing/REFERENCE.md#推演整篇论文)。
 
-### 研究构思
+### 单独查证或调研
 
-- **了解领域、读懂论文**。从[文献调研](research-idea/literature.md)进入，沿[领域进展](research-idea/literature.md#建立领域认识)比较路线、梳理分歧与研究机会、检查覆盖。读单篇时，按[关键证据](research-idea/literature.md#判断一篇论文回答了什么)判断论文回答了什么。
-- **找论文、核对版本、取原文与公开评审**。按[论文检索](research-idea/paper-discovery/REFERENCE.md)选择来源。下载、标记并接入阅读区见[工作台论文获取](../../app/conversations/skills/paper-discovery/SKILL.md)。翻译与校对见[工作台翻译](../../app/translation/skills/paper-translation/SKILL.md)。
-- **找数据、选任务、设计评测**。按[数据集与评测基准](research-idea/paper-discovery/REFERENCE.md#选择数据集与评测基准)判断候选材料能否测出关心的差异。提出新评测时，从[现有评测漏掉的差异](research-idea/ideation.md#从评测盲区提出研究问题)入手。
-- **提出或推敲想法**。从[研究直觉](research-idea/ideation.md)推到[初步方法和可检验的预测](research-idea/ideation.md#把直觉推成完整构想)。发掘多个方向或寻找突破口时，读[拓展研究思路](research-idea/ideation.md#拓展研究思路)。[静态验证](research-idea/validation.md)检查反例、查新和可行性，已有直接前作时看[怎样继续推进](research-idea/ideation.md#沿前作继续推进)。
-- **把已有方法用到新领域**。沿[工程迁移](research-idea/ideation.md#工程迁移)检查原方法需要的条件、实际障碍和适配后的价值。
+- **了解领域**，沿[代表作和路线分歧](research-idea/literature.md#建立领域认识)解释现在还难在哪里。只读一篇论文时，查[哪组证据支持了哪项判断](research-idea/literature.md#判断一篇论文回答了什么)。
+- **找论文、核对版本、取原文与公开评审**。按[论文检索](research-idea/paper-discovery/REFERENCE.md)选择来源。下载、标记并接入阅读区见[工作台论文获取](../../app/conversations/skills/paper-discovery/SKILL.md)。核对想法是否已有先例，读[查新与比较](research-idea/formulation.md#查新与比较)。
+- **找数据、选任务、设计评测**。按[数据集与评测基准](research-idea/paper-discovery/REFERENCE.md#选择数据集与评测基准)判断候选材料能否测出关心的差异。提出新评测时，从[现有评测漏掉的差异](research-idea/literature.md#从评测盲区提出研究问题)入手。
 
-### 正式研究与成稿
+### 论文写作与发表
 
-- **设计正式实验、落实方法**。从[正式实验](formal-research/experiments/REFERENCE.md)进入，按需看[怎样从好论文里找实验](formal-research/experiments/REFERENCE.md#从好论文里找实验)和[消融与机制检验](formal-research/experiments/REFERENCE.md#消融与机制检验)。
-- **选对照、构建评测、安排和汇总实验**。见[实验材料与比较条件](formal-research/experiments/design.md)。估算样本量、判断统计功效或解释结果时，见[样本量与结果分析](formal-research/experiments/statistics.md)。
-- **起草、改写或润色论文，组织正文和图表**。新稿从[论文写作](formal-research/writing/REFERENCE.md)进入，已有稿件按[章节](formal-research/writing/REFERENCE.md#按章节选读)选读。起草或重写摘要、引言时，先读[逐句写作与审读](formal-research/writing/REFERENCE.md#逐句写作与审读)。
-- **撰写综述**。按[研究问题与路线组织证据](formal-research/writing/REFERENCE.md#写成综述)，系统综述与范围综述见[纳入与报告](formal-research/writing/REFERENCE.md#系统综述与范围综述)。
-- **整理题录、核对正文引用与文献表**。批量处理见[工作台题录与引文脚本](research-idea/paper-discovery/REFERENCE.md#工作台题录与引文脚本)。核对[引文与题录](formal-research/writing/REFERENCE.md#引文与题录)的版本、引用键和正文对应关系。
-- **把研究发现画成主图，设计或重绘方法图、结果图与组图**。[科研绘图](formal-research/research-figures/REFERENCE.md)从读者要看出的关系选择画法。
-- **评审、投稿、合作修改、审稿回复和终稿**。[评审与发表](formal-research/paper-review/REFERENCE.md)区分形态、内容、代码、修订和当届提交要求。
+整篇论文从[论文写作总纲](paper-writing/REFERENCE.md)接手。起草或重写摘要、引言时先读[逐句写作与审读](paper-writing/REFERENCE.md#逐句写作与审读)。局部修改按[章节](paper-writing/REFERENCE.md#按章节选读)选读。英文成稿和润色见[学术英文写法与例句](paper-writing/english.md)。
+
+- 安排对照与实现见[实验设计](paper-writing/experiment-design.md)，估计样本量和分析不确定性见[统计分析](paper-writing/statistics.md)，呈现结果见[实验写作](paper-writing/experiments.md)。制作主图、方法图或结果图，见[科研绘图](paper-writing/figures.md)。
+- 撰写综述见[综述写作](paper-writing/survey.md#写成综述)，整理文献表见[引文与题录](paper-writing/survey.md#引文与题录)。批量处理见[工作台题录与引文脚本](research-idea/paper-discovery/REFERENCE.md#工作台题录与引文脚本)。
+- 判断论文能否成立见[内容审读](paper-writing/REFERENCE.md#审读与修订)。处理审稿意见见[修订与回复](paper-writing/review.md#修订与回复)。核对实现或追查主表数字，见[论文与代码核对](paper-writing/experiment-design.md#论文与代码核对)。
+- 查版式、参考文献分布或投稿要求，见[形态审查](paper-writing/review.md)。投稿前整稿审查兼顾内容与形态。
 
 ## 在对话里讲清研究
 
-向用户讲领域、论文、想法或实验时，同时读[写作入口的「讲清复杂内容」](../writing/SKILL.md#讲清复杂内容)。按用户要弄明白的那件事选择下面的内容。
+向用户讲领域、论文、想法或实验时，同时读[讲清复杂内容](../writing/SKILL.md#讲清复杂内容)。
 
-从具体做法或某次实验回到选题时，找回用户最近确认的研究判断。沿着用户最想解释的现象，讲清新材料改变了哪个前提。推敲选题、追问直觉或判断还有没有空间时，读[生成研究想法](research-idea/ideation.md)。判断有没有人做过时，结合[前作比较](research-idea/validation.md#比较研究思路)和[查新与比较](research-idea/validation.md#查新与比较)。
+从做法或实验回到选题时，围绕用户最想解释的现象，说清新材料改变了哪个前提。判断还有没有空间，看[前作留下的困难](research-idea/literature.md#沿前作继续推进)。判断是否撞题，先[查新](research-idea/formulation.md#查新与比较)，再[比较研究思路](research-idea/formulation.md#比较研究思路)。
 
-**背景与想法。** 介绍背景时，从实际场景讲清谁想做到什么、前人为什么那样做。日常讨论沿用已有的共识，只展开眼下要弄清的部分。向新读者简述想法时，保留领域和任务，讲清前人的办法卡在哪里、你据此产生了什么直觉、为什么这样改可能有效。需要把想法整理成一份能独立阅读的说明时，见[正式陈述研究想法](research-idea/REFERENCE.md#正式陈述研究想法)。
+**背景与想法。** 介绍背景时，从实际场景讲清谁想做到什么、前人为什么那样做。日常讨论沿用已有的共识，只展开眼下要弄清的部分。向新读者简述想法时，保留领域和任务，讲清前人的办法卡在哪里、你据此产生了什么直觉、为什么这样改可能有效。讨论一项构思时，把它和最接近的前作放在同一处困难上，讲清多了哪一层认识，由此会做出什么不同的选择或预测。需要把想法整理成一份能独立阅读的说明时，见[正式陈述研究想法](research-idea/formulation.md#正式陈述研究想法)。
 
 **论文。** 按[判断一篇论文回答了什么](research-idea/literature.md#判断一篇论文回答了什么)读到关键证据。讲给读者时，沿同一任务对照原有做法和作者的改动。作者改了哪一步，为什么预期它会影响结果？把这一步和检验它的证据对应起来，说明论文解决了原问题的哪一部分，对眼下的判断有什么影响。
 
@@ -61,7 +59,7 @@ description: 科研讨论与成果发表。介绍研究领域和背景，解读�
 
 ## 共同约束
 
-每次检索，连同查新、写作和评审时的补查，精读或推荐前都按[发表周期与论文质量](research-idea/literature.md#哪些论文值得精读)筛选。
+精读或推荐论文前，按[发表周期与论文质量](research-idea/literature.md#哪些论文值得精读)筛选。查新、写作和评审中的补查也适用。
 
 如果结果要与前作直接比较、方法选择可能引入难以察觉的偏差，或开发和计算成本较高，先上网查同类研究的成熟做法、官方规范或参考实现，再结合当前条件选方案。
 
@@ -69,4 +67,4 @@ description: 科研讨论与成果发表。介绍研究领域和背景，解读�
 
 ## 实验执行
 
-启动或续跑实验前，读[计算与复用](../exploration-and-optimization/trials.md#计算与复用)核对实参和设备。估算成本、调整并行度、复用缓存或遇到运行缓慢时也从这里进入。
+启动或续跑实验前，读[计算与复用](../exploration-and-optimization/execution.md#计算与复用)核对实参和设备。估算成本、调整并行度、复用缓存或遇到运行缓慢时也从这里进入。

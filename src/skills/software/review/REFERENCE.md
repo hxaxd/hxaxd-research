@@ -1,40 +1,21 @@
----
-name: review
-description: 为代码审查中已定位的问题撰写行内评论或逐条反馈。
----
+# 代码审查与提交信息
 
-# 逐行审查评论
+## 缺陷分析
 
-评论语言、语气、标记和详略沿用目标项目的审查惯例。缺少惯例时，按作者理解和处理这条发现所需的信息选择写法。
+从实际用法追到行为第一次偏离约定的位置。结合原有文档、测试和调用方核对预期，沿相邻入口找反例。两个入口表现不同，先确认它们是否承诺同一件事。为修复新写的测试不能自证预期。
 
-## 让作者能定位、判断和处理问题
+追到相关行为最初引入的提交和讨论，弄清当时要解决什么、依赖哪些假设。对照后来改动和实际触发条件，分清当初就漏掉的情形、后来才失效的假设和至今仍成立的取舍。只有证据能定位到具体改动时，才断言缺陷从何时引入。
 
-- **定位。** 行内评论已有代码位置，直接说问题即可。脱离代码单独汇总时，可用 `L<line>` 或 `<file>:L<line>`，配合准确的函数名、变量名或表达式。
-- **判断。** 说清什么条件下会出现什么后果。需要区分处理优先级时，可用 `bug` 表示已确认的缺陷，`risk` 表示有具体触发条件的风险，`nit` 表示可选改进。缺少决定结论的事实时，直接问清那一点。
-- **处理。** 给出能解决问题的改动方向。需要解释取舍时，说明建议为什么有效。示例里的空值检查、拆分和重试都取决于实际调用链和项目契约。
+修复要覆盖同一原因影响的用法，也要保住原设计解决的场景。用两边的用例[验证修复](../testing/general.md#验证修复)。
 
-一行能说清的评论可以只写一行。涉及安全影响、架构分歧或读者不熟悉的背景时，展开必要的依据和推理。省去客套开场、重复称赞和对代码的逐字复述。
+## 讲清问题
 
-## 示例
+让读者能沿着一次操作看出问题发生在哪里。交代什么条件下本应发生什么，代码在哪一步做了怎样的判断，为什么会让使用者得到另一种结果。只讲能解释偏差的历史。提出修法时说明它如何兼顾原场景。
 
-❌ "I noticed that on line 42 you're not checking if the user object is null before accessing the email property. This could potentially cause a crash if the user is not found in the database. You might want to add a null check here."
+行内评论已有位置，直接讲那一步。单独汇总时标出文件和具体位置。区分已复现的缺陷、尚待验证的风险和可选建议。若分歧在预期本身，把不同选择带来的结果讲清楚。
 
-✅ `L42: 🔴 bug: user can be null after .find(). Add guard before .email.`
+## 仓库惯例
 
-（中文：第 42 行——bug：`.find()` 之后 user 可能为 null。在 `.email` 前加保护。）
+提交和审查评论遵循目标仓库的现行要求。先看贡献指南、模板和检查配置，未写明的部分看同一模块近期获接受的同类贡献及维护者反馈。提交如何拆分、用什么语言、标题、正文和尾注怎么写，都以此为准。
 
-❌ "It looks like this function is doing a lot of things and might benefit from being broken up into smaller functions for readability."
-
-✅ `L88-140: 🔵 nit: 50-line fn does 4 things. Extract validate/normalize/persist.`
-
-（中文：第 88-140 行——nit：50 行的函数做了 4 件事。抽出 validate/normalize/persist。）
-
-❌ "Have you considered what happens if the API returns a 429? I think we should probably handle that case."
-
-✅ `L23: 🟡 risk: no retry on 429. Wrap in withBackoff(3).`
-
-（中文：第 23 行——risk：429 没有重试。用 withBackoff(3) 包起来。）
-
-## 边界
-
-本手册只约定逐行评论的写法。审查范围、验证方式和后续修复按当前任务要求执行。
+判断提交惯例要看合并前作者实际提交的内容。平台可能把多次提交压成一条，不能从合并后的主分支倒推。没有稳定先例时，简明说明改动和必要的缘由。
