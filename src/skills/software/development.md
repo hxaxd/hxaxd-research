@@ -45,6 +45,7 @@
 
 | 场景 | 读取 |
 |---|---|
+| 开发智能体、配置模型调用或排查截断 | [智能体的执行预算](../exploration-and-optimization/execution.md#智能体的执行预算) |
 | 写或改测试、替换外部依赖、验证修复 | [测试](testing/general.md) |
 | 部署、目录结构、项目说明和技能 | [项目外围](periphery/REFERENCE.md) |
 | 用户要求绘制架构图或时序图 | [图表设计](../diagram-design/SKILL.md) |
